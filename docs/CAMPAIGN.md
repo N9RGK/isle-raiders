@@ -1,0 +1,169 @@
+# Campaign design (2026-12-23)
+
+Agreed with the family by voice unless marked *(suggested)*. **Not built yet.** Where this disagrees with older notes, this
+wins. The family reads and edits a Claude doc called "Isle Raiders: campaign design"; carry changes both ways.
+
+**Keep it simple.** If it needs explaining twice, it is too complicated.
+
+## Shape
+
+- **Campaign is its own mode,** chosen on the first screen. Quests, home islands, horns and heroes belong to it and stay out of
+  quickplay (decided 2026-12-23).
+- **Quickplay:** one island, one battle, nothing kept. This is what exists today.
+- **Campaign:** persistent home island > horn > expedition > rewards > home. Home, unlocks and boat persist **for
+  the length of a playthrough.**
+
+- **Roguelike. Replayability is key.** Each playthrough rolls its own mix of islands; the dragon crags, say, may never appear.
+  So no unit, building or final battle may depend on one particular island turning up. Keep the mix in `data/`, picked by seed.
+- **Four players, four styles, in every playthrough.** Unlocks are shared by everyone who went, so most of the difference must
+  come from what each player invests in. Upgrades need to branch and go deep, not just add numbers. When rolling a mix, check
+  that it supports at least four distinct styles, counting the ones always available from the start; add a test for this.
+
+- **Keepsakes** (the kids' decision). At the end of a playthrough each player picks one thing they earned and keeps it for
+  good; the collection grows over time and becomes that player's personality. One source can offer several forms: a dragon
+  egg (start with one), a dragon compass (the dragon island is on any future map), dragon lore (dragons stay unlocked). Each
+  player chooses alone. A finished island may be saved as a trophy.
+  - Keepsakes are the only thing that outlives a playthrough. Store them apart from the home island, with their own version.
+  - They are long-lived and precious: never let an update or a failed save lose one. Include them in the backup code.
+  - A compass changes the shared island mix, so the mix is rolled after everyone's keepsakes are known.
+  - **Keepsakes come in sets that build a fantasy.** About five to a set. Hold all five dragon keepsakes and you have the best
+    dragons possible. A finished set should **feel overpowered**: that is a goal, not a bug. The best sets end in something
+    insane, such as a Star Heart forge. Sets live in `data/`; a set needs a name, its pieces in order, and what each does.
+  - **Compass or lore?** The compass puts the dragon island on the map, so everyone in that playthrough gets a shot at
+    dragons. Lore unlocks dragons for its owner only, and is harder to earn because it is the strongest.
+  - "Three at a time" was suggested and not taken up. Do not cap a set. Instead, one path per playthrough *(suggested)*: bring
+    everything you have in it. Overpowered at one thing, not at everything.
+  - **Finding something you already have is a bonus, never a dud.** If you own dragons and the group finds dragons, you get
+    more, such as two dragons at once. Every reward needs a "you already have this" version. Two dragons still counts as
+    one squad slot each unless the family says otherwise *(open)*.
+- **You always get stronger.** The family's firmest rule. Upgrades must make the game feel easier and grander, never more tedious.
+  Enemies scale with the **number of players and the trip chosen (normal or scary), never with how upgraded anyone is.** Someone
+  who wants a challenge picks a scary trip. A maxed tower nearly winning alone (the Star Tower does) is right: leave it.
+- **Never show locked legendary things.** Keep them secret until found; a locked button only disappoints.
+
+## Home island
+
+- One per player, slightly larger than a battle island. Never several on one screen.
+- Middle zone for big buildings; defenses anywhere. The "everything stays reachable" rule and the lit-up tiles stay.
+- Gold mine on a gold vein: extra supplies in battles. Farm, upgradable: bigger squads. Mage tower: needed to field mages,
+  unlocked at the mage college. Dragon nest: unlocked by an egg; sells dragon upgrades. Sheep farm: from sheep island.
+- **Peaceful until you start a big build** (mine, dragon nest, mage obelisk). That draws an attack aimed at the build.
+  A pop-up warns first; then choose help horn or alone. Win: finished. Lose: back to scaffolding *(suggested)*, try again.
+- Alone pays a small bonus. Helpers earn resources for their own islands.
+
+### Choices and flavor
+
+- **In battle you can build only the towers you have at home.** Home upgrades are the point, and a rare one is why friends
+  want you along. Quickplay keeps every tower open to everyone *(suggested)*.
+- **Nobody can have everything.** Space and resources at home are limited, so islands differ: one player goes for trebuchets
+  and catapults, another for dragons. Never add a way to max out everything.
+- The limit is a small number of plots for big buildings *(suggested)*, so it is a choice rather than a grind.
+
+## Horns: the lobby in disguise
+
+- **Expedition horn:** anyone, any time. The caller picks normal or super scary; the island is random.
+- **Help horn:** the battle is on the caller's home island.
+- Others choose go or stay; boats leave after about a minute; no penalty for staying.
+- Clients poll the relay's room list every few seconds; the room's `info` says which horn it is.
+
+## Expedition islands
+
+Start with guards and archers. Every other unit is earned from an island, often after fighting beside it or using it there.
+Everyone who joined gets a reward (see Rewards).
+
+| Island | Trip | Battle | Reward |
+|---|---|---|---|
+| Village | normal | defend; may have an NPC squad (spearmen) | points and an item, or their unit |
+| Mage college | normal | defend | mage squads or upgrades |
+| Sheep island | normal | lots of sheep | sheep farm |
+| Siege smith | open | build catapult towers; boss is a catapult ship | catapults |
+| Raider camp | open | storm from the sea, then defend it; ruins cheap to patch | gold, rare items |
+| Dragon crags | scary | no houses; defend a nest of eggs | an egg each |
+| Kraken graveyard, undead island | scary | open | open |
+
+- **Quest items:** find, then do something to keep (eggs). **Rewards:** given for winning (an ancient horn).
+
+### Rewards: Star Hearts for all, treasures of your own
+
+- **Star Hearts are the main currency,** the reason to sail. Nearly every expedition gives each player one, or something just as good
+  such as a dragon egg. Not every single battle phase. At home, a Star Heart opens the next tier of a building.
+- **Treasures make players unique.** All four players holding the Grail would make it "not the Grail". So after an expedition
+  each player is offered **two treasures drawn from a pool of five or six, and keeps one** *(our reading; confirm)*.
+  Different players should see different offers, and a hero item someone holds should leave the pool for the others *(suggested)*.
+- **Getting the same treasure again upgrades it:** a second hammer makes your Builder better. Going deep on one or collecting
+  them all are both good plans.
+- Open: does every player still get an egg at the dragon crags (agreed earlier), or does the egg become a treasure pick?
+
+## Dragon chain
+
+Crags, skulls, bones, scorched rock > mother dragon circles and roars early as a warning > she attacks in the last wave, and
+only arrows and mage towers can hurt her; under-upgraded players are meant to lose > an egg each > build a nest at home and
+defend it > dragon rider replaces a squad. In battle it circles; the player picks where it FOOMS next.
+
+## Boats
+
+- You bring the boat you built. Weapons fire while circling. Tap a beach to land; until then you circle. Their towers shoot back.
+- The landed boat stays put and acts as a tower. A sunk boat breaks up and a rowboat carries on to the beach.
+
+## Squads and walls
+
+- Squads start smaller than nine and grow with upgrades and the farm. Pick units before a trip from what you have unlocked:
+  swordsmen, spearmen, archers, mages, catapults, drakes and so on. A hero or dragon takes a squad's place. Caps unchanged.
+- Upgradable walls; an upgraded wall holds one archer per segment. Gatehouses pass friends and close during an attack.
+
+### Heroes
+
+- A hero takes one squad slot and changes the battle for the **whole team**. Test for any hero idea: is everyone glad you brought
+  them?
+- **The Builder** (name open): no squad. Upgrades all buildings by himself as the battle goes on, teammates' towers included.
+  Houses shoot arrows and send out fighters of their own. He should not spend anyone's supplies *(suggested)*, and legendary
+  tiers still need a Star Heart *(suggested)*.
+
+- **A hero is controlled, not just carried.** The player who brings one gets actions nobody else has. For the Builder: ground traps,
+  trenches, pits, and **sea spikes** in the shallows that hole and sink raider boats, denying a stretch of beach. (Rule to
+  keep: raiders must always have somewhere to land.)
+- **Heroes are drawn by quest items.** The Grail brings King Arthur; a magic hammer brings the Builder, who wants to use it.
+
+### Quests
+
+- Win an island and its mayor may come out with a story: an item of power on another island. That opens a quest expedition.
+- Whoever sounds the horn picks: follow the quest, or a normal expedition.
+
+### Themed islands
+
+- The island's shape stays random; a **theme** dresses it with its own tile set, plants and buildings: grass roofs, old Norse timber,
+  little stone houses, winter, tropical (palms, an atoll with shallows you can wade, broken boats), and craggy, nasty ones for
+  scary trips and quests (kraken graveyard).
+- **The look hints at the loot.** Each theme has its own pool: Norse islands lean toward boat upgrades, stone villages toward the
+  Builder. Themes and pools are data files.
+
+### Ending or going on
+
+- When a playthrough's last battle is won: **take your keepsake and start fresh, or keep going without it.** (Quickplay already
+  has "Keep going".) The end of a good run needs a proper celebration and reward: the kids were chanting on wave 8.
+
+### Art upgrade, when it comes
+
+- A procedure that builds each theme from a tile set, over the same random shapes. Rounded corners everywhere, more detail, a
+  richer look, still blocky and simple. About Bad North's level of detail, never its style: keep our fantasy look.
+
+## Open: ask the family
+
+0. When does a playthrough end (suggested: a big final battle after 10 to 15 expeditions)? Do you
+   bring one path or a mix, and what are the first sets? Is a playthrough
+   shared, so everyone gets the same mix (suggested: yes)?
+1. Is the limit at home plots, resources or both? Can you knock down a big building and swap it, and what do you get back?
+2. What does losing an expedition cost?
+3. Can one player sail alone?
+4. What happens when one kid is far ahead?
+5. Who are the other heroes, and what is the Builder called? What do bonus points buy? Solo squad cap (4 for now)?
+6. Where is home saved? Browser storage is per web address and per computer, so a home made on the LAN server will not show
+   up on games.julicher.net. Suggested start: browser save plus a backup code. The relay stores nothing; saving on the site
+   needs its owner.
+
+## Engineering notes
+
+- A help-horn battle should be hosted by the island's owner. Today, if the host leaves, the match ends: fix handover or
+  make sure a lost battle never damages the saved home.
+- Save data needs a version number from day one.
+- Check for a full-size home plus helpers' squads against the unit counts in `tests/balance.gd`.

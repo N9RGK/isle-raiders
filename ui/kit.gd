@@ -1,0 +1,148 @@
+class_name UiKit
+extends RefCounted
+## The look of panels and buttons.
+
+static var _theme: Theme
+
+
+static func theme() -> Theme:
+	if _theme != null:
+		return _theme
+	_theme = Theme.new()
+	_theme.default_font = load("res://assets/fonts/grenze-600.woff2")
+	_theme.default_font_size = 22
+	_theme.set_color("font_color", "Label", Palette.INK)
+	_theme.set_stylebox("panel", "PanelContainer", _box(Color(Palette.PAPER, 0.94), 14, 14, 10))
+	var states := {"normal": Color.WHITE, "hover": Color("fff3d6"), "pressed": Palette.GOLD, "disabled": Color("d9cfc6")}
+	for s: String in states:
+		_theme.set_stylebox(s, "Button", _box(states[s], 10, 14, 8))
+	_theme.set_stylebox("hover_pressed", "Button", _box(Palette.GOLD, 10, 14, 8))
+	var focus := _box(Color(0, 0, 0, 0), 10, 14, 8)
+	focus.set_border_width_all(3)
+	focus.border_color = Palette.SEA
+	_theme.set_stylebox("focus", "Button", focus)
+	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		_theme.set_color(c, "Button", Palette.INK)
+	_theme.set_color("font_disabled_color", "Button", Color(Palette.INK, 0.5))
+	_theme.set_stylebox("panel", "TooltipPanel", _box(Palette.INK, 8, 12, 8))
+	_theme.set_color("font_color", "TooltipLabel", Palette.PAPER)
+	_theme.set_font_size("font_size", "TooltipLabel", 19)
+	_theme.set_stylebox("normal", "LineEdit", _box(Color.WHITE, 10, 12, 8))
+	_theme.set_stylebox("focus", "LineEdit", focus)
+	_theme.set_color("font_color", "LineEdit", Palette.INK)
+	_theme.set_color("font_placeholder_color", "LineEdit", Color(Palette.INK, 0.55))
+	_theme.set_color("caret_color", "LineEdit", Palette.INK)
+	return _theme
+
+
+static func _box(color: Color, radius: int, pad_x: int, pad_y: int) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = color
+	b.set_corner_radius_all(radius)
+	b.content_margin_left = pad_x
+	b.content_margin_right = pad_x
+	b.content_margin_top = pad_y
+	b.content_margin_bottom = pad_y
+	return b
+
+
+static func label(text: String, size := 22, color := Palette.INK) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+static func button(text: String, pressed: Callable, main := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(52, 48)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(pressed)
+	if main:
+		b.add_theme_stylebox_override("normal", _box(Palette.SEA_DEEP, 10, 20, 8))
+		b.add_theme_stylebox_override("hover", _box(Palette.SEA, 10, 20, 8))
+		b.add_theme_stylebox_override("pressed", _box(Palette.INK, 10, 20, 8))
+		for c: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(c, Color.WHITE)
+	return b
+
+
+static func color_card(color: Color, picked: bool) -> StyleBoxFlat:
+	var b := _box(Palette.GOLD.lightened(0.55) if picked else Color.WHITE, 10, 10, 6)
+	b.border_width_bottom = 7
+	b.border_color = color
+	return b
+
+
+## What a building does, in words and a few numbers. Used wherever one can be hovered.
+static func building_tip(kind: String) -> String:
+	var spec: Dictionary = GameData.all().buildings[kind]
+	var lines: Array[String] = [spec.name, _wrap(spec.blurb), "Health %d" % int(spec.hp)]
+	if spec.has("attack"):
+		var each := float(spec.damage) / float(spec.cooldown) * int(spec.shots)
+		lines.append("Damage %d a second, reach %.1f tiles" % [roundi(each), float(spec.range)])
+	if float(spec.rat_damage) < 1.0:
+		lines.append("Rats do only %d%% damage" % roundi(float(spec.rat_damage) * 100.0))
+	if float(spec.spikes) > 0.0:
+		lines.append("Spikes hurt whatever bites it")
+	return "\n".join(lines)
+
+
+static func _wrap(text: String) -> String:
+	var out := ""
+	var line := 0
+	for word in text.split(" "):
+		if line + word.length() > 44:
+			out += "\n"
+			line = 0
+		elif out != "":
+			out += " "
+			line += 1
+		out += word
+		line += word.length()
+	return out
+
+
+## A picture of a real model, for buttons. Drawn once.
+static func portrait(parent: Node, kind: String, tint := Palette.PLAYERS[0]) -> Texture2D:
+	var view := SubViewport.new()
+	view.size = Vector2i(128, 128)
+	view.transparent_bg = true
+	view.own_world_3d = true
+	view.msaa_3d = Viewport.MSAA_4X
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var tall := 1.0
+	var node: Node3D
+	if GameData.all().buildings.has(kind):
+		node = WorldView.make_building(kind)
+		tall = maxf(1.0, WorldView.building_height(kind))
+	else:
+		node = MeshInstance3D.new()
+		node.mesh = Models.get_mesh(kind)
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://view/units.gdshader")
+		mat.set_shader_parameter("tint", tint)
+		node.material_override = mat
+		tall = 1.5 if kind == "dragon" else 0.5
+		if kind == "dragon":
+			node.position.y = 0.55
+	view.add_child(node)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = tall * 1.12
+	camera.position = Vector3(2.4, 1.5 + tall / 2.0, 2.4)
+	view.add_child(camera)
+	camera.look_at_from_position(camera.position, Vector3(0, tall * 0.47, 0))
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.8, 1.2, 0)
+	view.add_child(sun)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("d5c6e6")
+	env.environment.ambient_light_energy = 0.6
+	view.add_child(env)
+	parent.add_child(view)
+	return view.get_texture()

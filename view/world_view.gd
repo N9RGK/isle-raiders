@@ -1,0 +1,754 @@
+class_name WorldView
+extends Node3D
+## The 3D side of a match. Told what is going on through show_* calls; reports taps through signals.
+
+signal tile_tapped(tile: int)
+signal squad_tapped(squad_id: int)
+
+var island: CoreIsland
+var terrain: Terrain
+var units := UnitsView.new()
+var effects := Effects.new()
+var rig := CameraRig.new()
+var meta := {}
+
+var _buildings := {}  # tile -> {node, kind, bar, crystal, hp, grow}
+var _boats := {}
+var _marks: MultiMeshInstance3D
+var _ring: MeshInstance3D
+var _flags := {}
+var _relic: Node3D
+var _house_flags := {}
+var _dragon_bars := {}
+var _chosen: MeshInstance3D
+var _reach: MeshInstance3D
+var _my_id := 0
+var placing := false  # while placing, taps go to the ground behind tall buildings
+var _selected := -1
+var _smoke_wait := 0.0
+
+
+func _ready() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Palette.FOG
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("b9a9d6")
+	env.ambient_light_energy = 0.42
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var world := WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.78, 0.6, 0)
+	sun.light_color = Color("fff0d6")
+	sun.light_energy = 0.72
+	sun.shadow_enabled = true
+	sun.shadow_opacity = 0.9
+	sun.shadow_blur = 1.4
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 1.6
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 60.0
+	add_child(sun)
+	add_child(rig)
+	add_child(units)
+	add_child(effects)
+	rig.tapped.connect(_on_tap)
+	_ring = MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.49
+	torus.outer_radius = 0.54
+	torus.rings = 40
+	torus.ring_segments = 4
+	_ring.mesh = torus
+	_ring.material_override = MeshKit.glow(Color.WHITE)
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.visible = false
+	add_child(_ring)
+	_chosen = _ring.duplicate()
+	_chosen.material_override = MeshKit.glow(Palette.GOLD)
+	_chosen.scale = Vector3.ONE * 1.12
+	add_child(_chosen)
+	_reach = MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.5
+	disc.bottom_radius = 0.5
+	disc.height = 0.01
+	disc.radial_segments = 48
+	_reach.mesh = disc
+	var wash := MeshKit.glow(Palette.GOLD, 0.16)
+	wash.no_depth_test = true
+	_reach.material_override = wash
+	_reach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_reach.visible = false
+	add_child(_reach)
+
+
+func show_island(p_island: CoreIsland, my_id: int) -> void:
+	_my_id = my_id
+	island = p_island
+	if terrain != null:
+		terrain.queue_free()
+	for b: Dictionary in _buildings.values():
+		b.node.queue_free()
+	for b: Dictionary in _boats.values():
+		b.node.queue_free()
+	for f: Node in _flags.values():
+		f.queue_free()
+	_buildings.clear()
+	_boats.clear()
+	_flags.clear()
+	for f: Node in _house_flags.values():
+		f.queue_free()
+	_house_flags.clear()
+	units.clear()
+	effects.clear()
+	_selected = -1
+	_ring.visible = false
+	_show_relic(false, -1)
+	mark_building(-1, 0.0)
+	terrain = Terrain.new()
+	add_child(terrain)
+	terrain.setup(island)
+	units.terrain = terrain
+	rig.frame_island(island.size)
+	_make_marks()
+
+
+func show_meta(p_meta: Dictionary) -> void:
+	meta = p_meta
+	var colors := {}
+	for p: Dictionary in meta.players:
+		colors[int(p.id)] = int(p.color)
+	units.squad_colors.clear()
+	for s: Dictionary in meta.squads:
+		units.squad_colors.append(colors.get(int(s.owner), -1))
+	var standing := {}
+	for b: Dictionary in meta.buildings:
+		standing[int(b.tile)] = true
+		_show_building(int(b.tile), b.kind, float(b.hp), "forge" in b.bonus, _arms_of(int(b.tile), b.kind))
+	_show_house_flags()
+	_show_relic(str(meta.relic) == "shore", int(meta.relic_tile))
+	for t: int in _buildings.keys():
+		if not standing.has(t):
+			_topple(t)
+
+
+func show_snapshot(state: Dictionary) -> void:
+	units.apply(state.units)
+	var seen := {}
+	for b: Dictionary in state.boats:
+		seen[b.id] = true
+		if not _boats.has(b.id):
+			_boats[b.id] = _make_boat(b)
+		_boats[b.id].goal = Vector2(b.x, b.y)
+		_boats[b.id].crew.visible = b.count > 0
+	for id: int in _boats.keys():
+		if not seen.has(id) and not _boats[id].get("leaving", false):
+			_boats[id].leaving = true
+			var sink := create_tween()
+			sink.tween_property(_boats[id].node, "position:y", -1.2, 1.5)
+			sink.tween_callback(func() -> void:
+				if _boats.has(id):
+					_boats[id].node.queue_free()
+					_boats.erase(id))
+
+
+func show_events(list: Array) -> void:
+	for e: Dictionary in list:
+		match str(e.e):
+			"shot":
+				var from := Vector3(e.x, terrain.ground(e.x, e.y) + float(e.h), e.y)
+				var target := func() -> Vector3: return units.where(int(e.to))
+				if e.has("tile"):
+					target = func() -> Vector3: return terrain.tile_top(int(e.tile)) + Vector3(0, 0.25, 0)
+				var flight := maxf(0.05, float(e.t))
+				var wait := _crew_shoots(island.tile_at(e.x, e.y), target.call()) if float(e.h) > 0.5 else 0.0
+				var perch := island.tile_at(e.x, e.y)
+				if float(e.h) > 0.5 and _buildings.has(perch) and _buildings[perch].kind == "dragon_nest":
+					# The little dragon in the nest spits it, from its own mouth.
+					var baby: Node3D = _buildings[perch].crew[0]
+					var mouth := baby.global_position + baby.global_basis.x.normalized() * 0.34 + Vector3(0, 0.3, 0)
+					effects.puff(mouth, Palette.GOLD, 4, 0.07)
+					effects.shot("fireball", mouth, target, flight)
+				elif wait > 0.0:  # the throw is seen first; the rock still lands on time
+					var kind := str(e.k)
+					get_tree().create_timer(wait).timeout.connect(func() -> void:
+						effects.shot(kind, from + Vector3(0, 0.25, 0), target, maxf(0.12, flight - wait)))
+				else:
+					effects.shot(str(e.k), from, target, flight)
+			"block":
+				effects.puff(units.where(int(e.to)) + Vector3(0, 0.25, 0), Palette.STEEL, 3, 0.05)
+			"upgraded":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.5, 0), Palette.GOLD, 14, 0.17)
+			"geared", "found":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.2, 0), Palette.GOLD, 10, 0.14)
+			"relic":
+				effects.puff(terrain.tile_top(int(e.tile)), Palette.FOAM, 9, 0.17)
+			"beam":
+				if _buildings.has(int(e.tile)):
+					var to := int(e.to)
+					effects.beam(_beam_start(int(e.tile), int(e.n)), func() -> Vector3: return units.where(to), float(e.t))
+			"swing":
+				units.act(int(e.id))
+				var at := units.where(int(e.at))
+				if at != Vector3.INF:
+					effects.puff(at + Vector3(0, 0.22, 0), Palette.PAPER, 2, 0.045)
+			"boom":
+				effects.boom(Vector3(e.x, terrain.ground(e.x, e.y), e.y))
+				rig.shake(0.12)
+			"built":
+				effects.puff(terrain.tile_top(int(e.tile)), Palette.CHALK, 9, 0.17)
+			"foom":
+				var spot := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
+				effects.foom(units.where(int(e.id)) + Vector3(0, 0.2, 0), spot, float(e.r), float(e.t))
+				if float(e.r) > 1.0:
+					rig.shake(0.2)
+			"downed":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), Palette.INK, 14, 0.24)
+				rig.shake(0.15)
+			"sunk":
+				effects.puff(Vector3(e.x, 0.2, e.y), Palette.WOOD_DARK, 10, 0.2)
+				effects.puff(Vector3(e.x, 0.1, e.y), Palette.FOAM, 10, 0.2)
+			"hatched":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 1.0, 0), Palette.EMBER, 16, 0.22)
+			"sold":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.GOLD, 12, 0.15)
+			"claimed":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.9, 0), Palette.GOLD, 10, 0.13)
+			"repaired":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.4, 0), Palette.CHALK, 8, 0.12)
+			"sheltered":
+				units.forget(int(e.id))
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.5, 0), Palette.GOLD, 8, 0.12)
+			"won":
+				effects.fireworks(rig.position, island.size)
+			"recruit":
+				effects.puff(terrain.tile_top(int(e.tile)), Palette.PAPER, 8, 0.15)
+			"knock":
+				var top := terrain.tile_top(int(e.tile))
+				effects.puff(top + Vector3(randf_range(-0.3, 0.3), 0.2, randf_range(-0.3, 0.3)), Palette.THATCH, 1, 0.06)
+			"fell":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.STONE_DARK, 14, 0.25)
+				rig.shake(0.15)
+			"landed":
+				effects.puff(Vector3(e.x, 0.05, e.y), Palette.FOAM, 7, 0.14)
+			"sheep":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.1, e.y), Palette.WOOL, 5, 0.1)
+
+
+# ---------------------------------------------------------------- buildings and boats
+
+## Which neighbours a wall reaches out to, as bits. Walls join walls and gatehouses at the same height or a step away.
+func _arms_of(t: int, kind: String) -> int:
+	var all: Dictionary = GameData.all().buildings
+	var walled: bool = Models.WALLED.has(kind)
+	if all[kind].family != "wall" and not walled:
+		return -1
+	var arms := 0
+	for dir in 4:
+		var beside := island.step_tile(t, dir)
+		for b: Dictionary in meta.buildings:
+			if int(b.tile) == beside and (all[b.kind].family == "wall" or (Models.WALLED.has(b.kind) and not walled)) and island.level[beside] == island.level[t]:
+				arms |= 1 << dir
+	if walled:
+		return arms
+	for dir in 4:  # walls that only touch at a corner still join up, unless a wall already turns that corner
+		var corner := island.diagonal(t, dir)
+		if corner < 0 or arms & (1 << dir) or arms & (1 << (dir + 1) % 4):
+			continue
+		for b: Dictionary in meta.buildings:
+			if int(b.tile) == corner and all[b.kind].family == "wall" and not all[b.kind].get("gate", false):
+				arms |= 16 << dir
+	if all[kind].get("gate", false):
+		return _gate_arms(t)
+	if arms == 0:
+		return 5
+	if arms in [1, 4]:
+		return 5
+	return 10 if arms in [2, 8] else arms
+
+
+## Turns a gatehouse so its opening leads somewhere: people must be able to walk in one side and out the other, and its shoulders
+## should meet walls, buildings or cliffs. Returns 5 (shoulders along x), 10 (along y), or two
+## neighbouring sides (3, 6, 12 or 9) where walls meet at a corner: then it stands diagonally.
+func _gate_arms(t: int) -> int:
+	var built := {}
+	for b: Dictionary in meta.buildings:
+		built[int(b.tile)] = GameData.all().buildings[b.kind]
+	var leaning := 0
+	var score := [0.0, 0.0]  # for an opening along x, along y
+	for dir in 4:
+		var beside := island.step_tile(t, dir)
+		var solid: bool = built.has(beside) and not built[beside].get("gate", false)
+		var walkable := island.can_step(t, dir) and not solid
+		score[dir % 2] += 3.0 if walkable else 0.0
+		if solid:
+			leaning |= 1 << dir
+		if solid:  # something for a shoulder to lean on, best of all a wall
+			score[1 - dir % 2] += 2.0 if built[beside].family == "wall" else 1.0
+		elif not walkable:
+			score[1 - dir % 2] += 0.5
+	for dir in 4:
+		if leaning == (1 << dir | 1 << (dir + 1) % 4) and island.diagonal(t, dir) >= 0 and not built.has(island.diagonal(t, dir)):
+			return leaning
+	return 10 if score[0] > score[1] else 5
+
+
+func _show_building(t: int, kind: String, hp: float, forged: bool, arms := -1) -> void:
+	var rejoined: bool = _buildings.has(t) and _buildings[t].kind == kind and _buildings[t].arms != arms
+	if _buildings.has(t) and (_buildings[t].kind != kind or rejoined):  # upgraded or rejoined: swap the old one out
+		_buildings[t].node.queue_free()
+		_buildings.erase(t)
+	if not _buildings.has(t):
+		terrain.clear_tile(t)
+		var node := make_building(kind, arms)
+		node.position = terrain.tile_top(t)
+		# Turn each one a little differently, by quarter turns, so rows of houses look lived in.
+		if arms <= 0:
+			node.rotation.y = (t * 7 % 4) * PI / 2.0 + (t * 13 % 7 - 3) * 0.04
+		add_child(node)
+		var bar := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.7, 0.1)
+		bar.mesh = q
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://view/bar.gdshader")
+		bar.material_override = mat
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bar.position = terrain.tile_top(t) + Vector3(0, building_height(kind) + 0.18, 0)
+		add_child(bar)
+		node.tree_exiting.connect(bar.queue_free)
+		node.scale = Vector3.ONE * (0.9 if rejoined else 0.01)
+		var pop := create_tween()
+		pop.tween_property(node, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_buildings[t] = {"node": node, "kind": kind, "arms": arms, "door": node.get_node_or_null("Door"), "bar": bar, "gems": node.get_node("Gems").get_children(), "crew": node.get_node("Crew").get_children(), "act": 1.0, "next": 0, "busy": {}, "hp": hp}
+	var b: Dictionary = _buildings[t]
+	b.hp = hp
+	b.bar.visible = hp < 0.995
+	b.bar.material_override.set_shader_parameter("fill", hp)
+	b.bar.material_override.set_shader_parameter("tone", Palette.LEAF_LIGHT if hp > 0.5 else (Palette.GOLD if hp > 0.25 else Palette.PLAYERS[0]))
+	b.node.get_node("Ember").visible = forged and GameData.all().buildings[kind].has("attack")
+
+
+## How tall a building stands, floating stones included.
+static func building_height(kind: String) -> float:
+	var top := Models.get_mesh(kind).get_aabb().end.y
+	for c: Array in Models.crew(kind, 5):
+		top = maxf(top, c[1].y + 0.46)
+	for g: Array in Models.GEMS.get(kind, []):
+		top = maxf(top, g[0].y + 0.28 * g[1])
+	return top
+
+
+## The next one of a building's crew turns to the target and swings. Returns how long until the shot leaves.
+func _crew_shoots(t: int, target: Vector3) -> float:
+	if not _buildings.has(t) or _buildings[t].crew.is_empty() or target.x == INF:
+		return 0.0
+	var b: Dictionary = _buildings[t]
+	if b.act > 0.12:  # a new volley; shots of the same volley share it
+		b.busy = {}
+	b.next = (int(b.next) + 1) % b.crew.size()
+	b.busy[b.next] = true
+	var who: Node3D = b.crew[b.next]
+	var way := target - who.global_position
+	who.global_rotation.y = atan2(-way.z, way.x)
+	b.act = 0.0
+	return 0.26 if b.kind == "tower" else 0.0
+
+
+func _beam_start(t: int, n: int) -> Vector3:
+	var gems: Array = _buildings[t].gems
+	return gems[n % gems.size()].global_position if not gems.is_empty() else _buildings[t].node.global_position + Vector3.UP
+
+
+## A banner in its owner's color on every claimed house.
+func _show_house_flags() -> void:
+	var wanted := {}
+	var on_house := {}
+	for p: Dictionary in meta.players:
+		var t := int(p.house)
+		if t < 0 or p.house_lost or not _buildings.has(t):
+			continue
+		var place: int = on_house.get(t, 0)
+		on_house[t] = place + 1
+		var key := "%d %d %d %s" % [t, int(p.color), place, _buildings[t].kind]
+		wanted[key] = true
+		if _house_flags.has(key):
+			continue
+		var k := MeshKit.new()
+		k.cone(0.022, 0.018, 0.75, Vector3(0, 0.37, 0), Palette.WOOD_DARK, 6)
+		k.ball(0.04, Vector3(0, 0.76, 0), Palette.GOLD)
+		k.box(Vector3(0.36, 0.24, 0.016), Vector3(0.19, 0.6, 0), Palette.player(int(p.color)))
+		k.box(Vector3(0.36, 0.04, 0.02), Vector3(0.19, 0.6, 0), Palette.PAPER)
+		var flag := MeshInstance3D.new()
+		flag.mesh = k.build()
+		flag.material_override = MeshKit.matte()
+		flag.position = terrain.tile_top(t) + Vector3([0.0, -0.24, 0.24, -0.24, 0.24, 0.0][place % 6], building_height(_buildings[t].kind) - 0.12, [0.0, 0.16, 0.16, -0.16, -0.16, -0.22][place % 6])
+		add_child(flag)
+		_house_flags[key] = flag
+	for key: String in _house_flags.keys():
+		if not wanted.has(key):
+			_house_flags[key].queue_free()
+			_house_flags.erase(key)
+
+
+func _show_relic(on: bool, t: int) -> void:
+	if on and _relic == null:
+		_relic = Node3D.new()
+		var heart := MeshInstance3D.new()
+		heart.name = "Heart"
+		heart.mesh = Models.crystal()
+		heart.material_override = MeshKit.glow(Palette.GOLD)
+		heart.scale = Vector3.ONE * 1.3
+		heart.position.y = 0.5
+		_relic.add_child(heart)
+		var pillar := MeshInstance3D.new()
+		var tube := CylinderMesh.new()
+		tube.top_radius = 0.12
+		tube.bottom_radius = 0.3
+		tube.height = 5.0
+		pillar.mesh = tube
+		pillar.position.y = 2.5
+		pillar.material_override = MeshKit.glow(Palette.GOLD, 0.22)
+		pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_relic.add_child(pillar)
+		_relic.position = terrain.tile_top(t)
+		add_child(_relic)
+	elif not on and _relic != null:
+		_relic.queue_free()
+		_relic = null
+
+
+## Rings the chosen building and shows how far it shoots. -1 clears it.
+func mark_building(t: int, reach: float) -> void:
+	_chosen.visible = t >= 0
+	_reach.visible = t >= 0 and reach > 0.0
+	if t >= 0:
+		_chosen.position = terrain.tile_top(t) + Vector3(0, 0.03, 0)
+		_reach.position = _chosen.position
+		_reach.scale = Vector3(reach * 2.0, 1, reach * 2.0)
+
+
+static func make_building(kind: String, arms := -1) -> Node3D:
+	var node := Node3D.new()
+	var body := MeshInstance3D.new()
+	body.mesh = Models.get_mesh(kind if arms < 0 else "%s:%d" % [kind, arms])
+	if GameData.all().buildings[kind].get("gate", false):
+		var door := MeshInstance3D.new()
+		door.name = "Door"
+		door.mesh = Models.gate_door(5 if arms < 0 else arms)
+		door.material_override = MeshKit.matte()
+		node.add_child(door)
+	body.material_override = MeshKit.matte()
+	node.add_child(body)
+	var crew := Node3D.new()
+	crew.name = "Crew"
+	node.add_child(crew)
+	for c: Array in Models.crew(kind, 5 if arms <= 0 else arms):
+		var who := MeshInstance3D.new()
+		who.mesh = Models.get_mesh(c[0])
+		var skin := ShaderMaterial.new()
+		skin.shader = preload("res://view/units.gdshader")
+		skin.set_shader_parameter("aims", c[0] == "sentry")
+		who.material_override = skin
+		who.position = c[1]
+		who.set_meta("rest", c[1])
+		who.set_meta("weapon", str(c[0]).ends_with("crossbow"))
+		crew.add_child(who)
+	var gems := Node3D.new()
+	gems.name = "Gems"
+	node.add_child(gems)
+	for g: Array in Models.GEMS.get(kind, []):
+		var gem := MeshInstance3D.new()
+		gem.mesh = Models.crystal()
+		var mat := MeshKit.matte()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		if kind == "mage_tower":
+			mat.albedo_color = Palette.EMBER
+			mat.vertex_color_use_as_albedo = false
+		gem.material_override = mat
+		gem.position = g[0]
+		gem.scale = Vector3.ONE * g[1]
+		gem.set_meta("rest", g[0].y)
+		gems.add_child(gem)
+	# A little lit brazier shows that a forge is helping this tower.
+	var ember := MeshInstance3D.new()
+	ember.name = "Ember"
+	var k := MeshKit.new()
+	k.cone(0.03, 0.06, 0.14, Vector3(0.34, 0.07, 0.3), Palette.INK, 6)
+	k.ball(0.055, Vector3(0.34, 0.17, 0.3), Palette.EMBER, Vector3(1, 1.5, 1), 6)
+	ember.mesh = k.build()
+	ember.material_override = MeshKit.matte()
+	ember.visible = false
+	node.add_child(ember)
+	return node
+
+
+func _topple(t: int) -> void:
+	var node: Node3D = _buildings[t].node
+	_buildings.erase(t)
+	var fall := create_tween().set_parallel()
+	fall.tween_property(node, "position:y", node.position.y - 0.9, 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fall.tween_property(node, "rotation:z", 0.35, 0.6)
+	fall.chain().tween_callback(node.queue_free)
+	var rubble := MeshInstance3D.new()
+	rubble.mesh = Models.get_mesh("rubble")
+	rubble.material_override = MeshKit.matte()
+	rubble.position = terrain.tile_top(t)
+	terrain.add_child(rubble)
+	terrain._plants[t] = [rubble]  # cleared like a plant when someone builds here again
+
+
+func _make_boat(b: Dictionary) -> Dictionary:
+	var node := Node3D.new()
+	var hull := MeshInstance3D.new()
+	hull.mesh = Models.get_mesh("boat")
+	hull.material_override = MeshKit.matte()
+	node.add_child(hull)
+	var crew := Node3D.new()
+	node.add_child(crew)
+	var kind_name: String = GameData.all().units.keys()[int(b.kind)]
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://view/units.gdshader")
+	for i in mini(int(b.count), 10):
+		var who := MeshInstance3D.new()
+		who.mesh = Models.get_mesh(kind_name)
+		who.material_override = mat
+		who.position = Vector3(0.55 - (i / 2) * 0.24, 0.12, 0.09 if i % 2 else -0.09)
+		crew.add_child(who)
+	node.position = Vector3(b.x, 0.05, b.y)
+	node.rotation_order = EULER_ORDER_YXZ
+	node.rotation.y = -float(b.facing)
+	add_child(node)
+	return {"node": node, "crew": crew, "goal": Vector2(b.x, b.y), "lift": 0.0}
+
+
+func _process(delta: float) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	var k := 1.0 - exp(-delta * 10.0)
+	for b: Dictionary in _boats.values():
+		if b.get("leaving", false):
+			continue
+		b.node.position.x = lerpf(b.node.position.x, b.goal.x, k)
+		b.node.position.z = lerpf(b.node.position.z, b.goal.y, k)
+		b.node.position.y = 0.05 + sin(now * 2.0 + b.goal.x) * 0.03
+		var grounded: bool = not b.crew.visible
+		b.lift = lerpf(b.lift, 1.0 if grounded else 0.0, 1.0 - exp(-delta * 3.0))
+		b.node.position.y += b.lift * 0.09
+		b.node.rotation.x = sin(now * 1.6 + b.goal.y) * 0.06 * (1.0 - b.lift)
+		b.node.rotation.z = b.lift * 0.1
+	_smoke_wait -= delta
+	for b: Dictionary in _buildings.values():
+		for gem: Node3D in b.gems:
+			gem.position.y = gem.get_meta("rest") + sin(now * 1.7 + b.node.position.x + gem.position.x * 9.0) * 0.05
+			gem.rotation.y = now * 1.1
+		if b.act < 1.0:
+			b.act = minf(1.0, b.act + delta * (1.75 if b.kind == "tower" else 1.6))
+			var pose: float = b.act if b.kind == "tower" else sin(b.act * PI)
+			for n: int in b.busy:
+				var who: Node3D = b.crew[n]
+				if b.kind == "dragon_nest":  # lunges, then settles back among the eggs
+					var lunge := sin(minf(1.0, b.act * 1.6) * PI)
+					who.position = who.get_meta("rest") + who.basis.x.normalized() * lunge * 0.13 + Vector3(0, lunge * 0.05, 0)
+				elif who.get_meta("weapon"):  # kicks back hard, then slides forward again
+					var kick := exp(-b.act * 5.0) * minf(1.0, b.act * 14.0) * 0.16
+					who.position = who.get_meta("rest") - who.basis.x.normalized() * kick
+				else:
+					who.material_override.set_shader_parameter("solo_act", 0.0 if b.act >= 1.0 else pose)
+			if b.act >= 1.0:
+				b.busy = {}
+		if b.door != null:
+			b.door.position.y = lerpf(b.door.position.y, 0.42 if _gate_open(b.node.position) else 0.0, 1.0 - exp(-delta * 7.0))
+			b.door.scale.y = 1.0 - b.door.position.y * 1.75  # slides up into the arch
+		if _smoke_wait <= 0.0 and b.hp < 0.55:
+			effects.smoke(b.node.position + Vector3(randf_range(-0.2, 0.2), 0.7, randf_range(-0.2, 0.2)))
+	if _smoke_wait <= 0.0:
+		_smoke_wait = 0.3
+	_update_flags(now)
+	_update_dragon_bars()
+	for f: Node3D in _house_flags.values():
+		f.rotation.y = rig.yaw + sin(now * 2.4 + f.position.x) * 0.16
+
+
+## Up between waves. Down in a fight, but it still lifts for your own people.
+func _gate_open(at: Vector3) -> bool:
+	if str(meta.get("phase", "")) != "fight":
+		return true
+	for look: UnitsView.Look in units.looks.values():
+		if look.squad != 255 and look.moving and Vector2(look.at.x - at.x, look.at.z - at.z).length() < 0.75:
+			return true
+	return false
+
+
+# ---------------------------------------------------------------- squads: flags and selection
+
+## Dragons show their health, so nobody is surprised when witches bring one down.
+func _update_dragon_bars() -> void:
+	for id: int in _dragon_bars.keys():
+		if not units.looks.has(id):
+			_dragon_bars[id].queue_free()
+			_dragon_bars.erase(id)
+	for look: UnitsView.Look in units.looks.values():
+		if not units._flies[look.kind]:
+			continue
+		if not _dragon_bars.has(look.id):
+			var bar := MeshInstance3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2(1.0, 0.13)
+			bar.mesh = q
+			var mat := ShaderMaterial.new()
+			mat.shader = preload("res://view/bar.gdshader")
+			bar.material_override = mat
+			bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(bar)
+			_dragon_bars[look.id] = bar
+		var node: MeshInstance3D = _dragon_bars[look.id]
+		node.position = look.at + Vector3(0, 0.75, 0)
+		node.material_override.set_shader_parameter("fill", look.hp)
+		node.material_override.set_shader_parameter("tone", Palette.LEAF_LIGHT if look.hp > 0.5 else (Palette.GOLD if look.hp > 0.25 else Palette.PLAYERS[0]))
+
+
+func _update_flags(now: float) -> void:
+	var squads: Array = meta.get("squads", [])
+	for id: int in _flags.keys():
+		if not squads.any(func(s: Dictionary) -> bool: return int(s.id) == id):
+			_flags[id].queue_free()
+			_flags.erase(id)
+	for i in squads.size():
+		var s: Dictionary = squads[i]
+		var id := int(s.id)
+		var middle := Vector3.ZERO
+		var n := 0
+		for look: UnitsView.Look in units.looks.values():
+			if look.squad == i:
+				middle += look.at
+				n += 1
+		if not _flags.has(id):
+			var flag := MeshInstance3D.new()
+			var k := MeshKit.new()
+			var color := Palette.player(units.squad_colors[i])
+			k.cone(0.012, 0.012, 0.42, Vector3(0, 0.21, 0), Palette.WOOD_DARK, 5)
+			if s.kind != "archer":
+				k.box(Vector3(0.24, 0.16, 0.012), Vector3(0.13, 0.33, 0), color)
+			else:
+				k.roof(Vector3(0.16, 0.26, 0.012), Vector3(0.13, 0.33, 0), color, Vector3(0, 0, -PI / 2))
+			flag.mesh = k.build()
+			flag.material_override = MeshKit.matte()
+			flag.set_meta("color", units.squad_colors[i])
+			flag.set_meta("kind", s.kind)
+			add_child(flag)
+			_flags[id] = flag
+		var node: MeshInstance3D = _flags[id]
+		if node.get_meta("color") != units.squad_colors[i] or node.get_meta("kind") != s.kind:
+			node.queue_free()
+			_flags.erase(id)
+			continue
+		node.visible = n > 0 and s.kind != "dragon"  # nobody needs a flag to spot a dragon
+		if n > 0:
+			var up := 0.62 if id == _selected else 0.42
+			node.position = middle / n + Vector3(0, up + sin(now * 2.0 + id) * 0.015, 0)
+			node.scale = Vector3.ONE * (1.5 if id == _selected else 1.0)
+			node.rotation.y = rig.yaw + sin(now * 3.0 + id) * 0.12
+		if id == _selected:
+			var tile := int(s.tile)
+			_ring.visible = n > 0 and tile >= 0
+			_ring.position = terrain.tile_top(maxi(tile, 0)) + Vector3(0, 0.03, 0)
+			_ring.scale = Vector3.ONE * (0.92 + sin(now * 4.0) * 0.03)
+
+
+func select(squad_id: int) -> void:
+	_selected = squad_id
+	if squad_id < 0:
+		_ring.visible = false
+
+
+func squad_screen_spot(index: int) -> Vector2:
+	var middle := Vector3.ZERO
+	var n := 0
+	for look: UnitsView.Look in units.looks.values():
+		if look.squad == index:
+			middle += look.at
+			n += 1
+	return rig.camera.unproject_position(middle / n + Vector3(0, 0.2, 0)) if n > 0 else Vector2.INF
+
+
+func tile_screen_spot(tile: int) -> Vector2:
+	return rig.camera.unproject_position(terrain.tile_top(tile))
+
+
+# ---------------------------------------------------------------- tiles: picking and glowing
+
+func _make_marks() -> void:
+	if _marks == null:
+		_marks = MultiMeshInstance3D.new()
+		var mat := MeshKit.glow(Color.WHITE, 0.99)
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		_marks.material_override = mat
+		_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_marks)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(0.8, 0.8)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = plane
+	mm.instance_count = island.level.size()
+	_marks.multimesh = mm
+	for t in island.level.size():
+		var turn := Basis.IDENTITY
+		if island.level[t] > 0 and island.ramp[t] >= 0:
+			var axis := Vector3(CoreIsland.DY[island.ramp[t]], 0, -CoreIsland.DX[island.ramp[t]])
+			turn = Basis(axis, -atan(Terrain.STEP))
+		mm.set_instance_transform(t, Transform3D(turn, terrain.tile_top(t) + Vector3(0, 0.025, 0)))
+	show_marks({})
+
+
+## colors: tile -> Color. Everything else goes dark.
+func show_marks(colors: Dictionary) -> void:
+	_marks.visible = not colors.is_empty()
+	for t in island.level.size():
+		_marks.multimesh.set_instance_color(t, colors.get(t, Color(0, 0, 0, 0)))
+
+
+func _on_tap(at: Vector2) -> void:
+	if island == null:
+		return
+	# A finger is wide: the nearest squad flag or soldier within reach counts.
+	var squads: Array = meta.get("squads", [])
+	var best := -1
+	var best_d := 26.0
+	for look: UnitsView.Look in units.looks.values():
+		if look.squad < squads.size() and int(squads[look.squad].owner) in [_my_id, -1]:
+			var d := rig.camera.unproject_position(look.at + Vector3(0, 0.2, 0)).distance_to(at)
+			if d < best_d:
+				best_d = d
+				best = look.squad
+	if best >= 0 and int(squads[best].id) != _selected:
+		squad_tapped.emit(int(squads[best].id))
+		return
+	tile_tapped.emit(pick_tile(at, not placing))
+
+
+## The tile under a point on screen, or -1 for the sea. With buildings on, a tap on a tower counts as its tile.
+func pick_tile(at: Vector2, with_buildings := true) -> int:
+	var from := rig.camera.project_ray_origin(at)
+	var way := rig.camera.project_ray_normal(at)
+	var steps := 330
+	for i in steps:
+		var p := from + way * ((from.y - 3.9) / -way.y + i * 0.03)
+		if p.y < 0.0:
+			return -1
+		var t := island.tile_at(p.x, p.z)
+		if t < 0 or island.level[t] == 0:
+			continue
+		var above := p.y - terrain.ground(p.x, p.z)
+		if above <= 0.0:
+			return t
+		if with_buildings and _buildings.has(t) and above < building_height(_buildings[t].kind) * 0.9:
+			var c := Vector2(p.x - island.center_x(t), p.z - island.center_y(t))
+			if c.length() < 0.34:
+				return t
+	return -1

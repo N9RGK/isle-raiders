@@ -1,0 +1,167 @@
+class_name UnitsView
+extends Node3D
+## Draws every soldier, foe and sheep, smoothing the ten updates a second into steady motion.
+
+class Look:
+	var id := 0
+	var kind := 0
+	var squad := 255
+	var at := Vector3.ZERO
+	var goal := Vector2.ZERO
+	var facing := 0.0
+	var want_facing := 0.0
+	var walk := 0.0
+	var phase := 0.0
+	var act := 0.0
+	var acting := false
+	var hp := 1.0
+	var flash := 0.0
+	var moving := false
+	var fighting := false
+	var dying := 0.0
+	var tilt := 0.0
+
+const ROOM := 400
+
+var terrain: Terrain
+var looks := {}
+var dying: Array[Look] = []
+var squad_colors: Array[int] = []  # palette index by squad number
+var _groups := {}
+var _flies: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("flying", false))
+var _aims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("ranged", false))
+
+
+func apply(units: Array) -> void:
+	var seen := {}
+	for u: Dictionary in units:
+		seen[u.id] = true
+		var look: Look = looks.get(u.id)
+		if look == null:
+			look = Look.new()
+			look.id = u.id
+			look.at = Vector3(u.x, terrain.ground(u.x, u.y) + (1.0 if _flies[u.kind] else 0.0), u.y)
+			look.facing = u.facing
+			look.phase = u.id * 1.7
+			look.hp = u.hp
+			looks[u.id] = look
+		look.kind = u.kind
+		look.squad = u.squad
+		look.goal = Vector2(u.x, u.y)
+		look.want_facing = u.facing
+		look.moving = u.flags & 1
+		look.fighting = u.flags & 2
+		if u.hp < look.hp - 0.001:
+			look.flash = 1.0
+		look.hp = u.hp
+	for id: int in looks.keys():
+		if not seen.has(id):
+			var gone: Look = looks[id]
+			looks.erase(id)
+			gone.dying = 0.001
+			if _flies[gone.kind]:
+				gone.at.y = terrain.ground(gone.at.x, gone.at.z)
+			gone.tilt = 1.0 if id % 2 else -1.0
+			dying.append(gone)
+
+
+func act(id: int) -> void:
+	if looks.has(id):
+		looks[id].acting = true
+		looks[id].act = 0.0
+
+
+## Takes a unit away without the falling-over: it went indoors.
+func forget(id: int) -> void:
+	looks.erase(id)
+	dying = dying.filter(func(d: Look) -> bool: return d.id != id)
+
+
+func where(id: int) -> Vector3:
+	if looks.has(id):
+		return looks[id].at
+	for d in dying:
+		if d.id == id:
+			return d.at
+	return Vector3.INF
+
+
+func clear() -> void:
+	looks.clear()
+	dying.clear()
+
+
+func _group(kind: int, color: int) -> MultiMeshInstance3D:
+	var key := kind * 100 + color + 1
+	if not _groups.has(key):
+		var kind_name: String = GameData.all().units.keys()[kind]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.use_colors = true  # must be on and white, or the colors baked into the mesh are lost
+		mm.mesh = Models.get_mesh(kind_name)
+		mm.instance_count = ROOM
+		for i in ROOM:
+			mm.set_instance_color(i, Color.WHITE)
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://view/units.gdshader")
+		mat.set_shader_parameter("tint", Palette.player(color))
+		mat.set_shader_parameter("aims", _aims[kind])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = mat
+		node.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(60, 12, 60))
+		add_child(node)
+		_groups[key] = node
+	return _groups[key]
+
+
+func _process(delta: float) -> void:
+	if terrain == null:
+		return
+	var smooth := 1.0 - exp(-delta * 13.0)
+	var used := {}
+	for look: Look in looks.values():
+		var before := look.at
+		var x := lerpf(look.at.x, look.goal.x, smooth)
+		var z := lerpf(look.at.z, look.goal.y, smooth)
+		if _flies[look.kind]:  # high up while circling, low for a swoop
+			look.at = Vector3(x, lerpf(look.at.y, 2.1 if look.fighting else 3.5, 1.0 - exp(-delta * 2.6)), z)
+		else:
+			look.at = Vector3(x, lerpf(look.at.y, terrain.ground(x, z), minf(1.0, smooth * 1.6)), z)
+		look.facing = lerp_angle(look.facing, look.want_facing, smooth * 0.8)
+		var going := Vector2(look.at.x - before.x, look.at.z - before.z).length()
+		look.walk = lerpf(look.walk, 1.0 if look.moving else 0.0, minf(1.0, delta * 10.0))
+		look.phase += going * 26.0
+		look.flash = maxf(0.0, look.flash - delta * 5.0)
+		var aims: bool = _aims[look.kind]
+		if aims:
+			look.act = lerpf(look.act, 1.0 if look.fighting else 0.0, minf(1.0, delta * 8.0))
+		elif look.acting:
+			look.act += delta * 2.6
+			if look.act >= 1.0:
+				look.act = 0.0
+				look.acting = false
+		_put(look, used, Basis(Vector3.UP, -look.facing), 0.0)
+	for look: Look in dying.duplicate():
+		look.dying += delta * 1.5
+		if look.dying >= 1.0:
+			dying.erase(look)
+			continue
+		var fall := minf(1.0, look.dying * 3.0)
+		var turn := Basis(Vector3.UP, -look.facing) * Basis(Vector3(1, 0, 0), look.tilt * fall * fall * PI / 2.0)
+		_put(look, used, turn.scaled(Vector3.ONE * (1.0 - smoothstep(0.6, 1.0, look.dying))), 0.04 * fall)
+	for key: int in _groups:
+		_groups[key].multimesh.visible_instance_count = used.get(key, 0)
+
+
+func _put(look: Look, used: Dictionary, turn: Basis, lift: float) -> void:
+	var color := squad_colors[look.squad] if look.squad < squad_colors.size() else -1
+	var node := _group(look.kind, color)
+	var key := look.kind * 100 + color + 1
+	var i: int = used.get(key, 0)
+	if i >= ROOM:
+		return
+	used[key] = i + 1
+	node.multimesh.set_instance_transform(i, Transform3D(turn, look.at + Vector3(0, lift, 0)))
+	node.multimesh.set_instance_custom_data(i, Color(fmod(look.phase, TAU * 2.0), look.walk, look.act, look.flash))

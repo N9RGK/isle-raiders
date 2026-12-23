@@ -1,0 +1,10 @@
+[
+  [{"kind":"raider","count":4,"delay":0}],
+  [{"kind":"raider","count":5,"delay":0},{"kind":"raider","count":4,"delay":6}],
+  [{"kind":"rat","count":14,"delay":0},{"kind":"raider","count":6,"delay":6}],
+  [{"kind":"raider","count":8,"delay":0},{"kind":"witch","count":5,"delay":3},{"kind":"raider","count":7,"delay":7}],
+  [{"kind":"rat","count":29,"delay":0},{"kind":"rat","count":22,"delay":4},{"kind":"raider","count":14,"delay":9}],
+  [{"kind":"raider","count":18,"delay":0},{"kind":"witch","count":12,"delay":2},{"kind":"raider","count":16,"delay":5},{"kind":"rat","count":30,"delay":10}],
+  [{"kind":"rat","count":51,"delay":0},{"kind":"witch","count":18,"delay":4},{"kind":"rat","count":39,"delay":8},{"kind":"raider","count":24,"delay":11}],
+  [{"kind":"raider","count":35,"delay":0},{"kind":"witch","count":22,"delay":3},{"kind":"rat","count":58,"delay":8},{"kind":"raider","count":35,"delay":12},{"kind":"witch","count":19,"delay":16}]
+]

@@ -1,0 +1,203 @@
+class_name Effects
+extends Node3D
+## Short-lived things: arrows, beams, puffs, blasts, falling timbers.
+
+var _live: Array[Dictionary] = []
+var _shots := {}
+var _puff: Mesh
+var _beam: Mesh
+var _materials := {}
+
+
+func _ready() -> void:
+	var k := MeshKit.new()
+	k.box(Vector3(0.2, 0.014, 0.014), Vector3.ZERO, Palette.WOOD_DARK)
+	k.cone(0.02, 0.0, 0.05, Vector3(0.12, 0, 0), Palette.STEEL, 4, Vector3(0, 0, -PI / 2))
+	k.box(Vector3(0.05, 0.035, 0.006), Vector3(-0.09, 0, 0), Palette.PAPER)
+	_shots["arrow"] = k.build()
+	k = MeshKit.new()
+	k.box(Vector3(0.34, 0.03, 0.03), Vector3.ZERO, Palette.INK)
+	k.cone(0.04, 0.0, 0.1, Vector3(0.2, 0, 0), Palette.STEEL, 4, Vector3(0, 0, -PI / 2))
+	_shots["bolt"] = k.build()
+	k = MeshKit.new()
+	k.ball(0.055, Vector3.ZERO, Palette.STONE_DARK, Vector3(1.1, 0.9, 1), 5)
+	_shots["rock"] = k.build()
+	k = MeshKit.new()
+	k.ball(0.06, Vector3.ZERO, Palette.EMBER, Vector3(1.5, 1, 1), 7)
+	k.ball(0.035, Vector3(0.05, 0, 0), Palette.GOLD, Vector3.ONE, 6)
+	_shots["fire"] = k.build()
+	k = MeshKit.new()
+	k.ball(0.05, Vector3.ZERO, Palette.FOE_GLOW, Vector3.ONE, 6)
+	_shots["hex"] = k.build()
+	k = MeshKit.new()
+	k.ball(0.13, Vector3.ZERO, Palette.EMBER, Vector3(1.25, 1, 1), 8)
+	k.ball(0.09, Vector3(0.07, 0, 0), Palette.GOLD, Vector3.ONE, 7)
+	for i in 4:
+		k.ball(0.075 - i * 0.015, Vector3(-0.15 - i * 0.09, 0, 0), Palette.EMBER if i % 2 else Palette.GOLD, Vector3.ONE, 6)
+	_shots["fireball"] = k.build()
+	var ball := SphereMesh.new()
+	ball.radial_segments = 8
+	ball.rings = 4
+	_puff = ball
+	var tube := CylinderMesh.new()
+	tube.top_radius = 1.0
+	tube.bottom_radius = 1.0
+	tube.height = 1.0
+	tube.radial_segments = 6
+	_beam = tube
+
+
+func _material(color: Color) -> StandardMaterial3D:
+	if not _materials.has(color):
+		_materials[color] = MeshKit.glow(color, color.a)
+	return _materials[color]
+
+
+func _spawn(mesh: Mesh, material: Material, life: float, move: Callable) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	_live.append({"node": node, "t": 0.0, "life": life, "move": move})
+	move.call(node, 0.0)
+	return node
+
+
+func _process(delta: float) -> void:
+	for fx in _live.duplicate():
+		fx.t += delta / fx.life
+		if fx.t >= 1.0:
+			fx.node.queue_free()
+			_live.erase(fx)
+		else:
+			fx.move.call(fx.node, fx.t)
+
+
+func clear() -> void:
+	for fx in _live:
+		fx.node.queue_free()
+	_live.clear()
+
+
+## target is asked each frame, so the arrow lands where the enemy has walked to.
+func shot(kind: String, from: Vector3, target: Callable, seconds: float) -> void:
+	var state := {"to": target.call()}
+	if state.to == Vector3.INF:
+		return
+	var arch: float = {"bolt": 0.03, "arrow": 0.22, "rock": 0.4, "fire": 0.18, "fireball": 0.12, "hex": 0.2}.get(kind, 0.2)
+	if kind in ["fire", "fireball"]:
+		get_tree().create_timer(seconds).timeout.connect(func() -> void: burst(state.to))
+	_spawn(_shots[kind], _shot_material(kind), seconds, func(node: Node3D, t: float) -> void:
+		var now: Vector3 = target.call()
+		if now != Vector3.INF:
+			state.to = now + Vector3(0, 0.2, 0)
+		var arc := from.distance_to(state.to) * arch
+		var at := from.lerp(state.to, t) + Vector3(0, sin(t * PI) * arc, 0)
+		var ahead := from.lerp(state.to, t + 0.05) + Vector3(0, sin((t + 0.05) * PI) * arc, 0)
+		node.position = at
+		var way := (ahead - at).normalized()
+		if way.length() > 0.5 and absf(way.y) < 0.99:
+			node.basis = Basis.looking_at(way) * Basis(Vector3.UP, PI / 2.0))
+
+
+func _shot_material(kind: String) -> StandardMaterial3D:
+	if not _materials.has(kind):
+		_materials[kind] = MeshKit.matte()
+		if kind in ["fire", "fireball", "hex"]:
+			_materials[kind].shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return _materials[kind]
+
+
+func burst(at: Vector3) -> void:
+	if at.x != INF:
+		_spawn(_puff, _material(Color(Palette.EMBER, 0.5)), 0.3, func(node: Node3D, t: float) -> void:
+			node.position = at
+			node.scale = Vector3(1.2, 0.5 * (1.0 - t), 1.2) * sqrt(t + 0.05))
+		puff(at, Palette.GOLD, 5, 0.09)
+
+
+func beam(from: Vector3, target: Callable, seconds: float) -> void:
+	for layer: Array in [[0.014, Color(1, 1, 1)], [0.04, Color(Palette.CRYSTAL, 0.4)]]:
+		var state := {"to": target.call()}
+		if state.to == Vector3.INF:
+			return
+		_spawn(_beam, _material(layer[1]), seconds, func(node: Node3D, _t: float) -> void:
+			var now: Vector3 = target.call()
+			if now != Vector3.INF:
+				state.to = now + Vector3(0, 0.18, 0)
+			var way: Vector3 = state.to - from
+			var wide: float = layer[0] * (1.0 + sin(Time.get_ticks_msec() * 0.04) * 0.25)
+			node.position = (from + state.to) / 2.0
+			node.basis = Basis(Quaternion(Vector3.UP, way.normalized())).scaled_local(Vector3(wide, way.length(), wide)))
+	var hit: Vector3 = target.call()
+	puff(hit + Vector3(0, 0.18, 0), Palette.CRYSTAL, 1, 0.07)
+
+
+func puff(at: Vector3, color: Color, count := 4, size := 0.1) -> void:
+	if at.x == INF or _live.size() > 260:
+		return
+	for i in count:
+		var way := Vector3(randf_range(-1, 1), randf_range(0.3, 1.2), randf_range(-1, 1)) * size * 3.0
+		var big := size * randf_range(0.7, 1.3)
+		_spawn(_puff, _material(color), randf_range(0.35, 0.6), func(node: Node3D, t: float) -> void:
+			node.position = at + way * (1.0 - (1.0 - t) * (1.0 - t))
+			node.scale = Vector3.ONE * maxf(0.001, big * (1.0 - t)))
+
+
+## A stream of fire from the dragon, a great burst, then the ground burns for a while.
+func foom(from: Vector3, at: Vector3, radius: float, seconds: float) -> void:
+	if from.x != INF:
+		for i in 14:
+			var lag := i * 0.018
+			var wide := randf_range(-0.18, 0.18)
+			get_tree().create_timer(lag).timeout.connect(func() -> void:
+				_spawn(_puff, _material(Palette.EMBER if i % 3 else Palette.GOLD), 0.32, func(node: Node3D, t: float) -> void:
+					node.position = from.lerp(at + Vector3(wide, 0.1, wide), t)
+					node.scale = Vector3.ONE * (0.12 + t * 0.4)))
+	for ring: Array in [[radius, Color(Palette.EMBER, 0.75), 0.5], [radius * 0.75, Palette.GOLD, 0.34], [radius * 0.4, Color.WHITE, 0.2]]:
+		_spawn(_puff, _material(ring[1]), ring[2], func(node: Node3D, t: float) -> void:
+			var r: float = ring[0] * 2.0 * sqrt(t + 0.02)
+			node.position = at + Vector3(0, 0.1, 0)
+			node.scale = Vector3(r, r * 0.55 * (1.0 - t), r))
+	puff(at + Vector3(0, 0.2, 0), Palette.EMBER, 12, 0.26)
+	for i in int(seconds * 13.0):
+		get_tree().create_timer(0.15 + i / 13.0).timeout.connect(func() -> void:
+			var a := randf() * TAU
+			var spot := at + Vector3(cos(a), 0, sin(a)) * radius * sqrt(randf()) * 0.9
+			var tall := randf_range(0.35, 0.65)
+			_spawn(_puff, _material(Palette.EMBER if randf() < 0.65 else Palette.GOLD), 0.5, func(node: Node3D, t: float) -> void:
+				node.position = spot + Vector3(0, t * tall, 0)
+				node.scale = Vector3(0.16, 0.3, 0.16) * maxf(0.01, 1.0 - t)))
+
+
+func boom(at: Vector3) -> void:
+	for ring: Array in [[1.15, Palette.GOLD, 0.3], [0.8, Color.WHITE, 0.18]]:
+		_spawn(_puff, _material(ring[1]), ring[2], func(node: Node3D, t: float) -> void:
+			node.position = at + Vector3(0, 0.1, 0)
+			var r: float = ring[0] * 2.0 * sqrt(t + 0.02)
+			node.scale = Vector3(r, r * 0.6 * (1.0 - t), r))
+	puff(at, Palette.EMBER, 7, 0.24)
+	puff(at + Vector3(0, 0.2, 0), Palette.WOOL, 9, 0.17)
+
+
+## The island is saved: rockets go up all round it for a while.
+func fireworks(middle: Vector3, size: int) -> void:
+	var colors: Array[Color] = [Palette.GOLD, Palette.CRYSTAL, Palette.PLAYERS[0], Palette.PLAYERS[1], Palette.PLAYERS[4], Color.WHITE]
+	for i in 26:
+		get_tree().create_timer(i * 0.32 + randf() * 0.2).timeout.connect(func() -> void:
+			var a := randf() * TAU
+			var at := middle + Vector3(cos(a) * size * randf_range(0.15, 0.55), randf_range(3.0, 5.2), sin(a) * size * randf_range(0.15, 0.55))
+			var color: Color = colors.pick_random()
+			for n in 16:
+				var way := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized() * randf_range(0.9, 1.3)
+				_spawn(_puff, _material(color if n % 4 else Color.WHITE), randf_range(0.8, 1.2), func(node: Node3D, t: float) -> void:
+					node.position = at + way * sqrt(t) - Vector3(0, t * t * 0.9, 0)
+					node.scale = Vector3.ONE * maxf(0.001, 0.13 * (1.0 - t))))
+
+
+func smoke(at: Vector3) -> void:
+	var drift := Vector3(randf_range(0.1, 0.35), randf_range(0.7, 1.0), randf_range(-0.1, 0.1))
+	_spawn(_puff, _material(Color(Palette.INK, 0.55)), 1.5, func(node: Node3D, t: float) -> void:
+		node.position = at + drift * t
+		node.scale = Vector3.ONE * maxf(0.001, 0.3 * sin(t * PI)))

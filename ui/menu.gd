@@ -1,0 +1,163 @@
+class_name Menu
+extends CanvasLayer
+## First screen: play alone, start a game for friends, or join one from the list.
+
+signal alone(player_name: String)
+signal host(net: Meetpoint, player_name: String)
+signal join(net: Meetpoint, code: String, player_name: String)
+
+const FIRST: Array[String] = ["Captain", "Mossy", "Salty", "Brave", "Sir", "Lady", "Stormy", "Old"]
+const LAST: Array[String] = ["Barnacle", "Puffin", "Lantern", "Thistle", "Kelp", "Pebble", "Heron", "Biscuit"]
+
+var _root := Control.new()
+var _name := LineEdit.new()
+var _code := LineEdit.new()
+var _list := VBoxContainer.new()
+var _status := UiKit.label("", 19)
+var _online := VBoxContainer.new()
+var _net: Meetpoint
+var _wait := 0.0
+var _shown := "?"
+
+
+func _ready() -> void:
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = UiKit.theme()
+	add_child(_root)
+	var side := MarginContainer.new()
+	_root.add_child(side)
+	side.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	for edge: String in ["left", "top", "bottom"]:
+		side.add_theme_constant_override("margin_" + edge, 44)
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.custom_minimum_size.x = 380
+	stack.add_theme_constant_override("separation", 12)
+	var card := PanelContainer.new()
+	var pad := UiKit._box(Color(Palette.PAPER, 0.95), 18, 30, 24)
+	card.add_theme_stylebox_override("panel", pad)
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	card.add_child(stack)
+	side.add_child(card)
+	stack.add_child(UiKit.label("Isle Raiders", 72))
+	var line := UiKit.label("Something is rowing in out of the fog.", 23)
+	stack.add_child(line)
+	var row := HBoxContainer.new()
+	row.add_child(UiKit.label("Your name  ", 20))
+	_name.text = _saved_name()
+	_name.max_length = 16
+	_name.custom_minimum_size = Vector2(0, 46)
+	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_name)
+	stack.add_child(row)
+	stack.add_child(UiKit.button("Play alone", func() -> void:
+		_save_name()
+		alone.emit(_player_name()), true))
+	stack.add_child(UiKit.button("Play with friends", _open_online))
+	_online.visible = false
+	_online.add_theme_constant_override("separation", 8)
+	_online.add_child(UiKit.button("Start a game for friends", _host, true))
+	_online.add_child(_status)
+	_online.add_child(_list)
+	var by_code := HBoxContainer.new()
+	_code.placeholder_text = "Or type a code"
+	_code.max_length = 6
+	_code.custom_minimum_size = Vector2(0, 46)
+	_code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_code.text_submitted.connect(func(_t: String) -> void: _join(_code.text))
+	by_code.add_child(_code)
+	by_code.add_child(UiKit.button("Join", func() -> void: _join(_code.text)))
+	_online.add_child(by_code)
+	stack.add_child(_online)
+	# So a family can check at a glance that everyone is on the same one.
+	stack.add_child(UiKit.label("Version %s" % Meetpoint._config().release, 17, Color(Palette.INK, 0.65)))
+
+
+func say(text: String) -> void:
+	_status.text = text
+	_online.visible = true
+
+
+func _player_name() -> String:
+	var n := _name.text.strip_edges()
+	return n if n != "" else "Captain"
+
+
+func _saved_name() -> String:
+	var f := ConfigFile.new()
+	if f.load("user://player.cfg") == OK:
+		return str(f.get_value("player", "name", "Captain"))
+	return "%s %s" % [FIRST.pick_random(), LAST.pick_random()]
+
+
+func _save_name() -> void:
+	var f := ConfigFile.new()
+	f.set_value("player", "name", _player_name())
+	f.save("user://player.cfg")
+
+
+func _open_online() -> void:
+	_online.visible = true
+	_status.text = "Looking for games..."
+	_shown = "?"
+	if _net != null:
+		_net.queue_free()
+	_net = Meetpoint.new()
+	add_child(_net)
+	_net.opened.connect(func() -> void: _net.list_rooms())
+	_net.rooms_listed.connect(_show_rooms)
+	_net.lost.connect(func(why: String) -> void:
+		_status.text = "Sorry, %s." % why
+		_net = null)
+	_net.open()
+
+
+func _show_rooms(rooms: Array) -> void:
+	# Rebuild only when something changed, or a tap could land just as its button is replaced.
+	var now := str(rooms.map(func(r: Dictionary) -> Array: return [r.get("code"), r.name, r.players]))
+	if now == _shown:
+		return
+	_shown = now
+	for c in _list.get_children():
+		c.queue_free()
+	_status.text = "Pick a game to join:" if not rooms.is_empty() else "No games open yet. Start one, and it shows up here for the others."
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
+	for r: Dictionary in rooms.slice(0, 5):
+		if not r.has("code"):
+			continue
+		var code := str(r.code)
+		var full := int(r.players) >= int(r.max)
+		var b := UiKit.button("%s   %d of %d" % [str(r.name), int(r.players), int(r.max)], func() -> void: _join(code))
+		b.disabled = full
+		_list.add_child(b)
+
+
+func _process(delta: float) -> void:
+	if _net != null and _net.is_open():
+		_wait += delta
+		if _wait > 3.0:
+			_wait = 0.0
+			_net.list_rooms()
+
+
+## The open connection moves to the match, so the menu lets go of it.
+func _hand_over() -> Meetpoint:
+	var net := _net
+	_net = null
+	remove_child(net)
+	net.rooms_listed.disconnect(_show_rooms)
+	for c in net.lost.get_connections():
+		net.lost.disconnect(c.callable)
+	_save_name()
+	return net
+
+
+func _host() -> void:
+	if _net != null and _net.is_open():
+		host.emit(_hand_over(), _player_name())
+
+
+func _join(code: String) -> void:
+	if _net != null and _net.is_open() and code.strip_edges() != "":
+		join.emit(_hand_over(), code, _player_name())

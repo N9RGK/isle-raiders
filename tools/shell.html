@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Isle Raiders</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #ecc4b0; color: #3d3047; font: 600 20px/1.4 Georgia, serif; }
+canvas { display: block; touch-action: none; outline: none; }
+#wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center; padding: 24px; background: #ecc4b0; }
+#wait h1 { margin: 0; font-size: 56px; line-height: 1; }
+#track { width: 260px; height: 14px; border-radius: 7px; background: #fbf0df; overflow: hidden; }
+#fill { width: 0; height: 100%; background: #27646f; }
+#wait p { margin: 0; max-width: 34ch; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="wait"><h1>Isle Raiders</h1><div id="track"><div id="fill"></div></div><p id="say">Rowing out...</p></div>
+<script>
+// Browsers hide AudioWorklet on plain http:// home-network addresses, and Godot stops without it.
+// The game's sounds are samples, which play without it, so a silent stand-in is enough.
+// https:// and localhost never use this.
+if (window.AudioContext && !('audioWorklet' in AudioContext.prototype)) {
+  AudioContext.prototype.audioWorklet = { addModule: () => Promise.resolve() };
+  window.AudioWorkletNode = function (context) {
+    const node = context.createGain();
+    node.port = { postMessage() {}, addEventListener() {}, removeEventListener() {}, start() {}, close() {}, onmessage: null };
+    node.parameters = { get: () => ({ value: 0, setValueAtTime() {}, cancelScheduledValues() {} }) };
+    return node;
+  };
+}
+</script>
+<script src="$GODOT_URL"></script>
+<script>
+const config = $GODOT_CONFIG;
+const say = text => { document.getElementById('say').textContent = text; document.getElementById('track').hidden = true; };
+const missing = Engine.getMissingFeatures({ threads: false }).filter(f => !f.startsWith('Secure Context'));
+if (missing.length) {
+  say('This browser is missing something the game needs: ' + missing.join(', '));
+} else {
+  new Engine(config).startGame({
+    onProgress: (now, total) => { if (total) document.getElementById('fill').style.width = 100 * now / total + '%'; },
+  }).then(() => document.getElementById('wait').remove(), err => {
+    console.error(err);
+    say('Could not load the game. Reload the page to try again.');
+  });
+}
+</script>
+</body>
+</html>

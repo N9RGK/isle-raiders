@@ -1,0 +1,315 @@
+class_name MatchScreen
+extends Node
+## Wires one match together: session <-> world view and HUD. Holds what the player has picked.
+
+signal finished(why: String)
+
+var session := GameSession.new()
+var world := WorldView.new()
+var hud := Hud.new()
+var sfx := Sfx.new()
+
+var _meta := {}
+var _rules: CoreSim = null  # only for "where may I build" hints; never stepped
+var _selected := -1
+var _tool := ""
+var _phase := ""
+var _first_order := true
+var _hover_at := Vector2.ZERO
+var _hover_wait := 0.0
+
+
+func _ready() -> void:
+	add_child(sfx)
+	add_child(world)
+	add_child(hud)
+	session.island_ready.connect(_on_island)
+	session.meta_changed.connect(_on_meta)
+	session.snapshot.connect(world.show_snapshot)
+	session.events.connect(_on_events)
+	session.notice.connect(func(text: String) -> void: hud.toast(text.left(1).to_upper() + text.substr(1)))
+	session.ended.connect(func(why: String) -> void: finished.emit(why))
+	session.room_ready.connect(hud.show_room)
+	hud.squad_picked.connect(_pick_squad)
+	hud.tool_picked.connect(_pick_tool)
+	hud.next_wave.connect(func() -> void: session.command({"c": "next_wave"}))
+	hud.vote.connect(func(wish: String) -> void: session.command({"c": "vote", "for": wish}))
+	hud.recruit.connect(func() -> void: session.command({"c": "recruit"}))
+	hud.upgrade.connect(func(tile: int, kind: String) -> void: session.command({"c": "upgrade", "tile": tile, "kind": kind}))
+	hud.gear.connect(func(item: String) -> void: session.command({"c": "gear", "item": item}))
+	hud.repair.connect(func(tile: int) -> void: session.command({"c": "repair", "tile": tile}))
+	hud.sell.connect(func(tile: int) -> void: session.command({"c": "sell", "tile": tile}))
+	hud.claim.connect(func(tile: int) -> void: session.command({"c": "claim", "tile": tile}))
+	hud.dismount.connect(func(id: int) -> void: session.command({"c": "dismount", "squad": id}))
+	hud.train.connect(func(id: int) -> void: session.command({"c": "train", "squad": id}))
+	hud.panel_closed.connect(_close_panel)
+	hud.reinforce.connect(func(id: int) -> void: session.command({"c": "reinforce", "squad": id}))
+	hud.leave.connect(func() -> void: finished.emit(""))
+	world.squad_tapped.connect(_pick_squad)
+	world.tile_tapped.connect(_on_tile)
+	add_child(session)
+
+
+func _exit_tree() -> void:
+	if _rules != null:
+		_rules.dispose()
+
+
+func _on_island(d: Dictionary, my_id: int) -> void:
+	var island := CoreIsland.from_dict(d)
+	_selected = -1
+	_tool = ""
+	_phase = ""
+	_meta = {}
+	hud.drop_tool()
+	hud.panel.close()
+	hud.setup(my_id, session.hosting)
+	hud.hint("Tap a house to make it yours")
+	world.show_island(island, my_id)
+
+
+func _on_meta(meta: Dictionary) -> void:
+	_meta = meta
+	world.show_meta(meta)
+	hud.show_meta(meta, _selected)
+	if hud.panel.visible:
+		_open_panel(hud.panel.tile)
+	if int(_me().get("house", -1)) >= 0 and _phase == "prep" and _selected < 0 and _tool == "":
+		hud.hint("Tap a squad, then tap where it should stand")
+	if meta.stay + meta.sail > 0 and _phase == "won" and not hud._end.visible:
+		hud.finish(true, int(meta.wave), int(meta.houses_lost) == 0, meta.players)  # a friend is already voting
+	if meta.phase != _phase:
+		_phase = meta.phase
+		if _phase == "won" or _phase == "lost":
+			_close_panel()
+			if _phase == "won":  # let the fireworks have a moment first
+				hud.banner("Perfect! Not one house lost!" if int(meta.houses_lost) == 0 else "The island is safe!")
+				get_tree().create_timer(4.0).timeout.connect(func() -> void:
+					if _phase == "won":
+						hud.finish(true, int(_meta.wave), int(_meta.houses_lost) == 0, _meta.players))
+			else:
+				hud.finish(false, int(meta.wave), false, meta.players)
+			hud.hint("")
+	_refresh_marks()
+
+
+func _on_events(list: Array) -> void:
+	world.show_events(list)
+	sfx.on_events(list)
+	for e: Dictionary in list:
+		match str(e.e):
+			"wave": hud.banner("Wave %d" % int(e.n))
+			"relic":
+				hud.banner("Something golden washed ashore!")
+				hud.toast("Send a squad to the golden light")
+			"found":
+				hud.banner("A Star Heart for everyone!")
+				hud.toast("Tap a level 3 tower to make it legendary")
+			"early": hud.toast("Brave! +%d supplies for calling them early" % int(e.pay))
+			"downed":
+				hud.banner("Your dragon was shot down!" if int(e.owner) == session.my_id else "A dragon was shot down!")
+				if int(e.owner) == session.my_id:
+					hud.toast("Tap its card to bring it back")
+			"claimed": hud.toast("A house has a new protector")
+			"hatched": hud.banner("A dragon rider joins the fight!")
+			"cleared": hud.banner(("Every house safe!  +%d supplies" if e.safe else "Wave beaten  +%d supplies") % int(e.pay))
+
+
+func _building_at(tile: int) -> Dictionary:
+	for b: Dictionary in _meta.get("buildings", []):
+		if int(b.tile) == tile:
+			return b
+	return {}
+
+
+func _open_panel(tile: int) -> void:
+	var b := _building_at(tile)
+	if b.is_empty():
+		_close_panel()
+		return
+	hud.panel.show_for(b, _me(), _meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == session.my_id))
+	var reach := 0.0
+	if GameData.all().buildings[b.kind].has("attack"):
+		_sync_rules()
+		_rules.players = {int(b.owner): {"gear": _gear_of(int(b.owner))}}
+		reach = _rules.range_of(b.kind, tile, int(b.owner))
+	world.mark_building(tile, reach)
+
+
+func _me() -> Dictionary:
+	for p: Dictionary in _meta.players:
+		if int(p.id) == session.my_id:
+			return p
+	return {}
+
+
+## True when the picked squad is a dragon: then a tap means FOOM, buildings or not.
+func _has_dragon() -> bool:
+	return _meta.get("squads", []).any(func(s: Dictionary) -> bool: return int(s.id) == _selected and s.kind == "dragon")
+
+
+func _gear_of(id: int) -> Dictionary:
+	for p: Dictionary in _meta.players:
+		if int(p.id) == id:
+			return p.gear
+	return {}
+
+
+func _close_panel() -> void:
+	hud.panel.close()
+	world.mark_building(-1, 0.0)
+
+
+## Hovering a building with a mouse says what it is. Touch screens get the same from a tap.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_hover_at = event.position
+		_hover_wait = 0.15
+		hud.point_out("", Vector2.ZERO)
+
+
+func _process(delta: float) -> void:
+	if _hover_wait <= 0.0:
+		return
+	_hover_wait -= delta
+	if _hover_wait > 0.0 or world.island == null or _tool != "" or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	if get_viewport().gui_get_hovered_control() != null:
+		return
+	var b := _building_at(world.pick_tile(_hover_at))
+	if not b.is_empty() and int(b.tile) != hud.panel.tile:
+		var spec: Dictionary = GameData.all().buildings[b.kind]
+		var more := "Tap to buy gear" if spec.family == "forge" else "Tap to upgrade"
+		if spec.family != "forge" and BuildingPanel.open_upgrades(b.kind, int(_me().get("hearts", 0))).is_empty():
+			more = "Fully upgraded" if spec.upgrades.is_empty() else ""
+		hud.point_out(("%s\n%s\n%s" % [spec.name, UiKit._wrap(spec.blurb), more]).strip_edges(), _hover_at)
+
+
+func _pick_squad(id: int) -> void:
+	_close_panel()
+	world.placing = false
+	sfx.play("tap", -8.0)
+	_tool = ""
+	hud.drop_tool()
+	_selected = -1 if id == _selected else id
+	world.select(_selected)
+	hud.show_meta(_meta, _selected)
+	hud.hint(("Tap where the dragon should FOOM" if _has_dragon() else "Tap a tile to send them there") if _selected >= 0 else "")
+	_refresh_marks()
+
+
+func _pick_tool(kind: String) -> void:
+	sfx.play("tap", -8.0)
+	_tool = kind
+	_close_panel()
+	world.placing = kind != ""
+	_selected = -1
+	world.select(-1)
+	hud.show_meta(_meta, _selected)
+	if kind == "sheep":
+		hud.hint("It walks to the enemy, then... boom")
+	elif kind != "":
+		hud.hint(GameData.all().buildings[kind].blurb + " Gold tiles are the best spots.")
+	else:
+		hud.hint("")
+	_refresh_marks()
+
+
+func _on_tile(tile: int) -> void:
+	if _tool == "sheep":
+		if tile >= 0:
+			session.command({"c": "sheep", "tile": tile})
+		else:
+			_pick_tool("")
+			hud.drop_tool()
+	elif _tool != "":
+		if tile >= 0:
+			_sync_rules()
+			var why := _rules.why_not_build(tile, _tool)
+			if why != "":
+				hud.toast(why.left(1).to_upper() + why.substr(1))
+				return  # keep the tool in hand for another try
+			session.command({"c": "build", "kind": _tool, "tile": tile})
+			if GameData.all().buildings[_tool].family == "wall" and int(_me().get("supplies", 0)) >= 2 * int(GameData.all().buildings[_tool].cost):
+				_refresh_marks()
+				return  # walls come in rows: stay ready for the next piece
+		_pick_tool("")
+		hud.drop_tool()
+	elif not _building_at(tile).is_empty() and not _has_dragon():
+		sfx.play("tap", -8.0)
+		if _selected >= 0:
+			_pick_squad(_selected)
+		hud.hint("")
+		if hud.panel.tile == tile:
+			_close_panel()
+		else:
+			_open_panel(tile)
+	elif _selected < 0:
+		_close_panel()
+	else:
+		if tile >= 0:
+			session.command({"c": "move", "squad": _selected, "tile": tile})
+			sfx.play("tap", -8.0)
+			if _first_order:
+				_first_order = false
+				hud.toast("Drag to turn the island, scroll or pinch to zoom")
+		_selected = -1
+		world.select(-1)
+		hud.show_meta(_meta, _selected)
+		hud.hint("")
+	_refresh_marks()
+
+
+## Light up the tiles a tap would work on. Gold means a bonus.
+func _refresh_marks() -> void:
+	var colors := {}
+	if world.island == null or _meta.is_empty() or (_tool == "" and _selected < 0):
+		if world.island != null:
+			world.show_marks({})
+		return
+	_sync_rules()
+	for t in world.island.level.size():
+		if world.island.level[t] == 0:
+			continue
+		if _tool == "" and _has_dragon():
+			colors[t] = Color(Palette.EMBER, 0.4)
+		elif _tool == "" or _tool == "sheep":
+			if _rules.can_stand(t):
+				colors[t] = Color(1, 1, 1, 0.26)
+		elif _rules.why_not_build(t, _tool) == "":
+			colors[t] = Color(Palette.GOLD, 0.85) if not _rules.bonuses_for(_tool, t).is_empty() else Color(1, 1, 1, 0.3)
+	world.show_marks(colors)
+
+
+## Guests have no running game to ask, so a still copy of the core answers "may I build here?".
+## Using the core itself means the hint and the host can never disagree about the rules.
+func _sync_rules() -> void:
+	if _rules == null:
+		_rules = CoreSim.new(GameData.all(), 1)
+	_rules.island = world.island
+	_rules.buildings.clear()
+	for b: Dictionary in _meta.buildings:
+		var copy := CoreBuilding.new()
+		copy.kind = b.kind
+		copy.spec = _rules.building_specs[b.kind]
+		copy.tile = int(b.tile)
+		_rules.buildings[copy.tile] = copy
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo() or _meta.is_empty():
+		return
+	if event.keycode == KEY_ESCAPE:
+		if hud.panel.visible:
+			_close_panel()
+		elif _tool != "":
+			hud.drop_tool()
+			_pick_tool("")
+		elif _selected >= 0:
+			_pick_squad(_selected)
+	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
+		var mine: Array = _meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) in [session.my_id, -1])
+		if event.keycode - KEY_1 < mine.size():
+			_pick_squad(int(mine[event.keycode - KEY_1].id))
+	elif event.keycode == KEY_SPACE:
+		session.command({"c": "next_wave"})

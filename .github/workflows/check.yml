@@ -1,0 +1,22 @@
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.7.1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and its web template
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -sSL -o g.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -sSL -o t.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q g.zip -d "$RUNNER_TEMP" && sudo mv "$RUNNER_TEMP"/Godot* /usr/local/bin/godot
+          dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dir" && unzip -q -j t.tpz templates/version.txt 'templates/web_nothreads_*' -d "$dir"
+          rm g.zip t.tpz
+      - run: tools/check.sh
+      - run: tools/build_web.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: isle-raiders-web, path: build/isle-raiders-web.zip }

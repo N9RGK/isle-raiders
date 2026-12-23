@@ -1,0 +1,833 @@
+extends SceneTree
+## All rules tests. Run: tools/check.sh    Rewrite golden files after a deliberate change: -- --update
+
+var failed := 0
+var passed := 0
+
+
+func _init() -> void:
+	var update := "--update" in OS.get_cmdline_user_args()
+	_golden("rng", _rng_values(), update)
+	_golden("islands", _island_values(), update)
+	_golden("codec", _codec_values(), update)
+	_test_islands()
+	_test_commands()
+	_test_bonuses()
+	_test_sheep()
+	_test_codec_garbage()
+	_test_leaving()
+	_test_squad_caps()
+	_test_upgrades()
+	_test_rats()
+	_test_gear()
+	_test_witch()
+	_test_data()
+	_test_walls()
+	_test_muster()
+	_test_fallen()
+	_test_sharing()
+	_test_late_joiners()
+	_test_keep_going()
+	_test_safe_bonus()
+	_test_dragon()
+	_test_repair()
+	_test_own_house()
+	_test_sell()
+	_test_tower_gear()
+	_test_early()
+	_test_sealing()
+	_test_votes()
+	_test_corner_gate()
+	_test_dismount()
+	_test_gates()
+	_test_secret_upgrades()
+	_test_walled_in_house()
+	_test_core_is_portable()
+	print("%d passed, %d failed" % [passed, failed])
+	quit(1 if failed > 0 else 0)
+
+
+func ok(good: bool, what: String) -> void:
+	if good:
+		passed += 1
+	else:
+		failed += 1
+		printerr("FAILED: " + what)
+
+
+func _golden(key: String, value: Variant, update: bool) -> void:
+	var path := "res://tests/golden/%s.json" % key
+	var text := JSON.stringify(value)
+	if update:
+		FileAccess.open(path, FileAccess.WRITE).store_string(text + "\n")
+	ok(FileAccess.get_file_as_string(path).strip_edges() == text, "golden file %s.json" % key)
+
+
+func _rng_values() -> Dictionary:
+	var out := {}
+	for s: int in [1, 42, 999999]:
+		var r := CoreRng.new(s)
+		out[str(s)] = range(8).map(func(_i: int) -> int: return r.next_u32())
+	return out
+
+
+func _island_values() -> Dictionary:
+	var out := {}
+	for s: int in [1, 7, 2026]:
+		var isle := CoreIsland.generate(13, s)
+		out[str(s)] = {"level": "".join(Array(isle.level).map(func(v: int) -> String: return str(v))),
+			"ramp": Array(isle.ramp)}
+	return out
+
+
+func _codec_values() -> Dictionary:
+	var sim := _sim(3)
+	sim.units.resize(2)
+	sim.units[0].x = 3.25
+	sim.units[0].y = 9.5
+	sim.units[0].facing = -PI / 2
+	sim.units[0].moving = true
+	sim.units[1].x = 12.999
+	sim.units[1].y = 0.0
+	sim.units[1].hp = 1.0
+	sim.boats.append({"id": 77, "kind": "rat", "count": 12, "x": -4.5, "y": 14.25, "facing": 1.0})
+	return {"hex": CoreCodec.pack(sim).hex_encode()}
+
+
+func _sim(seed_value: int) -> CoreSim:
+	var sim := CoreSim.new(GameData.all(), seed_value)
+	sim.add_player(0, "Ann")
+	return sim
+
+
+func _test_islands() -> void:
+	for s in range(1, 151):
+		var isle := CoreIsland.generate(13, s)
+		var land := Array(isle.level).filter(func(v: int) -> bool: return v > 0).size()
+		if isle.reachable_from(isle.landings[0][0]).size() != land:
+			ok(false, "island %d has land you can't walk to" % s)
+			return
+		var sim := _sim(s)
+		if sim.houses_standing() != 3:
+			ok(false, "island %d has %d houses" % [s, sim.houses_standing()])
+			return
+		sim.dispose()
+	ok(true, "150 islands")
+
+
+func _test_commands() -> void:
+	var sim := _sim(5)
+	sim.add_player(1, "Ben")
+	var mine := sim.squads[0]
+	ok(sim.apply(1, {"c": "move", "squad": mine.id, "tile": mine.tile}) == "not your squad", "can't move another's squad")
+	ok(sim.apply(0, {"c": "move", "squad": float(mine.id), "tile": 0.0}) == "can't stand there", "can't stand on the sea")
+	ok(sim.apply(9, {"c": "next_wave"}) == "no player", "strangers can't command")
+	for junk: Dictionary in [{}, {"c": 5}, {"c": "move"}, {"c": "move", "squad": "x", "tile": []}, {"c": "build", "kind": "house", "tile": 3},
+			{"c": "build", "kind": "tower", "tile": -5}, {"c": "build", "kind": "tower", "tile": 1e30}, {"c": "sheep", "tile": NAN}]:
+		ok(sim.apply(0, junk) != "", "junk refused: %s" % junk)
+	var spent := 0
+	for t in sim.island.level.size():
+		if sim.apply(0, {"c": "build", "kind": "forge", "tile": t}) == "":
+			spent += 5
+	ok(spent == 10 and sim.players[0].supplies == 2, "can't spend more than you have")
+	sim.apply(0, {"c": "next_wave"})
+	ok(sim.phase == CoreSim.FIGHT and sim.apply(0, {"c": "next_wave"}) == "not now", "one wave at a time")
+	sim.dispose()
+
+
+func _test_bonuses() -> void:
+	var sim := _sim(5)
+	sim.players[0].supplies = 999
+	var tower := -1
+	for t in sim.island.level.size():
+		if sim.island.level[t] >= 2 and sim.apply(0, {"c": "build", "kind": "tower", "tile": t}) == "":
+			tower = t
+			break
+	ok(tower >= 0 and "high" in sim.buildings[tower].bonus, "towers like high ground")
+	ok(sim.range_of("tower", tower) > float(sim.building_specs.tower.range), "high ground reaches further")
+	for dir in 4:
+		if sim.apply(0, {"c": "build", "kind": "forge", "tile": sim.island.step_tile(tower, dir)}) == "":
+			break
+	ok("forge" in sim.buildings[tower].bonus, "towers like forges")
+	sim.dispose()
+
+
+func _test_sheep() -> void:
+	var sim := _sim(5)
+	sim._pending_boats.clear()
+	sim.phase = CoreSim.FIGHT
+	sim.wave = 1
+	var spot: int = sim.island.landings[0][0]
+	for i in 4:
+		sim._add_unit("raider", sim.island.center_x(spot), sim.island.center_y(spot))
+	sim.squads.clear()
+	sim.units = sim.units.filter(func(u: CoreUnit) -> bool: return u.squad == null)
+	sim.apply(0, {"c": "sheep", "tile": spot})
+	var booms := 0
+	for i in 40:
+		sim.step()
+		booms += sim.take_events().filter(func(e: Dictionary) -> bool: return e.e == "boom").size()
+	ok(booms == 1, "a sheep goes off exactly once (%d)" % booms)
+	ok(not sim.units.any(func(u: CoreUnit) -> bool: return u.kind == "raider" and u.hp > 30.0), "the blast hurts")
+	sim.dispose()
+
+
+func _test_codec_garbage() -> void:
+	var sim := _sim(3)
+	var bytes := CoreCodec.pack(sim)
+	var back := CoreCodec.unpack(bytes)
+	ok(back.units.size() == sim.units.size() and absf(back.units[3].x - sim.units[3].x) < 0.001, "snapshot round trip")
+	for n: int in [0, 3, 6, 20, bytes.size() - 1]:
+		ok(CoreCodec.unpack(bytes.slice(0, n)).is_empty(), "short snapshot refused (%d)" % n)
+	sim.dispose()
+
+
+func _test_leaving() -> void:
+	var sim := _sim(8)
+	sim.add_player(1, "Ben")
+	var theirs := sim.squads.filter(func(s: CoreSquad) -> bool: return s.owner == 1)
+	sim.remove_player(1)
+	ok(sim.apply(0, {"c": "move", "squad": theirs[0].id, "tile": theirs[0].tile}) == "", "anyone can lead a squad left behind")
+	sim.add_player(2, "Cat")
+	ok(sim.squads_of(2).size() == 2 and theirs[0].owner == 2, "a newcomer takes over the squads left behind")
+	sim.dispose()
+
+
+func _build_tower(sim: CoreSim) -> int:
+	for t in sim.island.level.size():
+		if sim.apply(0, {"c": "build", "kind": "tower", "tile": t}) == "":
+			return t
+	return -1
+
+
+func _test_upgrades() -> void:
+	var sim := _sim(5)
+	sim.players[0].supplies = 500
+	var t := _build_tower(sim)
+	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "crossbow_tower"}) != "", "no skipping tiers")
+	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "house"}) != "", "no odd upgrades")
+	sim.buildings[t].hp -= 30.0
+	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "arrow_tower"}) == "", "rock to arrow")
+	ok(sim.buildings[t].hp == float(sim.building_specs.arrow_tower.hp) - 30.0, "an upgrade keeps old damage")
+	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "mage_tower"}) != "", "the branch is a choice")
+	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "crossbow_tower"}) == "", "arrow to crossbow")
+	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "crossbow_castle"}) == "that needs a Star Heart", "legendary needs the find")
+	sim.add_player(1, "Ben")
+	sim._wash_up_relic()
+	ok(sim.relic == "shore", "the Star Heart washes up")
+	sim.apply(0, {"c": "move", "squad": sim.squads[0].id, "tile": sim.relic_tile})
+	for i in 400:
+		sim.step()
+	ok(sim.relic == "found" and sim.players[0].hearts == 1, "a squad picks it up")
+	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "crossbow_castle"}) == "" and sim.players[0].hearts == 0, "one legendary, then it is spent")
+	ok(sim.players[1].hearts == 1, "everyone gets their own Star Heart")
+	sim.dispose()
+
+
+## Seconds for ten rats to chew through a building, or 99 if they can't.
+func _rats_against(kind: String) -> float:
+	var sim := _sim(5)
+	sim.phase = CoreSim.FIGHT
+	sim.wave = 1
+	sim.players[0].supplies = 500
+	var t := _build_tower(sim)
+	sim.buildings[t].spec = sim.building_specs[kind].duplicate()
+	sim.buildings[t].spec.erase("attack")
+	sim.buildings[t].hp = sim.buildings[t].spec.hp
+	for other: int in sim.buildings.keys():
+		if other != t:
+			sim.buildings.erase(other)
+	sim._buildings_changed()
+	sim.units.clear()
+	sim.squads.clear()
+	for i in 10:
+		var beside := sim.island.step_tile(t, i % 4)
+		if sim.can_stand(beside):
+			sim._add_unit("rat", sim.island.center_x(beside), sim.island.center_y(beside))
+	sim._pending_boats.append({"kind": "rat", "count": 1, "delay": 9999.0})
+	for i in 20 * 99:
+		sim.phase = CoreSim.FIGHT
+		sim._step_foe_only()
+		if not sim.buildings.has(t):
+			return i / 20.0
+	return 99.0
+
+
+func _test_rats() -> void:
+	var rock := _rats_against("tower")
+	var arrow := _rats_against("arrow_tower")
+	print("ten rats eat a rock tower in %.0f s, an arrow tower in %.0f s" % [rock, arrow])
+	ok(rock < 15.0, "rats wreck a first tier tower")
+	ok(arrow > rock * 2.0, "second tier holds out much longer")
+	ok(_rats_against("crossbow_tower") == 99.0, "ten rats break on third tier spikes")
+	ok(_rats_against("crossbow_castle") == 99.0, "and on the castle")
+
+
+func _test_gear() -> void:
+	var sim := _sim(5)
+	sim.players[0].supplies = 500
+	sim.add_player(1, "Ben")
+	ok(sim.apply(0, {"c": "gear", "item": "armor"}) == "you need a forge first", "gear needs a forge")
+	for t in sim.island.level.size():
+		if sim.apply(0, {"c": "build", "kind": "forge", "tile": t}) == "":
+			break
+	ok(sim.apply(0, {"c": "gear", "item": "armor"}) == "", "buy armor")
+	ok(sim.squads_of(0)[0].members[0].max_hp > 46.0 and sim.squads_of(1)[0].members[0].max_hp == 46.0, "gear is for your own squads")
+	ok(sim.apply(0, {"c": "gear", "item": "hats"}) != "", "no such gear")
+	for i in sim.gear_specs.armor.costs.size() - 1:
+		sim.apply(0, {"c": "gear", "item": "armor"})
+	ok(sim.apply(0, {"c": "gear", "item": "armor"}) == "that's as good as it gets", "gear tops out")
+	sim.dispose()
+
+
+func _test_witch() -> void:
+	var sim := _sim(5)
+	sim.phase = CoreSim.FIGHT
+	sim.wave = 1
+	var house: int = sim.buildings.keys()[0]
+	var before: float = sim.buildings[house].hp
+	sim.units.clear()
+	sim.squads.clear()
+	var u := sim._add_unit("witch", sim.island.center_x(house) - 0.8, sim.island.center_y(house))
+	for i in 100:
+		sim.step()
+	ok(sim.buildings[house].hp < before and not u.dead, "witches hurt houses from a distance")
+	sim.dispose()
+
+
+## Towers all round the last house once left raiders standing still for ever.
+func _test_walled_in_house() -> void:
+	var sim := _sim(5)
+	var house: int = sim.buildings.keys()[0]
+	for t: int in sim.buildings.keys():
+		if t != house:
+			sim.buildings.erase(t)
+	for dir in 4:
+		if sim.island.can_step(house, dir):
+			sim._add_building("tower", sim.island.step_tile(house, dir))
+	sim.units.clear()
+	sim.squads.clear()
+	for kind: String in ["raider", "witch"]:
+		for i in 6:
+			var l: Array = sim.island.landings[i]
+			sim._add_unit(kind, sim.island.center_x(l[0]), sim.island.center_y(l[0]))
+	for t: int in sim.buildings:
+		sim.buildings[t].spec = sim.buildings[t].spec.duplicate()
+		sim.buildings[t].spec.erase("attack")
+	sim.phase = CoreSim.FIGHT
+	sim.wave = 1
+	for i in 20 * 180:
+		sim.step()
+	ok(sim.phase == CoreSim.LOST, "raiders break through to a walled in house")
+	sim.dispose()
+
+
+func _test_secret_upgrades() -> void:
+	for kind: String in ["crossbow_tower", "crystal_tower"]:
+		ok(BuildingPanel.open_upgrades(kind, 0).is_empty(), "%s keeps its secret" % kind)
+		ok(BuildingPanel.open_upgrades(kind, 1).size() == 1, "%s shows its secret once found" % kind)
+	ok(BuildingPanel.open_upgrades("tower", 0).size() == 2, "ordinary upgrades always show")
+
+
+## Rings the first house with walls and one gate.
+func _test_walls() -> void:
+	var sim := _sim(5)
+	sim.players[0].supplies = 500
+	var house := -1
+	for t: int in sim.buildings.keys():
+		var open := 0
+		for dir in 4:
+			open += 1 if sim.island.can_step(t, dir) else 0
+		if open >= 2 and house < 0:
+			house = t
+	for t: int in sim.buildings.keys():
+		if t != house:
+			sim.buildings.erase(t)
+	sim._buildings_changed()
+	var seen := {}
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var t := house + dy * sim.island.size + dx
+			if t != house and sim.island.level[t] > 0:
+				seen[t] = true
+	var gate := -1
+	for t: int in seen:
+		if gate < 0 and sim.island.ramp[t] < 0 and sim.nav.is_near(house, t):
+			for dir in 4:
+				var out := sim.island.step_tile(t, dir)
+				if gate < 0 and out != house and not seen.has(out) and sim.island.can_step(t, dir):
+					gate = t
+	ok(sim.apply(0, {"c": "build", "kind": "gatehouse", "tile": gate}) == "", "build a gatehouse")
+	for s in sim.squads:
+		s.tile = sim._free_tile_near(sim.island.landings[-1][0])
+	for t: int in seen:
+		if t != gate:
+			sim.apply(0, {"c": "build", "kind": "wall", "tile": t})
+	var field := sim.nav.field_to("probe home", [gate], true)
+	ok(sim.nav.may_enter(sim.island.step_tile(gate, 0), gate, true) or sim.nav.may_enter(sim.island.step_tile(gate, 1), gate, true)
+		or sim.nav.may_enter(sim.island.step_tile(gate, 2), gate, true) or sim.nav.may_enter(sim.island.step_tile(gate, 3), gate, true), "squads may walk through a gate")
+	var foe_in := false
+	for dir in 4:
+		foe_in = foe_in or sim.nav.may_enter(sim.island.step_tile(gate, dir), gate, false)
+	ok(not foe_in and field.size() > 0, "raiders may not")
+	ok(sim.apply(0, {"c": "upgrade", "tile": gate, "kind": "great_gatehouse"}) == "" and sim.nav.gates.has(gate), "a better gate still opens")
+	# Every beach walled off is refused.
+	var refused := false
+	for l: Array in sim.island.landings:
+		refused = refused or sim.apply(0, {"c": "build", "kind": "gatehouse", "tile": l[0]}) == "leave some beach open"
+	ok(refused, "raiders always have somewhere to land")
+	sim.dispose()
+
+
+func _test_muster() -> void:
+	var sim := _sim(5)
+	sim.players[0].supplies = 500
+	for t in sim.island.level.size():
+		if sim.apply(0, {"c": "build", "kind": "forge", "tile": t}) == "":
+			break
+	ok(sim.squads[0].members.size() == 5, "squads start small")
+	sim.apply(0, {"c": "gear", "item": "muster"})
+	ok(sim.squads[0].members.size() == 7, "and grow")
+	sim.apply(0, {"c": "gear", "item": "muster"})
+	ok(sim.squads[0].members.size() == 9 and sim.apply(0, {"c": "gear", "item": "muster"}) != "", "up to nine")
+	sim.dispose()
+
+
+func _test_fallen() -> void:
+	var sim := _sim(5)
+	sim.add_player(1, "Ben")
+	var s := sim.squads_of(0)[0]
+	sim.phase = CoreSim.FIGHT
+	sim.wave = 1
+	sim._pending_boats.append({"kind": "rat", "count": 1, "delay": 9999.0})
+	var before := 0.0
+	for b: CoreBuilding in sim.buildings.values():
+		before += b.max_hp
+	for m in s.members.slice(1):
+		m.dead = true
+	for i in 500:
+		sim.step()
+	var after := 0.0
+	for b: CoreBuilding in sim.buildings.values():
+		after += b.max_hp
+	ok(s.members.is_empty() and after == before + 50.0, "the last soldier shelters in a house and strengthens it")
+	sim._pending_boats.clear()
+	sim._end_wave()
+	ok(s.members.is_empty(), "no free comeback after a wave")
+	sim.players[1].supplies = 50
+	ok(sim.apply(1, {"c": "reinforce", "squad": s.id}) == "" and s.members.size() == 5 and sim.players[1].supplies == 45, "a friend can pay to bring a squad back")
+	ok(sim.apply(1, {"c": "reinforce", "squad": s.id}) == "that squad is full", "but not overfill it")
+	sim.dispose()
+
+
+func _test_sharing() -> void:
+	var sim := _sim(5)
+	sim.add_player(1, "Ben")
+	sim.add_player(2, "Cat")
+	var spot := sim._free_tile_near(sim.island.landings[0][0])
+	ok(sim.apply(0, {"c": "move", "squad": sim.squads_of(0)[0].id, "tile": spot}) == "", "first in")
+	ok(sim.apply(1, {"c": "move", "squad": sim.squads_of(1)[0].id, "tile": spot}) == "", "a friend may share the spot")
+	ok(sim.apply(2, {"c": "move", "squad": sim.squads_of(2)[0].id, "tile": spot}) == "two squads are there already", "never three")
+	sim.dispose()
+
+
+## Every mix of early players and late arrivals: nobody loses a squad, and the island never overflows by much.
+func _test_late_joiners() -> void:
+	for early in range(1, 7):
+		var sim := _sim(20 + early)
+		for p in range(1, early):
+			sim.add_player(p, "P%d" % p)
+		for p in early:
+			sim.players[p].supplies = 500
+			for i in 5:
+				sim.apply(p, {"c": "recruit"})
+		sim.phase = CoreSim.LULL
+		sim.lull_left = 9999.0
+		var line := "%d early (%d squads):" % [early, sim.squads.size()]
+		for late in range(early, 6):
+			var had := sim.squads.size()
+			sim.add_player(late, "Late%d" % late)
+			var got := sim.squads_of(late).size()
+			line += " +%d" % got
+			ok(got == (2 if late < 4 else 1) and sim.squads.size() == had + got, "a late joiner gets a fair start")
+			ok(sim.squads.size() <= 13, "and the island never overflows")
+			had = sim.squads.size()
+			sim.players[late].supplies = 500
+			for i in 5:
+				sim.apply(late, {"c": "recruit"})
+			ok(sim.squads.size() <= maxi(8, had), "hiring can't get round it")
+		print(line, " = ", sim.squads.size())
+		# Leaving and coming back earns nothing.
+		var held := sim.squads.size()
+		sim.players[0].supplies = 3
+		for i in 4:
+			sim.remove_player(0)
+			sim.add_player(0, "Ann")
+		ok(sim.players[0].supplies == 3 and sim.squads.size() == held, "rejoining gives back what you had, no more")
+		sim.dispose()
+
+
+func _test_keep_going() -> void:
+	var sim := _sim(5)
+	sim.wave = 8
+	sim.phase = CoreSim.WON
+	ok(sim.apply(0, {"c": "vote", "for": "stay"}) == "" and sim.phase == CoreSim.LULL, "keep going after winning")
+	for n in 12:
+		sim.phase = CoreSim.LULL
+		sim._pending_boats.clear()
+		sim.apply(0, {"c": "next_wave"})
+		ok(not sim._pending_boats.is_empty(), "wave %d has boats" % sim.wave)
+	ok(int(sim.meta().waves) == 0, "no last wave any more")
+	sim.dispose()
+
+
+func _test_safe_bonus() -> void:
+	var sim := _sim(5)
+	sim.phase = CoreSim.LULL
+	sim._start_wave()
+	sim._end_wave()
+	var perfect: int = sim.take_events().filter(func(e: Dictionary) -> bool: return e.e == "cleared")[0].pay
+	sim._start_wave()
+	var house: CoreBuilding = sim.buildings.values()[0]
+	sim._hurt_building(house, 9999.0)
+	sim._end_wave()
+	var dented: int = sim.take_events().filter(func(e: Dictionary) -> bool: return e.e == "cleared")[0].pay
+	ok(perfect == dented + 4 + 1, "a bonus when no house falls (%d, %d)" % [perfect, dented])
+	sim.dispose()
+
+
+func _test_dragon() -> void:
+	var sim := _sim(5)
+	sim.players[0].supplies = 500
+	var mine := sim.squads_of(0)[0]
+	ok(sim.apply(0, {"c": "train", "squad": mine.id}) == "you need a dragon nest first", "no nest, no dragon")
+	var t := _build_tower(sim)
+	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "mage_tower"})
+	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "dragon_nest"}) == "", "a mage tower becomes a dragon nest")
+	ok(sim.apply(0, {"c": "train", "squad": mine.id}) == "" and mine.kind == "dragon" and mine.members.size() == 1, "a squad becomes a dragon rider")
+	ok(sim.units.size() == 6, "the old soldiers are gone (%d)" % sim.units.size())
+	sim.phase = CoreSim.FIGHT
+	sim.wave = 1
+	sim._pending_boats.append({"kind": "rat", "count": 1, "delay": 9999.0})
+	for i in 60:
+		sim.step()
+	var spot: int = sim.island.landings[3][0]
+	for i in 8:
+		sim._add_unit("raider", sim.island.center_x(spot), sim.island.center_y(spot))
+	ok(sim.apply(0, {"c": "move", "squad": mine.id, "tile": spot}) == "", "FOOM ordered")
+	var foomed := false
+	for i in 80:
+		sim.step()
+		foomed = foomed or sim.take_events().any(func(e: Dictionary) -> bool: return e.e == "foom" and e.r > 1.0)
+	var left := sim.units.filter(func(u: CoreUnit) -> bool: return not u.home).size()
+	ok(foomed and left <= 4, "FOOM and the fire after it break a crowd (%d left)" % left)
+	var witch := sim._add_unit("witch", sim.island.center_x(spot), sim.island.center_y(spot))
+	var rider := mine.members[0]
+	rider.x = witch.x + 0.5
+	rider.y = witch.y
+	rider.fighting = false
+	sim._rebuild_buckets()
+	ok(sim._nearest(witch.x, witch.y, 2.5, true) != rider, "witches can't reach a circling dragon")
+	rider.fighting = true
+	ok(sim._nearest(witch.x, witch.y, 2.5, true) == rider, "but they can when it swoops")
+	ok(sim.apply(0, {"c": "move", "squad": mine.id, "tile": spot}) != "", "then it needs a breath")
+	rider.fighting = false
+	rider.wait = 0.0
+	mine.wait = 5.0
+	sim.take_events()
+	var prey := sim._add_unit("raider", rider.x, rider.y)
+	sim._rebuild_buckets()
+	sim._step_dragon(rider)
+	ok(prey.hp < 36.0 and mine.wait > 4.0, "small fooms come by themselves and don't use up the big one")
+	mine.members[0].dead = true
+	sim.step()
+	ok(sim.apply(0, {"c": "reinforce", "squad": mine.id}) == "" and mine.members.size() == 1, "a fallen dragon can come back")
+	CoreCodec.pack(sim)
+	sim.dispose()
+
+
+func _test_repair() -> void:
+	var sim := _sim(5)
+	var b: CoreBuilding = sim.buildings.values()[0]
+	ok(sim.apply(0, {"c": "repair", "tile": b.tile}) == "good as new already", "nothing to mend")
+	b.hp = 10.0
+	sim.players[0].supplies = 1
+	ok(sim.apply(0, {"c": "repair", "tile": b.tile}) == "" and b.hp == 70.0, "mend what you can afford")
+	sim.players[0].supplies = 50
+	ok(sim.apply(0, {"c": "repair", "tile": b.tile}) == "" and b.hp == b.max_hp, "then the rest")
+	b.hp = b.max_hp - 60.0
+	var calm := sim.repair_cost(b)
+	sim.phase = CoreSim.FIGHT
+	ok(calm == 1 and sim.repair_cost(b) == 2, "mending in a fight costs double")
+	sim.dispose()
+
+
+func _test_own_house() -> void:
+	var sim := _sim(5)
+	sim.add_player(1, "Ben")
+	sim.add_player(2, "Cat")
+	var houses: Array = sim.buildings.keys()
+	ok(sim.apply(0, {"c": "claim", "tile": houses[0]}) == "", "claim a house")
+	ok(sim.apply(1, {"c": "claim", "tile": houses[0]}) == "", "friends may share a house")
+	ok(sim.apply(1, {"c": "claim", "tile": houses[1]}) == "" and sim.apply(1, {"c": "claim", "tile": houses[2]}) == "", "change your mind before the first wave")
+	sim._start_wave()
+	ok(sim.apply(1, {"c": "claim", "tile": houses[1]}) != "", "but not after")
+	sim._end_wave()
+	sim._start_wave()
+	sim._hurt_building(sim.buildings[houses[0]], 9999.0)
+	var scores: Array = sim.meta().players.map(func(p: Dictionary) -> int: return p.score)
+	ok(scores == [75, 225, 150], "lost is half, saved is half again, none is plain: %s" % [scores])
+	ok(sim.apply(0, {"c": "claim", "tile": houses[1]}) == "you already have a house", "no swapping a lost house")
+	sim.dispose()
+
+
+func _test_tower_gear() -> void:
+	var sim := _sim(5)
+	sim.players[0].supplies = 900
+	sim.add_player(1, "Ben")
+	var t := _build_tower(sim)
+	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "arrow_tower"})
+	for f in sim.island.level.size():
+		if sim.apply(0, {"c": "build", "kind": "forge", "tile": f}) == "":
+			break
+	var before := sim.range_of("arrow_tower", t, 0)
+	sim.apply(0, {"c": "gear", "item": "bows"})
+	ok(sim.range_of("arrow_tower", t, 0) > before and sim.range_of("arrow_tower", t, 1) == before, "bows help the towers their owner built")
+	ok(sim.apply(0, {"c": "gear", "item": "magic"}) == "" and sim._tower_gear("star_tower") == "magic" and sim._tower_gear("tower") == "", "magic is for mages")
+	sim.dispose()
+
+
+func _test_sell() -> void:
+	var sim := _sim(5)
+	sim.add_player(1, "Ben")
+	sim.players[0].supplies = 9
+	var t := _build_tower(sim)
+	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "arrow_tower"})
+	ok(sim.apply(1, {"c": "sell", "tile": t}) == "only its builder can sell it", "friends can't sell your tower")
+	ok(sim.apply(0, {"c": "sell", "tile": t}) == "" and sim.players[0].supplies == 4 and not sim.buildings.has(t), "half your money back")
+	ok(sim.apply(0, {"c": "sell", "tile": sim.buildings.keys()[0]}) == "houses are not for sale", "houses stay")
+	sim.dispose()
+
+
+func _can_reach(sim: CoreSim, s: CoreSquad, t: int) -> bool:
+	return s.members.all(func(u: CoreUnit) -> bool:
+		var from := sim.island.tile_at(u.x, u.y)
+		return not sim.buildings.has(from) and (from == t or sim.nav.field_to("probe%d" % t, [t], true)[from] >= 0))
+
+
+## Walls round a plot whose only way in is a gatehouse at the corner. Soldiers must get in, raiders must not.
+func _test_corner_gate() -> void:
+	var tried := 0
+	var inside := 0
+	for s in range(1, 40):
+		if tried >= 6:
+			break
+		var sim := _sim(s)
+		for t: int in sim.buildings.keys():
+			sim.buildings.erase(t)
+		sim._buildings_changed()
+		sim.players[0].supplies = 900
+		for t in sim.island.level.size():
+			# t is the yard; its eight neighbours become the ring, with the gate cornerwise from it.
+			var ring: Array[int] = []
+			for dir in 4:
+				ring.append(sim.island.diagonal(t, dir))
+				ring.append(sim.island.step_tile(t, dir))
+			if ring.has(-1) or not ring.all(func(n: int) -> bool: return sim.island.level[n] == sim.island.level[t] and sim.island.ramp[n] < 0):
+				continue
+			var gate := ring[0]
+			for q in sim.squads:
+				q.tile = sim.island.landings[-1][0]
+			var fine := sim.apply(0, {"c": "build", "kind": "gatehouse", "tile": gate}) == ""
+			for n in ring.slice(1):
+				fine = fine and sim.apply(0, {"c": "build", "kind": "wall", "tile": n}) == ""
+			var way_in := false
+			for dir in 4:
+				var out := sim.island.step_tile(gate, dir)
+				way_in = way_in or (out >= 0 and not sim.buildings.has(out) and sim.island.can_step(gate, dir)
+					and _can_reach(sim, sim.squads[0], out))
+			if fine and way_in:
+				tried += 1
+				var world := WorldView.new()
+				world.island = sim.island
+				world.meta = sim.meta()
+				ok(world._gate_arms(gate) in [3, 6, 9, 12], "a corner gate stands diagonally")
+				world.free()
+				ok(sim.apply(0, {"c": "move", "squad": sim.squads[0].id, "tile": t}) == "", "order a squad into the yard")
+				for i in 20 * 40:
+					sim.step()
+				var there := sim.squads[0].members.filter(func(u: CoreUnit) -> bool: return sim.island.tile_at(u.x, u.y) == t).size()
+				inside += 1 if there == 5 else 0
+				var foes := sim.nav.field_to("foe probe", [t], false)
+				ok(foes[sim.island.landings[-1][0]] < 0, "raiders find no way in")
+			break
+		sim.dispose()
+	ok(tried >= 3 and inside == tried, "soldiers walk through corner gates (%d of %d)" % [inside, tried])
+
+
+func _test_dismount() -> void:
+	var sim := _sim(5)
+	sim.players[0].supplies = 500
+	var t := _build_tower(sim)
+	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "mage_tower"})
+	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "dragon_nest"})
+	var mine := sim.squads_of(0)[0]
+	sim.apply(0, {"c": "train", "squad": mine.id})
+	ok(sim.apply(0, {"c": "dismount", "squad": mine.id}) == "" and mine.kind == "guard" and mine.members.size() == 5, "a dragon trades back into troops")
+	ok(not sim.units.any(func(u: CoreUnit) -> bool: return u.kind == "dragon") and sim.units.size() == 10, "and flies off")
+	for i in 40:
+		sim.step()
+	sim.dispose()
+
+
+func _test_votes() -> void:
+	var sim := _sim(5)
+	for p in [1, 2, 3]:
+		sim.add_player(p, "P%d" % p)
+	ok(sim.apply(0, {"c": "vote", "for": "sail"}) == "not now", "no voting mid game")
+	sim.phase = CoreSim.WON
+	sim.apply(0, {"c": "vote", "for": "stay"})
+	sim.apply(1, {"c": "vote", "for": "stay"})
+	ok(sim.phase == CoreSim.WON, "two of four is not enough")
+	sim.apply(2, {"c": "vote", "for": "stay"})
+	ok(sim.phase == CoreSim.LULL and sim.endless and sim.votes.is_empty(), "three of four stays")
+	sim.apply(0, {"c": "vote", "for": "sail"})
+	sim.apply(0, {"c": "vote", "for": "sail"})
+	ok(sim.votes.is_empty(), "a vote can be taken back")
+	for p in [0, 1, 2]:
+		sim.apply(p, {"c": "vote", "for": "sail"})
+	ok(sim.sail_away, "after staying, the group may sail at any time")
+	sim.sail_away = false
+	sim.phase = CoreSim.WON
+	for p in 4:
+		sim.apply(p, {"c": "vote", "for": "stay" if p < 2 else "sail"})
+	ok(sim.sail_away, "a tie sails on")
+	sim.sail_away = false
+	sim.apply(0, {"c": "vote", "for": "stay"})
+	sim.apply(1, {"c": "vote", "for": "stay"})
+	sim.remove_player(3)
+	ok(sim.phase == CoreSim.LULL, "someone leaving can settle a vote")
+	sim.dispose()
+
+
+## Sealing a plot with plain walls is allowed. Squads outside are told they can't get in; raiders smash their way.
+func _test_sealing() -> void:
+	var sealed := 0
+	for s in range(1, 30):
+		if sealed >= 3:
+			break
+		var sim := _sim(s)
+		sim.players[0].supplies = 900
+		for t: int in sim.buildings.keys():
+			sim.buildings.erase(t)
+		sim._buildings_changed()
+		for t in sim.island.level.size():
+			var ring: Array[int] = []
+			for dir in 4:
+				ring.append(sim.island.diagonal(t, dir))
+				ring.append(sim.island.step_tile(t, dir))
+			if ring.has(-1) or not ring.all(func(n: int) -> bool: return sim.island.level[n] == sim.island.level[t] and sim.island.ramp[n] < 0):
+				continue
+			for q in sim.squads:
+				q.tile = sim.island.landings[-1][0]
+			sim._add_building("house", t)
+			if ring.any(func(n: int) -> bool: return sim.apply(0, {"c": "build", "kind": "wall", "tile": n}) != ""):
+				break
+			sealed += 1
+			var gone: int = ring[1]
+			sim.apply(0, {"c": "sell", "tile": gone})
+			sim._add_building("wall", gone)
+			sim.units.clear()
+			sim.squads.clear()
+			for i in 12:
+				sim._add_unit("raider", sim.island.center_x(sim.island.landings[-1][0]), sim.island.center_y(sim.island.landings[-1][0]))
+			sim.phase = CoreSim.FIGHT
+			sim.wave = 1
+			for i in 20 * 200:
+				sim.step()
+			ok(sim.phase == CoreSim.LOST, "raiders smash through a sealed wall")
+			break
+		sim.dispose()
+	ok(sealed >= 2, "walls may seal a plot (%d)" % sealed)
+
+
+func _test_early() -> void:
+	var sim := _sim(5)
+	ok(sim.early_bonus() == 0, "no bonus for the first wave")
+	sim._start_wave()
+	sim._end_wave()
+	var had: int = sim.players[0].supplies
+	ok(sim.apply(0, {"c": "next_wave"}) == "" and sim.players[0].supplies == had + 6, "calling a wave at once pays most")
+	sim.dispose()
+
+
+## Wherever a gatehouse may be built next to walls, it must turn so people can walk through it.
+func _test_gates() -> void:
+	var bad := 0
+	var tried := 0
+	for s in range(1, 13):
+		var sim := _sim(s)
+		var world := WorldView.new()
+		world.island = sim.island
+		for t in sim.island.level.size():
+			if sim.why_not_build(t, "gatehouse") != "":
+				continue
+			for axis in 2:
+				var a := sim.island.step_tile(t, axis)
+				var b := sim.island.step_tile(t, axis + 2)
+				var through: bool = sim.island.can_step(t, 1 - axis) and sim.island.can_step(t, 3 - axis)
+				if sim.why_not_build(a, "wall") != "" or sim.why_not_build(b, "wall") != "" or not through:
+					continue
+				world.meta = {"buildings": [{"tile": a, "kind": "wall"}, {"tile": b, "kind": "wall"}, {"tile": t, "kind": "gatehouse"}]}
+				tried += 1
+				bad += 0 if world._gate_arms(t) == (5 if axis == 0 else 10) else 1
+		world.free()
+		sim.dispose()
+	ok(bad == 0 and tried > 100, "gates face the gap in the wall (%d of %d wrong)" % [bad, tried])
+
+
+func _test_data() -> void:
+	var data := GameData.all()
+	for kind: String in data.buildings:
+		var spec: Dictionary = data.buildings[kind]
+		ok(Models.get_mesh(kind) != null, "%s has a model" % kind)
+		for next: String in spec.upgrades:
+			var up: Dictionary = data.buildings.get(next, {})
+			ok(up.get("tier", 0) == spec.tier + 1 and up.family == spec.family and up.hp > spec.hp and up.rat_damage < spec.rat_damage, "%s to %s is a step up" % [kind, next])
+	for wave: Array in data.waves:
+		for group: Dictionary in wave:
+			ok(data.units.has(group.kind), "wave unit %s exists" % group.kind)
+
+
+func _test_squad_caps() -> void:
+	var expected := {1: 4, 2: 3, 3: 2, 4: 2, 5: 1, 6: 1}
+	for size: int in [13, 17, 21]:
+		var data: Dictionary = GameData.all().duplicate(true)
+		data.rules.island_size = size
+		for n: int in expected:
+			var sim := CoreSim.new(data, 40 + n)
+			for p in n:
+				sim.add_player(p, "P%d" % p)
+			var cap: int = expected[n] + (1 if size >= 17 else 0)
+			for p in n:
+				sim.players[p].supplies = 500
+				for i in 9:
+					sim.apply(p, {"c": "recruit"})
+				ok(sim.squads_of(p).size() == cap, "size %d, %d players: %d squads each, got %d" % [size, n, cap, sim.squads_of(p).size()])
+			for s in sim.squads:
+				ok(s.members.size() == 5, "full squads")
+			ok(sim.units.size() == sim.squads.size() * 5, "no stray soldiers")
+			sim.dispose()
+
+
+## The core must stay free of engine features, so it can move to another engine.
+func _test_core_is_portable() -> void:
+	var banned := RegEx.create_from_string(
+		"\\b(Node\\w*|Vector[234]\\w*|Transform\\w*|Color|Input|OS|Time|Engine|FileAccess|ResourceLoader|load|preload|randi\\w*|randf\\w*|get_tree|await|signal|print)\\b\\s*[\\(\\.:]")
+	for f in DirAccess.get_files_at("res://core"):
+		if f.ends_with(".gd"):
+			var line_number := 0
+			for line in FileAccess.get_file_as_string("res://core/" + f).split("\n"):
+				line_number += 1
+				var hit := banned.search(line.split("#")[0])
+				ok(hit == null, "core/%s:%d uses the engine: %s" % [f, line_number, line.strip_edges()])

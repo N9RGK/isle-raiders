@@ -1,0 +1,620 @@
+class_name Models
+extends RefCounted
+## Every model in the game, built from simple shapes. No model files to lose or license.
+
+static var _cache := {}
+
+## Buildings with a little wall of their own, and how far out it stands. Walls next to them join on.
+const WALLED := {"crossbow_tower": 0.35, "crossbow_castle": 0.42, "crystal_tower": 0.35, "star_tower": 0.42, "dragon_nest": 0.35, "hall": 0.42, "stronghold": 0.44}
+
+## Floating stones: [place, size]. Beams start from these.
+const GEMS := {
+	"mage_tower": [[Vector3(0.03, 1.5, 0), 0.6]],
+	"crystal_tower": [[Vector3(0, 1.6, 0), 1.1]],
+	"star_tower": [[Vector3(0, 2.05, 0), 1.35], [Vector3(0.34, 1.75, 0.2), 0.7], [Vector3(-0.34, 1.75, -0.2), 0.7]],
+}
+
+
+static func get_mesh(key: String) -> ArrayMesh:
+	if not _cache.has(key):
+		var k := MeshKit.new()
+		# Walls join their neighbours: "wall:5" has arms toward directions 0 and 2 (bits 1 and 4).
+		var parts := key.split(":")
+		var arms := int(parts[1]) if parts.size() > 1 else (0 if parts[0] in WALLED else 5)
+		if parts[0] in WALLED and arms > 0:  # reach out to the walls next door
+			_stone_arms(k, arms, WALLED[parts[0]])
+		match parts[0]:
+			"wall": _plain_wall(k, arms)
+			"stone_wall": _archer_wall(k, arms)
+			"gatehouse": _gatehouse(k, arms, false)
+			"great_gatehouse": _gatehouse(k, arms, true)
+			"guard": _guard(k)
+			"archer": _archer(k)
+			"raider": _raider(k)
+			"rat": _rat(k)
+			"sheep": _sheep(k)
+			"house": _house(k)
+			"stone_house": _stone_house(k)
+			"hall": _hall(k)
+			"tower": _rock_tower(k)
+			"arrow_tower": _arrow_tower(k)
+			"crossbow_tower": _crossbow_tower(k)
+			"crossbow_castle": _crossbow_castle(k)
+			"mage_tower": _mage_tower(k)
+			"crystal_tower": _crystal_tower(k)
+			"star_tower": _star_tower(k)
+			"forge": _forge(k)
+			"witch": _witch(k)
+			"thrower": _thrower(k)
+			"crossbow": _crossbow(k, Vector3.ZERO, 0.0, 1.8)
+			"small_crossbow": _crossbow(k, Vector3.ZERO, 0.0, 1.3)
+			"dragon": _dragon(k)
+			"baby_dragon": _baby_dragon(k)
+			"dragon_nest": _dragon_nest(k)
+			"stronghold": _stronghold(k)
+			"sentry": _sentry(k)
+			"boat": _boat(k)
+			"tree": _tree(k)
+			"bush": _bush(k)
+			"rock": _rock(k)
+			"rubble": _rubble(k)
+			_: assert(false, "no model called " + key)
+		_cache[key] = k.build()
+	return _cache[key]
+
+
+static func _person(k: MeshKit, cloth: Color, skin: Color, boots: Color) -> void:
+	k.part(1, 0.12).box(Vector3(0.055, 0.12, 0.05), Vector3(0, 0.06, 0.04), boots)
+	k.part(2, 0.12).box(Vector3(0.055, 0.12, 0.05), Vector3(0, 0.06, -0.04), boots)
+	k.part(0).cone(0.105, 0.055, 0.2, Vector3(0, 0.2, 0), cloth, 8)
+	k.ball(0.062, Vector3(0.005, 0.335, 0), skin)
+	k.cone(0.091, 0.086, 0.026, Vector3(0, 0.185, 0), Palette.WOOD_DARK, 8)
+	k.cone(0.107, 0.1, 0.02, Vector3(0, 0.11, 0), Palette.GOLD, 8)
+
+
+static func _guard(k: MeshKit) -> void:
+	_person(k, MeshKit.TINT, Palette.SKIN, Palette.INK)
+	k.cone(0.074, 0.035, 0.07, Vector3(0, 0.385, 0), Palette.STEEL, 8)
+	k.ball(0.018, Vector3(0, 0.43, 0), MeshKit.TINT)
+	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.1), MeshKit.TINT)
+	k.box(Vector3(0.2, 0.022, 0.014), Vector3(0.13, 0.17, 0.1), Palette.STEEL)
+	k.box(Vector3(0.015, 0.05, 0.05), Vector3(0.045, 0.17, 0.1), Palette.WOOD_DARK)
+	k.part(4, 0.25).cone(0.1, 0.1, 0.022, Vector3(0.085, 0.2, -0.07), MeshKit.TINT, 10, Vector3(0, 0, PI / 2))
+	k.cone(0.03, 0.02, 0.03, Vector3(0.1, 0.2, -0.07), Palette.GOLD, 8, Vector3(0, 0, -PI / 2))
+
+
+static func _archer(k: MeshKit) -> void:
+	_person(k, MeshKit.TINT, Palette.SKIN, Palette.WOOD_DARK)
+	k.cone(0.075, 0.0, 0.15, Vector3(-0.015, 0.415, 0), MeshKit.TINT, 8, Vector3(0, 0, 0.18))
+	k.cone(0.03, 0.03, 0.15, Vector3(-0.09, 0.25, 0.02), Palette.WOOD, 6, Vector3(0.3, 0, 0.2))
+	# A bow held low; the shader lifts it when aiming.
+	k.part(3, 0.25).box(Vector3(0.03, 0.12, 0.03), Vector3(0, 0.2, 0.09), MeshKit.TINT)
+	k.box(Vector3(0.12, 0.018, 0.018), Vector3(0.05, 0.13, 0.09), Palette.WOOD_DARK, Vector3(0, 0, 0.35))
+	k.box(Vector3(0.12, 0.018, 0.018), Vector3(-0.05, 0.13, 0.09), Palette.WOOD_DARK, Vector3(0, 0, -0.35))
+
+
+## The fog-folk: hooded, faceless, with one pale glow behind the mask.
+static func _raider(k: MeshKit) -> void:
+	k.part(1, 0.1).box(Vector3(0.05, 0.1, 0.05), Vector3(0, 0.05, 0.04), Palette.INK)
+	k.part(2, 0.1).box(Vector3(0.05, 0.1, 0.05), Vector3(0, 0.05, -0.04), Palette.INK)
+	k.part(0).cone(0.12, 0.05, 0.27, Vector3(0, 0.2, 0), Palette.FOE, 7)
+	k.cone(0.085, 0.0, 0.2, Vector3(-0.01, 0.4, 0), Palette.FOE, 7, Vector3(0, 0, 0.12))
+	k.ball(0.058, Vector3(0.028, 0.345, 0), Palette.FOE_MASK, Vector3(0.8, 1.15, 0.9))
+	k.box(Vector3(0.012, 0.016, 0.018), Vector3(0.075, 0.355, 0.022), Palette.INK)
+	k.box(Vector3(0.012, 0.016, 0.018), Vector3(0.075, 0.355, -0.022), Palette.INK)
+	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.1), Palette.FOE)
+	k.box(Vector3(0.18, 0.02, 0.02), Vector3(0.1, 0.17, 0.1), Palette.WOOD)
+	k.box(Vector3(0.05, 0.1, 0.014), Vector3(0.18, 0.19, 0.1), Palette.FOE_GLOW)
+
+
+## Throws green hexes from a distance. Tall crooked hat, lantern staff.
+static func _witch(k: MeshKit) -> void:
+	k.part(1, 0.1).box(Vector3(0.05, 0.1, 0.05), Vector3(0, 0.05, 0.04), Palette.INK)
+	k.part(2, 0.1).box(Vector3(0.05, 0.1, 0.05), Vector3(0, 0.05, -0.04), Palette.INK)
+	k.part(0).cone(0.13, 0.045, 0.28, Vector3(0, 0.2, 0), Palette.MAGE, 7)
+	k.ball(0.058, Vector3(0.012, 0.35, 0), Palette.FOE_MASK, Vector3(0.9, 1.1, 0.9))
+	k.box(Vector3(0.012, 0.016, 0.018), Vector3(0.062, 0.36, 0.022), Palette.INK)
+	k.box(Vector3(0.012, 0.016, 0.018), Vector3(0.062, 0.36, -0.022), Palette.INK)
+	k.cone(0.14, 0.12, 0.018, Vector3(0, 0.395, 0), Palette.INK, 9)
+	k.cone(0.075, 0.03, 0.14, Vector3(-0.005, 0.465, 0), Palette.INK, 7)
+	k.cone(0.03, 0.0, 0.12, Vector3(-0.035, 0.57, 0), Palette.INK, 6, Vector3(0, 0, 0.55))
+	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.1), Palette.MAGE)
+	k.box(Vector3(0.02, 0.36, 0.02), Vector3(0.05, 0.22, 0.11), Palette.WOOD)
+	k.ball(0.035, Vector3(0.05, 0.42, 0.11), Palette.FOE_GLOW)
+
+
+## The player's color, so you always know whose dragon that is. The rider holds on tight.
+static func _dragon(k: MeshKit) -> void:
+	var belly := Palette.THATCH.lightened(0.35)
+	k.part(0).ball(0.2, Vector3(0, 0, 0), MeshKit.TINT, Vector3(1.9, 0.9, 0.95), 10)
+	k.ball(0.17, Vector3(0.02, -0.06, 0), belly, Vector3(1.9, 0.8, 0.8), 10)
+	k.cone(0.13, 0.08, 0.36, Vector3(0.42, 0.13, 0), MeshKit.TINT, 8, Vector3(0, 0, -0.85))
+	k.ball(0.115, Vector3(0.6, 0.27, 0), MeshKit.TINT, Vector3(1.25, 0.9, 0.95), 8)
+	k.cone(0.08, 0.045, 0.2, Vector3(0.76, 0.24, 0), MeshKit.TINT, 7, Vector3(0, 0, -PI / 2 - 0.15))
+	for z: float in [0.05, -0.05]:
+		k.cone(0.024, 0.0, 0.2, Vector3(0.52, 0.41, z * 1.2), belly, 5, Vector3(0, 0, 0.8))
+		k.ball(0.024, Vector3(0.67, 0.32, z * 1.5), Palette.GOLD, Vector3.ONE, 6)
+		k.ball(0.012, Vector3(0.688, 0.322, z * 1.62), Palette.INK, Vector3.ONE, 5)
+		k.cone(0.035, 0.02, 0.17, Vector3(0.16, -0.18, z * 2.4), MeshKit.TINT, 5, Vector3(0, 0, 0.5))
+		k.cone(0.04, 0.02, 0.17, Vector3(-0.2, -0.17, z * 2.4), MeshKit.TINT, 5, Vector3(0, 0, 0.6))
+	for i in 5:  # tail, thinning out
+		k.ball(0.115 - i * 0.02, Vector3(-0.38 - i * 0.15, 0.01 + sin(i * 0.9) * 0.05, 0), MeshKit.TINT, Vector3(1.5, 0.85, 0.85), 7)
+	k.cone(0.09, 0.0, 0.16, Vector3(-1.12, -0.01, 0), belly, 4, Vector3(0, 0, PI / 2))
+	for i in 7:
+		k.cone(0.035, 0.0, 0.1, Vector3(0.36 - i * 0.17 if i > 2 else 0.5 - i * 0.1, 0.2 - absf(i - 3) * 0.012 + (0.1 if i < 2 else 0.0), 0), belly, 4)
+	for side: float in [1.0, -1.0]:
+		k.part(5 if side > 0 else 6, 0.08)
+		var root_a := Vector3(0.2, 0.08, 0.12 * side)
+		var root_b := Vector3(-0.22, 0.08, 0.12 * side)
+		var elbow := Vector3(0.24, 0.16, 0.52 * side)
+		var tip := Vector3(-0.02, 0.1, 1.05 * side)
+		var mid := Vector3(-0.3, 0.08, 0.72 * side)
+		var low := Vector3(-0.36, 0.07, 0.4 * side)
+		for face: Array in [[root_a, elbow, low, root_b], [elbow, tip, mid, low]]:
+			k.quad(face[0], face[1], face[2], face[3], belly, Palette.THATCH)
+			k.quad(face[3], face[2], face[1], face[0], belly, Palette.THATCH)
+		k.cone(0.03, 0.022, 0.42, (root_a + elbow) / 2.0, MeshKit.TINT, 5, Vector3(1.38 * side, 0, 0))
+		k.cone(0.022, 0.008, 0.6, (elbow + tip) / 2.0, MeshKit.TINT, 5, Basis(Quaternion(Vector3.UP, (tip - elbow).normalized())).get_euler())
+	k.part(0).from(Vector3(-0.03, 0.12, 0))
+	k.cone(0.1, 0.09, 0.05, Vector3(0, 0.05, 0), Palette.WOOD_DARK, 8)
+	k.cone(0.085, 0.05, 0.17, Vector3(0, 0.15, 0), Palette.STEEL, 8)
+	k.ball(0.058, Vector3(0.005, 0.27, 0), Palette.SKIN)
+	k.cone(0.068, 0.0, 0.1, Vector3(0, 0.33, 0), Palette.GOLD, 8)
+	k.from(Vector3.ZERO)
+
+
+static func _baby_dragon(k: MeshKit) -> void:
+	k.part(0).ball(0.11, Vector3(0, 0.1, 0), Palette.EMBER, Vector3(1.3, 1, 1), 8)
+	k.cone(0.06, 0.045, 0.14, Vector3(0.12, 0.2, 0), Palette.EMBER, 7, Vector3(0, 0, -0.4))
+	k.ball(0.075, Vector3(0.17, 0.3, 0), Palette.EMBER, Vector3(1.2, 1, 1), 8)
+	k.cone(0.045, 0.025, 0.08, Vector3(0.27, 0.285, 0), Palette.GOLD, 6, Vector3(0, 0, -PI / 2))
+	for z: float in [0.04, -0.04]:
+		k.ball(0.02, Vector3(0.22, 0.33, z * 1.4), Palette.INK, Vector3.ONE, 6)
+		k.cone(0.014, 0.0, 0.08, Vector3(0.13, 0.39, z), Palette.THATCH, 5, Vector3(0, 0, 0.5))
+		k.quad(Vector3(0.02, 0.16, z * 2), Vector3(-0.02, 0.3, z * 5), Vector3(-0.14, 0.2, z * 5), Vector3(-0.1, 0.14, z * 2), Palette.GOLD)
+	k.cone(0.05, 0.0, 0.2, Vector3(-0.2, 0.08, 0), Palette.EMBER, 6, Vector3(0, 0, PI / 2))
+
+
+static func _dragon_nest(k: MeshKit) -> void:
+	_stakes(k, 0.36, 12, 0.24)
+	_wall(k, 0.35, 0.16, 0.05)
+	k.cone(0.27, 0.19, 0.78, Vector3(0, 0.4, 0), Palette.FOE.lightened(0.25), 7)
+	for i in 5:
+		var a := TAU * i / 5.0
+		k.cone(0.05, 0.0, 0.42, Vector3(cos(a) * 0.23, 0.72, sin(a) * 0.23), Palette.CHALK, 5, Vector3(sin(a) * 0.3, 0, cos(a) * -0.3))
+	k.cone(0.2, 0.33, 0.12, Vector3(0, 0.82, 0), Palette.WOOD_DARK, 9)
+	for i in 14:
+		var a := i * 2.4
+		k.box(Vector3(0.3, 0.035, 0.035), Vector3(cos(a) * 0.25, 0.87 + (i % 3) * 0.025, sin(a) * 0.25), Palette.WOOD if i % 2 else Palette.THATCH, Vector3(0, -a + 1.4, 0.12))
+	for p: Vector3 in [Vector3(-0.13, 0.94, 0.13), Vector3(-0.15, 0.94, -0.1)]:
+		k.ball(0.07, p, Palette.PLAYERS[1], Vector3(0.85, 1.25, 0.85), 8)
+
+
+static func _stronghold(k: MeshKit) -> void:
+	_stakes(k, 0.48, 20, 0.28)
+	_wall(k, 0.44, 0.3, 0.2)
+	k.box(Vector3(0.66, 0.72, 0.5), Vector3(0, 0.36, 0), Palette.STONE)
+	k.box(Vector3(0.7, 0.06, 0.54), Vector3(0, 0.62, 0), Palette.WOOD)
+	k.box(Vector3(0.74, 0.08, 0.58), Vector3(0, 0.86, 0), Palette.WOOD_DARK)
+	k.box(Vector3(0.68, 0.14, 0.52), Vector3(0, 0.77, 0), Palette.PAPER)
+	for x: float in [-0.33, -0.11, 0.11, 0.33]:
+		for z: float in [-0.26, 0.26]:
+			k.box(Vector3(0.11, 0.1, 0.06), Vector3(x, 0.95, z), Palette.STONE)
+	for x: float in [-0.35, 0.35]:
+		k.box(Vector3(0.06, 0.1, 0.14), Vector3(x, 0.95, 0), Palette.STONE)
+	for x: float in [-0.18, 0.0, 0.18]:
+		for z: float in [-0.255, 0.255]:
+			k.box(Vector3(0.07, 0.13, 0.02), Vector3(x, 0.45, z), Palette.GOLD)
+	k.cone(0.02, 0.02, 0.5, Vector3(0, 1.12, 0), Palette.WOOD_DARK, 5)
+	k.box(Vector3(0.24, 0.16, 0.012), Vector3(0.13, 1.28, 0), Palette.GOLD)
+
+
+static func _rat(k: MeshKit) -> void:
+	k.part(1, 0.05).box(Vector3(0.025, 0.05, 0.09), Vector3(0.05, 0.025, 0), Palette.INK)
+	k.part(2, 0.05).box(Vector3(0.025, 0.05, 0.09), Vector3(-0.05, 0.025, 0), Palette.INK)
+	k.part(0).ball(0.065, Vector3(-0.01, 0.075, 0), Palette.RAT, Vector3(1.5, 0.95, 1.0))
+	k.cone(0.042, 0.008, 0.09, Vector3(0.115, 0.085, 0), Palette.RAT, 6, Vector3(0, 0, -PI / 2))
+	k.ball(0.022, Vector3(0.08, 0.13, 0.035), Color("d99a9a"))
+	k.ball(0.022, Vector3(0.08, 0.13, -0.035), Color("d99a9a"))
+	k.ball(0.01, Vector3(0.125, 0.1, 0.022), Palette.FOE_GLOW)
+	k.ball(0.01, Vector3(0.125, 0.1, -0.022), Palette.FOE_GLOW)
+	k.part(4, 0.07).cone(0.014, 0.003, 0.17, Vector3(-0.17, 0.09, 0), Color("d99a9a"), 5, Vector3(0, 0, 1.3))
+
+
+## Something is not right about this sheep: it has a fuse.
+static func _sheep(k: MeshKit) -> void:
+	for z: float in [0.05, -0.05]:
+		k.part(1, 0.09).box(Vector3(0.03, 0.09, 0.03), Vector3(0.07 * signf(z), 0.045, z), Palette.INK)
+		k.part(2, 0.09).box(Vector3(0.03, 0.09, 0.03), Vector3(-0.07 * signf(z), 0.045, z), Palette.INK)
+	k.part(0).ball(0.12, Vector3(0, 0.17, 0), Palette.WOOL, Vector3(1.25, 0.95, 1.0), 10)
+	for p: Vector3 in [Vector3(0.08, 0.23, 0.05), Vector3(-0.08, 0.23, -0.04), Vector3(-0.1, 0.17, 0.07), Vector3(0.05, 0.18, -0.09)]:
+		k.ball(0.065, p, Palette.WOOL)
+	k.ball(0.055, Vector3(0.17, 0.21, 0), Palette.INK, Vector3(1.2, 1, 0.85))
+	k.box(Vector3(0.02, 0.018, 0.17), Vector3(0.15, 0.24, 0), Palette.INK)
+	k.ball(0.013, Vector3(0.215, 0.23, 0.028), Color.WHITE)
+	k.ball(0.013, Vector3(0.215, 0.23, -0.028), Color.WHITE)
+	k.cone(0.01, 0.01, 0.12, Vector3(-0.03, 0.33, 0), Palette.WOOD_DARK, 5, Vector3(0, 0, 0.35))
+	k.ball(0.026, Vector3(-0.055, 0.39, 0), Palette.EMBER)
+
+
+static func _house(k: MeshKit) -> void:
+	k.box(Vector3(0.6, 0.12, 0.48), Vector3(0, 0.06, 0), Palette.STONE_DARK)
+	k.box(Vector3(0.54, 0.3, 0.42), Vector3(0, 0.25, 0), Palette.PAPER)
+	for x: float in [-0.26, 0.0, 0.26]:
+		k.box(Vector3(0.035, 0.32, 0.45), Vector3(x, 0.26, 0), Palette.WOOD)
+	k.roof(Vector3(0.62, 0.36, 0.72), Vector3(0, 0.56, 0), Palette.THATCH, Vector3(0, PI / 2, 0))
+	k.box(Vector3(0.74, 0.04, 0.05), Vector3(0, 0.735, 0), Palette.WOOD_DARK)
+	k.box(Vector3(0.12, 0.2, 0.02), Vector3(-0.13, 0.2, 0.225), Palette.WOOD_DARK)
+	k.box(Vector3(0.1, 0.1, 0.02), Vector3(0.13, 0.29, 0.225), Palette.GOLD)
+	k.box(Vector3(0.1, 0.1, 0.02), Vector3(0.13, 0.29, -0.225), Palette.GOLD)
+	k.box(Vector3(0.1, 0.3, 0.1), Vector3(0.18, 0.72, -0.1), Palette.STONE)
+
+
+## Sharpened stakes leaning outward. Every tier has more of them, and longer.
+static func _stakes(k: MeshKit, out: float, count: int, length: float) -> void:
+	for i in count:
+		var a := TAU * (i + 0.5) / count
+		var way := Vector3(cos(a), 0, sin(a))
+		k.cone(0.034, 0.0, length * 1.5, way * (out + length * 0.42) + Vector3(0, length * 0.5, 0), Palette.THATCH.lightened(0.25),
+			5, Basis(Vector3(-way.z, 0, way.x), -0.85).get_euler())
+
+
+## A square wall with a gate, like a tiny castle.
+static func _wall(k: MeshKit, half: float, height: float, turrets: float) -> void:
+	for side in 4:
+		var a := side * PI / 2.0
+		var way := Vector3(cos(a), 0, sin(a))
+		k.box(Vector3(0.07, height, half * 2.0), way * half + Vector3(0, height / 2.0, 0), Palette.STONE_DARK, Vector3(0, -a, 0))
+		for n in 5:
+			var along := Vector3(-way.z, 0, way.x) * (n - 2) * half * 0.42
+			k.box(Vector3(0.08, 0.055, 0.075), way * half + along + Vector3(0, height + 0.025, 0), Palette.STONE, Vector3(0, -a, 0))
+		var corner := (way + Vector3(-way.z, 0, way.x)) * half
+		k.cone(0.085, 0.075, height + turrets, corner + Vector3(0, (height + turrets) / 2.0, 0), Palette.STONE, 6)
+		if turrets > 0.1:
+			k.cone(0.115, 0.0, 0.16, corner + Vector3(0, height + turrets + 0.08, 0), Palette.THATCH, 6)
+	k.box(Vector3(0.03, height * 0.75, 0.16), Vector3(half + 0.035, height * 0.37, 0), Palette.WOOD_DARK)
+
+
+static func _crossbow(k: MeshKit, at: Vector3, turn: float, size := 1.0) -> void:
+	var spin := Basis(Vector3.UP, -turn)
+	var parts: Array = [[Vector3(0.34, 0.035, 0.045), Vector3(0.05, 0, 0), 0.0, Palette.WOOD],
+		[Vector3(0.03, 0.03, 0.2), Vector3(0.15, 0.01, 0.09), 0.45, Palette.WOOD_DARK],
+		[Vector3(0.03, 0.03, 0.2), Vector3(0.15, 0.01, -0.09), -0.45, Palette.WOOD_DARK],
+		[Vector3(0.24, 0.014, 0.014), Vector3(0.12, 0.03, 0), 0.0, Palette.STEEL]]
+	for p: Array in parts:
+		k.box(p[0] * size, at + spin * (p[1] * size), p[3], Vector3(0, -turn - p[2], 0))
+
+
+static func _rock_tower(k: MeshKit) -> void:
+	k.cone(0.31, 0.27, 0.12, Vector3(0, 0.06, 0), Palette.STONE_DARK, 8)
+	k.cone(0.22, 0.19, 0.42, Vector3(0, 0.32, 0), Palette.STONE, 8)
+	k.box(Vector3(0.02, 0.18, 0.11), Vector3(0.215, 0.2, 0), Palette.WOOD_DARK)
+	k.cone(0.2, 0.28, 0.07, Vector3(0, 0.56, 0), Palette.WOOD, 8)
+	for i in 8:
+		if i % 2 == 0:
+			var a := TAU * (i + 0.5) / 8.0
+			k.box(Vector3(0.04, 0.09, 0.15), Vector3(cos(a) * 0.26, 0.63, sin(a) * 0.26), Palette.WOOD_DARK, Vector3(0, -a, 0))
+	k.from(Vector3(0.1, 0.6, -0.13))
+	for p: Vector3 in [Vector3.ZERO, Vector3(0.06, 0, 0.03), Vector3(0.02, 0.05, 0.01)]:
+		k.ball(0.04, p + Vector3(0, 0.02, 0), Palette.STONE_DARK, Vector3.ONE, 5)
+	k.from(Vector3.ZERO)
+
+
+static func _arrow_tower(k: MeshKit) -> void:
+	_stakes(k, 0.27, 8, 0.2)
+	k.cone(0.31, 0.25, 0.14, Vector3(0, 0.07, 0), Palette.STONE_DARK, 8)
+	k.cone(0.22, 0.18, 0.7, Vector3(0, 0.46, 0), Palette.STONE, 8)
+	k.box(Vector3(0.02, 0.2, 0.12), Vector3(0.225, 0.2, 0), Palette.WOOD_DARK)
+	k.box(Vector3(0.02, 0.12, 0.04), Vector3(0.195, 0.6, 0), Palette.INK)
+	k.cone(0.2, 0.29, 0.1, Vector3(0, 0.86, 0), Palette.WOOD, 8)
+	for i in 8:
+		var a := TAU * (i + 0.5) / 8.0
+		k.box(Vector3(0.05, 0.11, 0.12), Vector3(cos(a) * 0.26, 0.95, sin(a) * 0.26), Palette.WOOD, Vector3(0, -a, 0))
+	for i in 4:
+		var a := TAU * (i + 0.5) / 4.0
+		k.cone(0.016, 0.016, 0.28, Vector3(cos(a) * 0.2, 1.04, sin(a) * 0.2), Palette.WOOD_DARK, 5)
+	k.cone(0.34, 0.0, 0.3, Vector3(0, 1.32, 0), Palette.THATCH, 8)
+
+
+static func _crossbow_tower(k: MeshKit) -> void:
+	_stakes(k, 0.36, 12, 0.24)
+	_wall(k, 0.35, 0.16, 0.05)
+	k.cone(0.25, 0.21, 0.95, Vector3(0, 0.5, 0), Palette.STONE, 8)
+	k.cone(0.235, 0.235, 0.05, Vector3(0, 0.5, 0), Palette.WOOD_DARK, 8)
+	k.box(Vector3(0.02, 0.14, 0.05), Vector3(0.22, 0.75, 0), Palette.INK)
+	k.cone(0.22, 0.32, 0.12, Vector3(0, 1.02, 0), Palette.WOOD, 8)
+	for i in 8:
+		var a := TAU * (i + 0.5) / 8.0
+		k.box(Vector3(0.05, 0.12, 0.13), Vector3(cos(a) * 0.29, 1.13, sin(a) * 0.29), Palette.STONE, Vector3(0, -a, 0))
+	k.cone(0.03, 0.03, 0.2, Vector3(0, 1.17, 0), Palette.WOOD_DARK, 6)
+
+
+static func _crossbow_castle(k: MeshKit) -> void:
+	_stakes(k, 0.46, 20, 0.3)
+	_wall(k, 0.42, 0.3, 0.22)
+	k.cone(0.29, 0.24, 1.1, Vector3(0, 0.55, 0), Palette.STONE, 8)
+	for level: Array in [[0.72, 0.36], [1.2, 0.31]]:
+		k.cone(0.24, level[1], 0.1, Vector3(0, level[0], 0), Palette.WOOD, 8)
+		for i in 8:
+			var a := TAU * (i + 0.5) / 8.0
+			k.box(Vector3(0.05, 0.1, 0.12), Vector3(cos(a) * (level[1] - 0.03), level[0] + 0.1, sin(a) * (level[1] - 0.03)), Palette.GOLD if i % 2 else Palette.STONE, Vector3(0, -a, 0))
+	k.cone(0.025, 0.025, 0.55, Vector3(-0.12, 1.5, -0.1), Palette.WOOD_DARK, 5)
+	k.box(Vector3(0.22, 0.15, 0.012), Vector3(-0.24, 1.69, -0.1), Palette.GOLD)
+
+
+static func _mage_tower(k: MeshKit) -> void:
+	_stakes(k, 0.27, 8, 0.2)
+	k.cone(0.31, 0.24, 0.14, Vector3(0, 0.07, 0), Palette.STONE_DARK, 6)
+	k.cone(0.2, 0.15, 0.75, Vector3(0, 0.48, 0), Palette.MAGE_STONE, 6)
+	k.box(Vector3(0.02, 0.2, 0.11), Vector3(0.175, 0.2, 0), Palette.INK)
+	k.box(Vector3(0.02, 0.1, 0.05), Vector3(0.15, 0.62, 0), Palette.EMBER)
+	k.cone(0.16, 0.24, 0.1, Vector3(0, 0.88, 0), Palette.MAGE, 6)
+	k.cone(0.28, 0.06, 0.32, Vector3(0, 1.09, 0), Palette.MAGE, 6)
+	k.cone(0.07, 0.03, 0.12, Vector3(0.01, 1.3, 0), Palette.MAGE, 6, Vector3(0, 0, -0.15))
+
+
+static func _crystal_tower(k: MeshKit) -> void:
+	_stakes(k, 0.36, 12, 0.24)
+	_wall(k, 0.35, 0.16, 0.05)
+	k.cone(0.24, 0.13, 0.95, Vector3(0, 0.5, 0), Palette.MAGE_STONE, 6)
+	for i in 3:
+		var a := TAU * i / 3.0
+		k.cone(0.05, 0.0, 0.6, Vector3(cos(a) * 0.2, 1.1, sin(a) * 0.2), Palette.STONE_DARK, 5, Vector3(sin(a) * -0.25, 0, cos(a) * 0.25))
+		k.box(Vector3(0.03, 0.2, 0.06), Vector3(cos(a + 1) * 0.2, 0.5, sin(a + 1) * 0.2), Palette.CRYSTAL, Vector3(0, -a - 1, 0))
+
+
+static func _star_tower(k: MeshKit) -> void:
+	_stakes(k, 0.46, 20, 0.3)
+	_wall(k, 0.42, 0.3, 0.22)
+	k.cone(0.29, 0.14, 1.25, Vector3(0, 0.62, 0), Palette.MAGE_STONE, 6)
+	k.cone(0.24, 0.24, 0.05, Vector3(0, 0.62, 0), Palette.GOLD, 6)
+	k.cone(0.14, 0.27, 0.12, Vector3(0, 1.28, 0), Palette.MAGE, 6)
+	k.cone(0.28, 0.28, 0.03, Vector3(0, 1.35, 0), Palette.GOLD, 6)
+	for i in 3:
+		var a := TAU * i / 3.0
+		k.cone(0.045, 0.0, 0.5, Vector3(cos(a) * 0.24, 1.58, sin(a) * 0.24), Palette.GOLD, 5, Vector3(sin(a) * 0.3, 0, cos(a) * -0.3))
+		k.box(Vector3(0.03, 0.26, 0.07), Vector3(cos(a + 1) * 0.225, 0.42, sin(a + 1) * 0.225), Palette.CRYSTAL, Vector3(0, -a - 1, 0))
+
+
+static func _stone_house(k: MeshKit) -> void:
+	_stakes(k, 0.36, 10, 0.18)
+	k.box(Vector3(0.62, 0.3, 0.5), Vector3(0, 0.15, 0), Palette.STONE_DARK)
+	k.from(Vector3(0, 0.12, 0))
+	_house(k)
+	k.from(Vector3.ZERO)
+
+
+static func _hall(k: MeshKit) -> void:
+	_stakes(k, 0.42, 14, 0.24)
+	_wall(k, 0.42, 0.2, 0.12)
+	k.box(Vector3(0.6, 0.42, 0.44), Vector3(0, 0.21, 0), Palette.STONE)
+	k.box(Vector3(0.62, 0.24, 0.46), Vector3(0, 0.52, 0), Palette.PAPER)
+	for x: float in [-0.29, -0.1, 0.1, 0.29]:
+		k.box(Vector3(0.035, 0.26, 0.48), Vector3(x, 0.52, 0), Palette.WOOD)
+	k.roof(Vector3(0.64, 0.42, 0.8), Vector3(0, 0.85, 0), Palette.THATCH, Vector3(0, PI / 2, 0))
+	k.box(Vector3(0.84, 0.045, 0.055), Vector3(0, 1.055, 0), Palette.GOLD)
+	for x: float in [-0.2, 0.0, 0.2]:
+		k.box(Vector3(0.07, 0.11, 0.02), Vector3(x, 0.52, 0.235), Palette.GOLD)
+		k.box(Vector3(0.07, 0.11, 0.02), Vector3(x, 0.52, -0.235), Palette.GOLD)
+
+
+static func crystal() -> ArrayMesh:
+	if not _cache.has("crystal"):
+		var k := MeshKit.new()
+		k.cone(0.0, 0.13, 0.17, Vector3(0, -0.085, 0), Color("4fcfc4"), 5)
+		k.cone(0.13, 0.0, 0.28, Vector3(0, 0.14, 0), Palette.CRYSTAL, 5)
+		_cache["crystal"] = k.build()
+	return _cache["crystal"]
+
+
+static func _forge(k: MeshKit) -> void:
+	k.box(Vector3(0.66, 0.08, 0.58), Vector3(0, 0.04, 0), Palette.STONE_DARK)
+	k.box(Vector3(0.4, 0.34, 0.5), Vector3(-0.1, 0.24, 0), Palette.STONE)
+	k.box(Vector3(0.03, 0.2, 0.24), Vector3(0.1, 0.2, 0), Palette.EMBER)
+	k.box(Vector3(0.06, 0.05, 0.32), Vector3(0.11, 0.33, 0), Palette.STONE_DARK)
+	k.box(Vector3(0.52, 0.05, 0.62), Vector3(-0.08, 0.44, 0), Palette.WOOD, Vector3(0, 0, -0.16))
+	k.cone(0.13, 0.09, 0.55, Vector3(-0.18, 0.62, -0.12), Palette.STONE_DARK, 6)
+	k.cone(0.07, 0.07, 0.02, Vector3(-0.18, 0.9, -0.12), Palette.EMBER, 6)
+	k.box(Vector3(0.07, 0.1, 0.07), Vector3(0.25, 0.13, 0.14), Palette.WOOD_DARK)
+	k.box(Vector3(0.14, 0.05, 0.07), Vector3(0.25, 0.2, 0.14), Palette.INK)
+
+
+## Directions 0 to 3 are the sides of a tile. 4 to 7 are its corners: 4 is between 0 and 1, and so on round.
+static func _way(dir: int) -> Vector3:
+	if dir < 4:
+		return Vector3(CoreIsland.DX[dir], 0, CoreIsland.DY[dir])
+	return (_way(dir - 4) + _way((dir - 3) % 4)).normalized()
+
+
+## A straight piece of something from one spot to another.
+static func _beam(k: MeshKit, a: Vector3, b: Vector3, height: float, thick: float, color: Color) -> void:
+	var way := b - a
+	k.box(Vector3(way.length(), height, thick), (a + b) / 2.0 + Vector3(0, height / 2.0, 0), color, Vector3(0, -atan2(way.z, way.x), 0))
+
+
+static func _plain_wall(k: MeshKit, arms: int) -> void:
+	for dir in 8:
+		if arms & (1 << dir):
+			var way := _way(dir)
+			var far := 0.5 if dir < 4 else 0.707
+			_beam(k, Vector3.ZERO, way * far, 0.1, 0.16, Palette.STONE_DARK)
+			for i in (4 if dir < 4 else 6):  # upright logs with sharpened tops
+				var at := way * (0.06 + i * 0.125)
+				k.cone(0.058, 0.055, 0.36, at + Vector3(0, 0.2, 0), Palette.WOOD if i % 2 else Palette.WOOD.lightened(0.12), 6)
+				k.cone(0.055, 0.0, 0.1, at + Vector3(0, 0.43, 0), Palette.THATCH.lightened(0.2), 6)
+	k.cone(0.09, 0.08, 0.46, Vector3(0, 0.23, 0), Palette.WOOD_DARK, 6)
+	k.cone(0.08, 0.0, 0.12, Vector3(0, 0.52, 0), Palette.THATCH.lightened(0.2), 6)
+
+
+## A stone wall with battlements between two spots.
+static func _stone_piece(k: MeshKit, a: Vector3, b: Vector3) -> void:
+	var way := (b - a).normalized()
+	var side := Vector3(-way.z, 0, way.x)
+	_beam(k, a, b, 0.42, 0.24, Palette.STONE)
+	_beam(k, a, b, 0.08, 0.3, Palette.STONE_DARK)
+	var long := a.distance_to(b)
+	for i in maxi(1, roundi(long / 0.24)):
+		for edge: float in [-0.1, 0.1]:
+			k.box(Vector3(0.09, 0.09, 0.05), a.lerp(b, (i + 0.5) / maxi(1, roundi(long / 0.24))) + side * edge + Vector3(0, 0.46, 0),
+				Palette.STONE_DARK, Vector3(0, -atan2(way.z, way.x), 0))
+
+
+static func _stone_arms(k: MeshKit, arms: int, from: float) -> void:
+	for dir in 8:
+		if arms & (1 << dir):
+			var far := 0.5 if dir < 4 else 0.707
+			if far - from > 0.02:
+				_stone_piece(k, _way(dir) * from, _way(dir) * far)
+
+
+static func _archer_wall(k: MeshKit, arms: int) -> void:
+	_stone_arms(k, arms, 0.0)
+	k.cone(0.19, 0.16, 0.46, Vector3(0, 0.23, 0), Palette.STONE, 8)
+	k.cone(0.17, 0.2, 0.06, Vector3(0, 0.47, 0), Palette.WOOD, 8)
+	for i in 6:  # spikes on the faces with no neighbour
+		var a := TAU * (i + 0.5) / 6.0
+		var way := Vector3(cos(a), 0, sin(a))
+		k.cone(0.022, 0.0, 0.2, way * 0.22 + Vector3(0, 0.16, 0), Palette.THATCH.lightened(0.25), 5, Basis(Vector3(-way.z, 0, way.x), -1.1).get_euler())
+
+
+## Leans back and hurls, using the same swinging arm as the soldiers.
+static func _thrower(k: MeshKit) -> void:
+	_person(k, Palette.LEAF, Palette.SKIN, Palette.INK)
+	k.cone(0.07, 0.03, 0.05, Vector3(0, 0.39, 0), Palette.WOOD, 8)
+	k.part(3, 0.26).box(Vector3(0.036, 0.15, 0.036), Vector3(0.01, 0.2, 0.095), Palette.LEAF)
+	k.ball(0.05, Vector3(0.015, 0.1, 0.095), Palette.STONE_DARK, Vector3.ONE, 5)
+
+
+static func _sentry(k: MeshKit) -> void:
+	_person(k, Palette.LEAF, Palette.SKIN, Palette.WOOD_DARK)
+	k.cone(0.075, 0.0, 0.14, Vector3(-0.012, 0.41, 0), Palette.LEAF, 8)
+	k.part(3, 0.25).box(Vector3(0.03, 0.12, 0.03), Vector3(0, 0.2, 0.09), Palette.LEAF)
+	k.box(Vector3(0.12, 0.018, 0.018), Vector3(0.05, 0.13, 0.09), Palette.WOOD_DARK, Vector3(0, 0, 0.35))
+	k.box(Vector3(0.12, 0.018, 0.018), Vector3(-0.05, 0.13, 0.09), Palette.WOOD_DARK, Vector3(0, 0, -0.35))
+
+
+## Who stands on a building, and where: [model, place].
+static func crew(kind: String, arms: int) -> Array:
+	match kind:
+		"dragon_nest": return [["baby_dragon", Vector3(0, 0.86, 0)]]
+		"stronghold": return [["sentry", Vector3(-0.2, 0.92, 0)], ["sentry", Vector3(0.2, 0.92, 0)]]
+		"crossbow_tower": return [["crossbow", Vector3(0, 1.3, 0)]]
+		"crossbow_castle":
+			var all: Array = [["crossbow", Vector3(0, 1.42, 0)]]
+			for i in 4:
+				var a := i * PI / 2.0 + PI / 4.0
+				all.append(["small_crossbow", Vector3(cos(a) * 0.3, 0.88, sin(a) * 0.3)])
+			return all
+		"tower": return [["thrower", Vector3(-0.02, 0.59, 0.02)]]
+		"stone_wall": return [["sentry", Vector3(0, 0.49, 0)]]
+		"great_gatehouse":
+			var way := gate_way(arms) * 0.36
+			return [["sentry", way + Vector3(0, 0.84, 0)], ["sentry", Vector3(0, 0.84, 0) - way]]
+	return []
+
+
+## The line a gatehouse's two towers stand on; people pass across it. Where walls meet at a corner it runs diagonally.
+static func gate_way(arms: int) -> Vector3:
+	match arms & 15:
+		3, 12: return Vector3(1, 0, -1).normalized()
+		6, 9: return Vector3(1, 0, 1).normalized()
+		10, 2, 8: return Vector3(0, 0, 1)
+	return Vector3(1, 0, 0)
+
+
+static func _gatehouse(k: MeshKit, arms: int, great: bool) -> void:
+	var way := gate_way(arms)
+	var turn := -atan2(way.z, way.x)
+	var tall := 0.78 if great else 0.6
+	for dir in 4:  # join each wall to the nearer tower
+		if arms & (1 << dir):
+			var edge := _way(dir) * 0.5
+			var post := way * 0.36 if edge.distance_to(way * 0.36) < edge.distance_to(way * -0.36) else way * -0.36
+			_stone_piece(k, post, edge)
+	for side: float in [-1.0, 1.0]:
+		var at := way * 0.36 * side
+		k.cone(0.16, 0.14, tall, at + Vector3(0, tall / 2.0, 0), Palette.STONE, 8)
+		k.cone(0.175, 0.175, 0.06, at + Vector3(0, 0.03, 0), Palette.STONE_DARK, 8)
+		if great:
+			k.cone(0.14, 0.19, 0.07, at + Vector3(0, tall + 0.03, 0), Palette.WOOD, 8)
+		else:
+			k.cone(0.19, 0.0, 0.22, at + Vector3(0, tall + 0.11, 0), Palette.THATCH, 8)
+	k.box(Vector3(0.6, 0.12, 0.26), Vector3(0, 0.56, 0), Palette.STONE_DARK, Vector3(0, turn, 0))
+	for i in 3:
+		k.box(Vector3(0.1, 0.07, 0.28), way * (i - 1) * 0.17 + Vector3(0, 0.65, 0), Palette.STONE, Vector3(0, turn, 0))
+	if great:
+		k.box(Vector3(0.16, 0.2, 0.29), Vector3(0, 0.55, 0), Palette.GOLD, Vector3(0, turn, 0))
+
+
+## The part of a gatehouse that slides up and down.
+static func gate_door(arms: int) -> ArrayMesh:
+	var way := gate_way(arms)
+	var key := "door%s" % way
+	if not _cache.has(key):
+		var k := MeshKit.new()
+		var turn := Vector3(0, -atan2(way.z, way.x), 0)
+		for i in 5:
+			k.box(Vector3(0.05, 0.5, 0.05), way * (i - 2) * 0.1 + Vector3(0, 0.25, 0), Palette.WOOD_DARK, turn)
+		for h: float in [0.12, 0.28, 0.44]:
+			k.box(Vector3(0.48, 0.045, 0.07), Vector3(0, h, 0), Palette.INK, turn)
+		_cache[key] = k.build()
+	return _cache[key]
+
+
+static func _boat(k: MeshKit) -> void:
+	# The hull is lofted through these cross sections: [along, half width, rail height, keel height]
+	var ribs: Array = [[-0.95, 0.02, 0.62, 0.42], [-0.7, 0.17, 0.33, 0.02], [-0.3, 0.27, 0.22, -0.1],
+		[0.2, 0.28, 0.22, -0.1], [0.62, 0.18, 0.34, 0.0], [0.95, 0.02, 0.72, 0.5]]
+	for i in ribs.size() - 1:
+		var a: Array = ribs[i]
+		var b: Array = ribs[i + 1]
+		for side: float in [1.0, -1.0]:
+			var a_top := Vector3(a[0], a[2], a[1] * side)
+			var b_top := Vector3(b[0], b[2], b[1] * side)
+			var a_mid := Vector3(a[0], (a[2] + a[3]) / 2.0, a[1] * 0.85 * side)
+			var b_mid := Vector3(b[0], (b[2] + b[3]) / 2.0, b[1] * 0.85 * side)
+			var a_low := Vector3(a[0], a[3], 0)
+			var b_low := Vector3(b[0], b[3], 0)
+			if side > 0:
+				k.quad(a_top, b_top, b_mid, a_mid, Palette.WOOD_DARK)
+				k.quad(a_mid, b_mid, b_low, a_low, Palette.INK)
+			else:
+				k.quad(b_top, a_top, a_mid, b_mid, Palette.WOOD_DARK)
+				k.quad(b_mid, a_mid, a_low, b_low, Palette.INK)
+		if i > 0 and i < 4:
+			k.quad(Vector3(a[0], 0.12, -a[1] * 0.9), Vector3(b[0], 0.12, -b[1] * 0.9),
+				Vector3(b[0], 0.12, b[1] * 0.9), Vector3(a[0], 0.12, a[1] * 0.9), Palette.WOOD)
+	k.cone(0.022, 0.018, 1.0, Vector3(-0.1, 0.6, 0), Palette.WOOD_DARK, 5)
+	k.box(Vector3(0.03, 0.03, 0.8), Vector3(-0.1, 1.05, 0), Palette.WOOD_DARK)
+	# A torn sail, bellied forward.
+	for i in 4:
+		var z0 := -0.36 + i * 0.18
+		var x0 := -0.08 + sin((i) / 4.0 * PI) * 0.12
+		var x1 := -0.08 + sin((i + 1) / 4.0 * PI) * 0.12
+		var tear: float = [0.42, 0.34, 0.46, 0.37][i]
+		k.quad(Vector3(-0.08, 1.04, z0), Vector3(-0.08, 1.04, z0 + 0.18), Vector3(x1, tear + 0.05, z0 + 0.18),
+			Vector3(x0, tear, z0), Palette.FOE_MASK, Color("b9c2b4"))
+	k.ball(0.055, Vector3(0.97, 0.82, 0), Palette.FOE_GLOW)
+
+
+static func _tree(k: MeshKit) -> void:
+	k.cone(0.035, 0.02, 0.24, Vector3(0, 0.12, 0), Palette.WOOD_DARK, 5)
+	k.cone(0.19, 0.03, 0.3, Vector3(0, 0.33, 0), Palette.LEAF, 7)
+	k.cone(0.14, 0.0, 0.3, Vector3(0.01, 0.52, 0), Palette.LEAF_LIGHT, 7)
+
+
+static func _bush(k: MeshKit) -> void:
+	k.ball(0.07, Vector3(0, 0.05, 0), Palette.LEAF, Vector3(1.2, 0.8, 1), 6)
+	k.ball(0.05, Vector3(0.07, 0.04, 0.04), Palette.LEAF_LIGHT, Vector3.ONE, 6)
+
+
+static func _rock(k: MeshKit) -> void:
+	k.ball(0.09, Vector3(0, 0.03, 0), Palette.CHALK, Vector3(1.3, 0.8, 1), 5)
+	k.ball(0.05, Vector3(0.1, 0.02, 0.05), Palette.STONE, Vector3(1.1, 0.8, 1), 5)
+
+
+static func _rubble(k: MeshKit) -> void:
+	for i in 9:
+		var a := i * 2.4
+		k.box(Vector3(0.14, 0.08, 0.1), Vector3(cos(a) * i * 0.03, 0.04, sin(a) * i * 0.03),
+			[Palette.STONE_DARK, Palette.WOOD_DARK, Palette.INK][i % 3], Vector3(0.2 * i, a, 0.3))

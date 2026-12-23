@@ -1,0 +1,453 @@
+class_name Hud
+extends CanvasLayer
+## Everything drawn flat on top of a match.
+
+signal squad_picked(squad_id: int)
+signal tool_picked(kind: String)  # a building, "sheep", or "" to stop
+signal next_wave
+signal vote(wish: String)
+signal recruit
+signal reinforce(squad_id: int)
+signal upgrade(tile: int, kind: String)
+signal gear(item: String)
+signal panel_closed
+signal repair(tile: int)
+signal sell(tile: int)
+signal claim(tile: int)
+signal train(squad_id: int)
+signal dismount(squad_id: int)
+signal leave
+
+var _root := Control.new()
+var _wave := UiKit.label("", 28)
+var _sub := UiKit.label("", 19)
+var _go: Button
+var _recruit: Button
+var _reinforce: Button
+var _reinforce_id := -1
+var _dismount: Button
+var _rescues := VBoxContainer.new()
+var _rescue_shown := ""
+var _end_more: Button
+var _sail: Button
+var _end_votes := UiKit.label("", 20)
+var _people := VBoxContainer.new()
+var _room := UiKit.label("", 20)
+var _squads := HBoxContainer.new()
+var _tools := {}
+var _supplies := UiKit.label("0", 30)
+var _hint := UiKit.label("", 21)
+var _hint_box := PanelContainer.new()
+var _banner := UiKit.label("", 64, Color.WHITE)
+var _end := PanelContainer.new()
+var _end_title := UiKit.label("", 44)
+var _end_text := UiKit.label("", 22)
+var _end_again: Button
+var _my_id := 0
+var _hosting := false
+var _cards := {}
+var _hint_until := 0.0
+var _standing_hint := ""
+var _portraits := {}
+var panel := BuildingPanel.new()
+var _tip := UiKit.label("", 19, Palette.PAPER)
+var _relic := UiKit.label("Star Heart ready!", 20, Palette.INK)
+
+
+func setup(my_id: int, hosting: bool) -> void:
+	_my_id = my_id
+	_hosting = hosting
+	_end.visible = false
+
+
+func _ready() -> void:
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = UiKit.theme()
+	add_child(_root)
+	_make_top()
+	_make_bottom()
+	_make_banner()
+	_make_end()
+
+
+func _corner(anchor: Control.LayoutPreset, child: Control) -> void:
+	var m := MarginContainer.new()
+	for side: String in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 14)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(child)
+	_root.add_child(m)
+	m.set_anchors_and_offsets_preset(anchor, Control.PRESET_MODE_MINSIZE)
+	m.grow_horizontal = [Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN][int(m.anchor_left * 2)]
+	m.grow_vertical = Control.GROW_DIRECTION_END if m.anchor_top == 0.0 else Control.GROW_DIRECTION_BEGIN
+
+
+## Keeps something centered whatever its size turns out to be.
+func _center(child: Control, preset: Control.LayoutPreset, top: float, bottom: float) -> void:
+	var c := CenterContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(child)
+	_root.add_child(c)
+	c.set_anchors_and_offsets_preset(preset)
+	c.offset_top = top
+	c.offset_bottom = bottom
+
+
+func _make_top() -> void:
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	var out := UiKit.button("Leave", func() -> void: leave.emit())
+	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	left.add_child(out)
+	_room.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_sail = UiKit.button("New island", func() -> void: vote.emit("sail"))
+	_sail.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_sail.tooltip_text = "Vote to leave this island and start a fresh one."
+	_sail.visible = false
+	left.add_child(_sail)
+	left.add_child(_room)
+	left.add_child(_people)
+	_relic.add_theme_stylebox_override("normal", UiKit._box(Palette.GOLD, 8, 10, 2))
+	_relic.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_relic.mouse_filter = Control.MOUSE_FILTER_STOP
+	_relic.tooltip_text = "Pays for one legendary upgrade.\nTap a level 3 tower to use it."
+	_relic.visible = false
+	left.add_child(_relic)
+	left.add_child(_rescues)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_people.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_corner(Control.PRESET_TOP_LEFT, left)
+	var panel := PanelContainer.new()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", -4)
+	words.add_child(_wave)
+	words.add_child(_sub)
+	row.add_child(words)
+	_go = UiKit.button("Start", func() -> void: next_wave.emit(), true)
+	row.add_child(_go)
+	panel.add_child(row)
+	_corner(Control.PRESET_CENTER_TOP, panel)
+
+
+func _make_bottom() -> void:
+	_squads.add_theme_constant_override("separation", 8)
+	var army := HBoxContainer.new()
+	army.add_theme_constant_override("separation", 8)
+	army.add_child(_squads)
+	_recruit = UiKit.button("New squad\n%d" % int(GameData.all().rules.recruit_cost), func() -> void: recruit.emit())
+	_recruit.tooltip_text = "Hire another squad.\nYou can lead fewer squads when more people play."
+	_recruit.custom_minimum_size = Vector2(98, 112)
+	_recruit.add_theme_font_size_override("font_size", 20)
+	army.add_child(_recruit)
+	_reinforce = UiKit.button("Reinforce", func() -> void: reinforce.emit(_reinforce_id), true)
+	_reinforce.custom_minimum_size = Vector2(112, 112)
+	_reinforce.add_theme_font_size_override("font_size", 20)
+	_reinforce.tooltip_text = "Fill this squad up again, one supply for each soldier."
+	army.add_child(_reinforce)
+	_dismount = UiKit.button("Trade for\ntroops", func() -> void: dismount.emit(_reinforce_id))
+	_dismount.custom_minimum_size = Vector2(112, 112)
+	_dismount.add_theme_font_size_override("font_size", 20)
+	_dismount.tooltip_text = "Send the dragon home and get a full squad of soldiers instead. Free."
+	army.add_child(_dismount)
+	_corner(Control.PRESET_BOTTOM_LEFT, army)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 8)
+	var purse := PanelContainer.new()
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", -8)
+	_supplies.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(_supplies)
+	stack.add_child(UiKit.label("supplies", 17))
+	purse.add_child(stack)
+	purse.tooltip_text = "Your own supplies. Everyone earns more after each wave,\nand every house still standing adds to it."
+	bar.add_child(purse)
+	var data := GameData.all()
+	for kind: String in data.buildings:
+		if data.buildings[kind].get("buildable", false):
+			_add_tool(bar, kind, data.buildings[kind].name, int(data.buildings[kind].cost))
+	_add_tool(bar, "sheep", "Sheep", int(data.rules.sheep_cost))
+	_corner(Control.PRESET_BOTTOM_RIGHT, bar)
+	_hint_box.add_child(_hint)
+	_hint_box.visible = false
+	_hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_center(_hint_box, Control.PRESET_BOTTOM_WIDE, -200, -138)
+	_corner(Control.PRESET_CENTER_RIGHT, panel)
+	var side: Control = panel.get_parent()
+	side.grow_vertical = Control.GROW_DIRECTION_BOTH
+	side.offset_top -= 46
+	side.offset_bottom -= 46
+	panel.upgrade_picked.connect(func(kind: String) -> void: upgrade.emit(panel.tile, kind))
+	panel.gear_picked.connect(func(item: String) -> void: gear.emit(item))
+	panel.repair_picked.connect(func() -> void: repair.emit(panel.tile))
+	panel.sell_picked.connect(func() -> void: sell.emit(panel.tile))
+	panel.claim_picked.connect(func() -> void: claim.emit(panel.tile))
+	panel.train_picked.connect(func(id: int) -> void: train.emit(id))
+	panel.closed.connect(func() -> void: panel_closed.emit())
+	_tip.add_theme_stylebox_override("normal", UiKit._box(Palette.INK, 8, 12, 6))
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.visible = false
+	_root.add_child(_tip)
+
+
+func _add_tool(bar: Control, kind: String, title: String, cost: int) -> void:
+	var b := UiKit.button("%s  %d" % [title.replace("Rock tower", "Tower").replace("Gatehouse", "Gate"), cost], func() -> void: pass)
+	b.toggle_mode = true
+	b.tooltip_text = "Sheep\nWalks to the enemy, then goes boom.\nTap it, then tap where to drop it." if kind == "sheep" else UiKit.building_tip(kind)
+	b.icon = UiKit.portrait(self, kind)
+	b.expand_icon = true
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(88, 112)
+	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_constant_override("icon_max_width", 76)
+	b.toggled.connect(func(on: bool) -> void:
+		if on:
+			for other: String in _tools:
+				if other != kind:
+					_tools[other].button.set_pressed_no_signal(false)
+			tool_picked.emit(kind)
+		else:
+			tool_picked.emit(""))
+	bar.add_child(b)
+	_tools[kind] = {"button": b, "cost": cost}
+
+
+func _make_banner() -> void:
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_theme_color_override("font_outline_color", Palette.INK)
+	_banner.add_theme_constant_override("outline_size", 14)
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.modulate.a = 0.0
+	_center(_banner, Control.PRESET_TOP_WIDE, 110, 200)
+
+
+func _make_end() -> void:
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 12)
+	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_end_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(_end_title)
+	stack.add_child(_end_text)
+	_end_again = UiKit.button("Sail to a new island", func() -> void: vote.emit("sail"), true)
+	_end_more = UiKit.button("Keep going", func() -> void: vote.emit("stay"), true)
+	_end_votes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(_end_votes)
+	stack.add_child(_end_more)
+	stack.add_child(_end_again)
+	stack.add_child(UiKit.button("Leave", func() -> void: leave.emit()))
+	_end.add_child(stack)
+	_end.visible = false
+	_center(_end, Control.PRESET_FULL_RECT, 0, 0)
+
+
+func show_room(code: String) -> void:
+	_room.text = "Game code " + code
+	_room.add_theme_stylebox_override("normal", UiKit._box(Color(Palette.PAPER, 0.94), 8, 10, 2))
+
+
+func show_meta(meta: Dictionary, selected: int) -> void:
+	var phase := str(meta.phase)
+	var wave := int(meta.wave)
+	var last := int(meta.waves)
+	var count := "%d of %d" % [wave, last] if last > 0 else str(wave)
+	if phase != "won" and phase != "lost":
+		_end.visible = false
+	_go.visible = phase == "prep" or phase == "lull"
+	match phase:
+		"prep":
+			_wave.text = "Get ready"
+			_sub.text = "Build, place your squads, then start"
+			_go.text = "Start"
+		"lull":
+			_wave.text = "Wave %s beaten" % count
+			_sub.text = "Next boats in %d" % int(meta.next_in)
+			_go.text = "Bring them on" + ("  +%d" % int(meta.early) if int(meta.early) > 0 else "")
+		"fight":
+			_wave.text = "Wave " + count
+			_sub.text = "Protect the houses"
+		_:
+			_wave.text = "Wave " + count
+			_sub.text = ""
+	for c in _people.get_children():
+		c.queue_free()
+	var color := 0
+	for p: Dictionary in meta.players:
+		if int(p.id) == _my_id:
+			color = int(p.color)
+			_supplies.text = str(int(p.supplies))
+			_relic.visible = int(p.hearts) > 0
+			_recruit.disabled = int(p.supplies) < int(GameData.all().rules.recruit_cost)
+			for kind: String in _tools:
+				var tool: Dictionary = _tools[kind]
+				tool.button.disabled = int(p.supplies) < tool.cost and not tool.button.button_pressed
+		var tag := UiKit.label("%s  %d" % [str(p.name), int(p.score)], 20, Color.WHITE)
+		var box := UiKit._box(Palette.player(int(p.color)), 8, 10, 2)
+		tag.add_theme_stylebox_override("normal", box)
+		tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_people.add_child(tag)
+	_show_squads(meta.squads, selected, color)
+	var leading: int = meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == _my_id).size()
+	_show_votes(meta)
+	_show_reinforce(meta, selected)
+	_recruit.visible = leading < int(meta.squad_cap) and not phase in ["won", "lost"]
+
+
+func _show_votes(meta: Dictionary) -> void:
+	var many: bool = meta.players.size() > 1
+	var tally := func(wish: String, votes: int) -> String:
+		var mine := ""
+		for p: Dictionary in meta.players:
+			if int(p.id) == _my_id and p.vote == wish:
+				mine = "  (your vote)"
+		return "   %d of %d%s" % [votes, int(meta.enough), mine] if many and (votes > 0 or mine != "") else ""
+	_end_votes.text = "Everyone votes. %d votes decide." % int(meta.enough) if many else ""
+	_end_votes.visible = many
+	_end_more.text = "Keep going" + str(tally.call("stay", int(meta.stay)))
+	_end_again.text = "Sail to a new island" + str(tally.call("sail", int(meta.sail)))
+	_sail.visible = meta.endless and not _end.visible
+	_sail.text = "New island" + str(tally.call("sail", int(meta.sail)))
+
+
+## A button for the squad you picked, and one for each friend's fallen squad.
+func _show_reinforce(meta: Dictionary, selected: int) -> void:
+	var over: bool = str(meta.phase) in ["won", "lost"]
+	var names := {}
+	var purse := 0
+	for p: Dictionary in meta.players:
+		names[int(p.id)] = str(p.name)
+		if int(p.id) == _my_id:
+			purse = int(p.supplies)
+	_reinforce.visible = false
+	_dismount.visible = false
+	var fallen: Array = []
+	for s: Dictionary in meta.squads:
+		var missing := int(s.max) - int(s.count)
+		var each := int(s.each)
+		if int(s.id) == selected and s.kind == "dragon" and int(s.count) > 0 and not over:
+			_reinforce_id = selected
+			_dismount.visible = true
+		if int(s.id) == selected and missing > 0 and not over:
+			_reinforce_id = selected
+			_reinforce.visible = true
+			_reinforce.disabled = purse < each
+			_reinforce.text = "%s\n+%d for %d" % ["Bring back" if int(s.count) == 0 else "Reinforce", mini(missing, maxi(1, purse / each)), mini(missing, maxi(1, purse / each)) * each]
+		if int(s.count) == 0 and int(s.owner) != _my_id and names.has(int(s.owner)) and not over:
+			fallen.append([int(s.id), "Rescue %s's %s  %d" % [names[int(s.owner)], {"guard": "guards", "archer": "archers"}.get(s.kind, "dragon"), int(s.max) * each], purse >= each])
+	if str(fallen) == _rescue_shown:
+		return
+	_rescue_shown = str(fallen)
+	for c in _rescues.get_children():
+		c.queue_free()
+	for f: Array in fallen:
+		var id: int = f[0]
+		var b := UiKit.button(f[1], func() -> void: reinforce.emit(id))
+		b.disabled = not f[2]
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.add_theme_font_size_override("font_size", 18)
+		_rescues.add_child(b)
+
+
+func _show_squads(squads: Array, selected: int, color: int) -> void:
+	var wanted := {}
+	for s: Dictionary in squads:
+		var owner_id := int(s.owner)
+		if owner_id != _my_id and owner_id != -1:
+			continue
+		var id := int(s.id)
+		wanted[id] = true
+		var tint := color if owner_id == _my_id else -1
+		if _cards.has(id) and (_cards[id].get_meta("tint") != tint or _cards[id].get_meta("kind") != s.kind):
+			_cards[id].queue_free()
+			_cards.erase(id)
+		if not _cards.has(id):
+			var made := UiKit.button("", func() -> void: squad_picked.emit(id))
+			made.icon = _portrait(s.kind, tint)
+			made.expand_icon = true
+			made.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			made.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			made.custom_minimum_size = Vector2(98, 112)
+			made.tooltip_text = ("Guards\nFight up close. Their shields stop half of all witch hexes." if s.kind == "guard"
+				else "Dragon rider\nPick it, then tap where it should FOOM." if s.kind == "dragon" else "Archers\nShoot from far off, and farther from high ground. Keep them behind guards.") \
+				+ "\nStand them beside a house to refill the squad."
+			made.add_theme_constant_override("icon_max_width", 72)
+			made.add_theme_font_size_override("font_size", 20)
+			made.set_meta("tint", tint)
+			made.set_meta("kind", s.kind)
+			_squads.add_child(made)
+			_cards[id] = made
+		var card: Button = _cards[id]
+		if s.kind == "dragon":
+			card.text = "Fallen" if int(s.count) == 0 else ("Dragon  %d" % int(s.wait) if int(s.wait) > 0 else "FOOM ready")
+		else:
+			card.text = "%s  %d" % ["Guards" if s.kind == "guard" else "Archers", int(s.count)] if int(s.count) > 0 else "Fallen"
+		var look := UiKit.color_card(Palette.player(tint), id == selected)
+		for state: String in ["normal", "hover", "pressed"]:
+			card.add_theme_stylebox_override(state, look)
+	for id: int in _cards.keys():
+		if not wanted.has(id):
+			_cards[id].queue_free()
+			_cards.erase(id)
+
+
+func _portrait(kind: String, tint: int) -> Texture2D:
+	var key := kind + str(tint)
+	if not _portraits.has(key):
+		_portraits[key] = UiKit.portrait(self, kind, Palette.player(tint))
+	return _portraits[key]
+
+
+## A small label by the pointer, for things on the island. "" hides it.
+func point_out(text: String, at: Vector2) -> void:
+	_tip.visible = text != ""
+	if _tip.visible:
+		_tip.text = text
+		_tip.reset_size()
+		_tip.position = (at + Vector2(18, 14)).min(_root.size - _tip.size - Vector2(8, 8))
+
+
+func drop_tool() -> void:
+	for kind: String in _tools:
+		_tools[kind].button.set_pressed_no_signal(false)
+
+
+## A hint that stays until replaced. "" clears it.
+func hint(text: String) -> void:
+	_standing_hint = text
+
+
+## A hint for a couple of seconds.
+func toast(text: String) -> void:
+	_hint.text = text
+	_hint_until = Time.get_ticks_msec() / 1000.0 + 2.4
+
+
+func banner(text: String) -> void:
+	_banner.text = text
+	var show := create_tween()
+	show.tween_property(_banner, "modulate:a", 1.0, 0.25)
+	show.tween_interval(1.4)
+	show.tween_property(_banner, "modulate:a", 0.0, 0.7)
+
+
+func finish(won: bool, wave: int, perfect: bool, players: Array) -> void:
+	_end_title.text = ("Perfect defense!" if perfect else "The island is safe!") if won else "The last house fell"
+	_end_text.text = (("Every boat turned back, and not one house lost." if perfect else "Every boat was turned back.") if won else "You held until wave %d." % wave)
+
+	var ranked := players.duplicate()
+	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.score) > int(b.score))
+	_end_text.text += "\n"
+	for p: Dictionary in ranked:
+		var note := "own house lost, half score" if p.house_lost else ("own house saved, bonus score!" if int(p.house) >= 0 else "no house chosen")
+		_end_text.text += "\n%s   %d   %s" % [str(p.name), int(p.score), note]
+	_end_more.visible = won
+	_end.visible = true
+
+
+func _process(_delta: float) -> void:
+	var fresh := Time.get_ticks_msec() / 1000.0 < _hint_until
+	if not fresh:
+		_hint.text = _standing_hint
+	_hint_box.visible = _hint.text != ""
