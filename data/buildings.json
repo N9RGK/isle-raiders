@@ -2,12 +2,12 @@
   "house": {"name":"House","family":"house","tier":1,"tiers":4,"buildable":false,"hp":170,"rat_damage":1.0,"spikes":0,"pay":1,
             "blurb":"Keep these standing! Squads beside a house slowly refill.","upgrades":["stone_house"]},
   "stone_house": {"name":"Stone house","family":"house","tier":2,"tiers":4,"cost":5,"hp":330,"rat_damage":0.5,"spikes":2,"pay":2,
-            "blurb":"Tougher, with spikes that hurt biting rats. Pays 2 supplies a wave.","upgrades":["hall"]},
+            "blurb":"Tougher, with spikes that hurt biting rats. Pays 2 supplies a wave, and every squad gets a soldier back.","upgrades":["hall"]},
   "hall": {"name":"Great hall","family":"house","tier":3,"tiers":4,"cost":9,"hp":560,"rat_damage":0.2,"spikes":4,"pay":3,
-            "blurb":"A walled hall that rats can hardly scratch. Pays 3 supplies a wave.","upgrades":["stronghold"]},
+            "blurb":"A walled hall that rats can hardly scratch. Pays 3 supplies a wave, and every squad gets a soldier back.","upgrades":["stronghold"]},
   "stronghold": {"name":"Stronghold","family":"house","tier":4,"tiers":4,"cost":14,"hp":780,"rat_damage":0.05,"spikes":8,"pay":4,
             "attack":"arrow","shots":2,"range":2.9,"damage":11,"cooldown":1.1,"muzzle":1.15,
-            "blurb":"A house that fights back, with two archers on the roof. Pays 4 supplies a wave.","upgrades":[]},
+            "blurb":"A house that fights back, with two archers on the roof. Pays 4 supplies a wave, and every squad gets a soldier back.","upgrades":[]},
 
   "tower": {"name":"Rock tower","family":"tower","tier":1,"tiers":4,"buildable":true,"cost":4,"hp":130,"rat_damage":1.0,"spikes":0,
             "attack":"rock","shots":1,"range":2.4,"damage":10,"cooldown":1.5,"muzzle":0.95,
@@ -35,7 +35,7 @@
             "blurb":"Legendary. Three crystals, three beams, one very bad day for raiders.","upgrades":[]},
 
   "forge": {"name":"Forge","family":"forge","tier":1,"tiers":1,"buildable":true,"cost":5,"hp":260,"rat_damage":0.6,"spikes":0,
-            "blurb":"Tap it to buy gear for your squads. Towers and squads right next to it also hit half again as hard.","upgrades":[]},
+            "blurb":"Tap it to buy gear for the whole team. Towers and squads right next to it also hit half again as hard.","upgrades":[]},
 
   "wall": {"name":"Wall","family":"wall","tier":1,"tiers":3,"buildable":true,"cost":2,"hp":240,"rat_damage":0.7,"spikes":0,
             "blurb":"Raiders must go around it or break it. Tap it to add an archer or turn it into a gatehouse.","upgrades":["stone_wall","gatehouse"]},

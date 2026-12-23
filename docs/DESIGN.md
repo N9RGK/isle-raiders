@@ -33,9 +33,13 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 - **The fourth tier needs a rare find** (the Star Heart): at most one a game, and not in every game.
 - **Treasure is never a race.** When one squad picks up a Star Heart, every player gets their own and picks their own tower.
 - **Never show a locked legendary.** The kids were let down by "needs a Star Heart". Secrets stay hidden until found.
+- **Raiders pay as they fall:** each wave pays every player 6 supplies in small steps during the fight, so there is money for repairs right then. The payment after a wave went down to match.
+- **Pause:** anyone may pause and anyone may resume. Building and orders work while paused.
+- **Colors:** players pick their own, no two alike, and the computer remembers it.
+- **An upgraded house heals:** after each wave every squad gets one soldier back, wherever it stands. Not fallen squads.
 - **Overpowered is the reward.** The Star Tower "almost wins the thing single handedly" and that is the good fantasy. Never
   make enemies tougher to cancel out upgrades. The small castle walls round the towers are liked: keep them.
-- **The forge does not upgrade.** It is a shop: each player buys gear for their own squads.
+- **The forge does not upgrade.** It is a shop, and **everything bought there helps the whole team** (changed 2026-12-23: gear used to be personal).
 - **Ranged enemies.** Fog witches throw hexes at soldiers and houses. Guards' shields stop half; archers outrange them.
 - Everything explains itself: hover with a mouse, or tap.
 - Ringing a house with towers is allowed. Raiders then attack the ring.
@@ -68,8 +72,7 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
   score is halved. You can switch until the first wave.
 - Score: 100 a wave, 50 more if every house stands.
 - Sell anything you built for half its cost. Only the builder can sell. Houses can't be sold.
-- Gear belongs to its buyer and also helps the towers they built: bows for arrow and crossbow towers, magic for mage, crystal
-  and dragon towers and for FOOMs.
+- Gear is shared. Bows help all archers, arrow and crossbow towers; magic helps all mage, crystal and dragon towers and FOOMs.
 - **Going on is a vote.** After a win, more than half must want to stay; a tie sails on. Once staying, or after a loss, a vote for
   a new island can be called at any time.
 - When a dragon falls, say so. It has a health bar.

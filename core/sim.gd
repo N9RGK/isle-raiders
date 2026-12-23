@@ -16,6 +16,7 @@ var unit_specs: Dictionary
 var building_specs: Dictionary
 var waves: Array
 var gear_specs: Dictionary
+var gear := {}  # what the forge has made so far, item -> level. The whole team shares it.
 var kinds: Array  # unit kind names; a kind's place in this list is its number on the network
 
 var island: CoreIsland
@@ -42,6 +43,11 @@ var votes := {}  # player -> "stay" or "sail"
 var sail_away := false  # the vote was for a new island: the host starts one
 var houses_lost := 0  # in the whole game
 var _lost_this_wave := 0
+var paused := false
+var paused_by := -1  # who pressed pause
+var _wave_foes := 1  # how many this wave brings, and how many are beaten so far
+var _wave_kills := 0
+var _wave_loot := 0  # supplies already paid out for them
 var _left := {}  # name -> {supplies, gear, hearts} of players who dropped out, in case they come back
 var _purses := 0
 var _events: Array[Dictionary] = []
@@ -85,11 +91,12 @@ func dispose() -> void:
 
 # ---------------------------------------------------------------- players and commands
 
-func add_player(id: int, player_name: String) -> void:
+## wish is the color they would like. If a friend has it, they get the first free one.
+func add_player(id: int, player_name: String, wish := -1) -> void:
 	if players.has(id):
 		return
 	var used: Array = players.values().map(func(p: Dictionary) -> int: return p.color)
-	var color := 0
+	var color := wish if wish >= 0 and wish < int(rules.player_colors) and not used.has(wish) else 0
 	while used.has(color):
 		color += 1
 	var short_name := player_name.substr(0, 16)
@@ -99,7 +106,7 @@ func add_player(id: int, player_name: String) -> void:
 	if old.is_empty():
 		_purses += 1
 	players[id] = {"id": id, "name": short_name, "color": color, "supplies": old.get("supplies", purse),
-		"gear": old.get("gear", {}), "hearts": old.get("hearts", 1 if relic == "found" else 0),
+		"gear": gear, "hearts": old.get("hearts", 1 if relic == "found" else 0),
 		"score": old.get("score", 0), "house": old.get("house", -1), "house_lost": old.get("house_lost", false)}
 	_left.erase(short_name)
 	# A squad left behind by someone who dropped out comes first.
@@ -111,7 +118,7 @@ func add_player(id: int, player_name: String) -> void:
 	# With five or six players everyone leads one squad; take turns so both kinds turn up.
 	var start := mini(rules.start_squads.size(), squad_cap())
 	for i in range(given, start):
-		_add_squad(id, rules.start_squads[(i + (color if start == 1 else 0)) % rules.start_squads.size()])
+		_add_squad(id, rules.start_squads[(i + (players.size() - 1 if start == 1 else 0)) % rules.start_squads.size()])
 	if phase == PREP:
 		_trim_squads()
 	meta_version += 1
@@ -384,7 +391,18 @@ func apply(player: int, cmd: Dictionary) -> String:
 			return _cmd_upgrade(player, _whole(cmd.get("tile")), str(cmd.get("kind", "")))
 		"gear":
 			return _cmd_gear(player, str(cmd.get("item", "")))
+		"color":
+			return _cmd_color(player, _whole(cmd.get("color")))
+		"pause":
+			if phase == WON or phase == LOST:
+				return "game over"
+			paused = not paused
+			paused_by = player
+			meta_version += 1
+			return ""
 		"next_wave":
+			if paused:
+				return "the game is paused"
 			if phase != PREP and phase != LULL:
 				return "not now"
 			if early_bonus() > 0:  # brave enough to call them in: everyone gets paid
@@ -395,6 +413,31 @@ func apply(player: int, cmd: Dictionary) -> String:
 			_start_wave()
 			return ""
 	return "unknown command"
+
+
+func _cmd_color(player: int, color: int) -> String:
+	if color < 0 or color >= int(rules.player_colors):
+		return "no such color"
+	for p: Dictionary in players.values():
+		if p.color == color and p.id != player:
+			return "%s already has that color" % p.name
+	players[player].color = color
+	meta_version += 1
+	return ""
+
+
+## Beating raiders pays at once, so there is something to spend while the fight is on. A whole wave pays every
+## player kill_supplies, however many raiders it has, a supply at a time as they fall.
+func _pay_for_kill(u: CoreUnit) -> void:
+	_wave_kills += 1
+	var earned := mini(int(rules.kill_supplies), int(rules.kill_supplies) * _wave_kills / maxi(1, _wave_foes))
+	if earned <= _wave_loot:
+		return
+	for p: Dictionary in players.values():
+		p.supplies += earned - _wave_loot
+	_events.append({"e": "loot", "x": u.x, "y": u.y, "pay": earned - _wave_loot})
+	_wave_loot = earned
+	meta_version += 1
 
 
 func _whole(v: Variant) -> int:
@@ -566,7 +609,7 @@ func _cmd_upgrade(player: int, tile: int, kind: String) -> String:
 	return ""
 
 
-## Gear is bought at a forge, by each player for their own squads. It stays if the forge falls.
+## Gear is bought at a forge by any player, and helps everyone: all squads, all towers, all dragons. It stays if the forge falls.
 func _cmd_gear(player: int, item: String) -> String:
 	if phase == WON or phase == LOST:
 		return "game over"
@@ -574,15 +617,16 @@ func _cmd_gear(player: int, item: String) -> String:
 		return "the forge doesn't make that"
 	if not buildings.values().any(func(b: CoreBuilding) -> bool: return b.spec.family == "forge"):
 		return "you need a forge first"
-	var level := gear_level(player, item)
+	var level := gear_level(item)
 	var costs: Array = gear_specs[item].costs
 	if level >= costs.size():
 		return "that's as good as it gets"
 	if players[player].supplies < int(costs[level]):
 		return "not enough supplies"
 	players[player].supplies -= int(costs[level])
-	players[player].gear[item] = level + 1
-	for s in squads_of(player):
+	gear[item] = level + 1
+	_events.append({"e": "bought", "item": item, "by": player})
+	for s in squads:
 		for m in s.members:
 			_fit_armor(m)
 		if item == "muster" and not s.members.is_empty():  # the new recruits turn up at once
@@ -594,15 +638,15 @@ func _cmd_gear(player: int, item: String) -> String:
 	return ""
 
 
-func gear_level(player: int, item: String) -> int:
-	return int(players[player].gear.get(item, 0)) if players.has(player) else 0
+func gear_level(item: String) -> int:
+	return int(gear.get(item, 0))
 
 
 ## 1.0 with no gear, then a bit more for each level.
 func _gear_factor(u: CoreUnit, item: String) -> float:
 	if u.squad == null:
 		return 1.0
-	return 1.0 + gear_level(u.squad.owner, item) * float(gear_specs[item].get("per_level", 0.0))
+	return 1.0 + gear_level(item) * float(gear_specs[item].get("per_level", 0.0))
 
 
 func _fit_armor(u: CoreUnit) -> void:
@@ -727,11 +771,11 @@ func _add_member(s: CoreSquad, x: float, y: float) -> void:
 	s.members.append(u)
 
 
-## Soldiers in a full squad. Starts small and grows with what its player buys.
+## Soldiers in a full squad. Starts small and grows with what the team buys.
 func squad_size(s: CoreSquad) -> int:
 	if s.kind == "dragon":
 		return 1
-	return int(rules.squad_size) + gear_level(s.owner, "muster") * int(gear_specs.muster.soldiers)
+	return int(rules.squad_size) + gear_level("muster") * int(gear_specs.muster.soldiers)
 
 
 ## A squad fills from the middle, then the corners, then the sides, so small ones still look right.
@@ -851,6 +895,9 @@ func _start_wave() -> void:
 	phase = FIGHT
 	wave += 1
 	_lost_this_wave = 0
+	_wave_foes = 0
+	_wave_kills = 0
+	_wave_loot = 0
 	meta_version += 1
 	_events.append({"e": "wave", "n": wave})
 	var scale := float(rules.foe_scale[clampi(players.size() - 1, 0, rules.foe_scale.size() - 1)])
@@ -858,6 +905,7 @@ func _start_wave() -> void:
 	scale *= 1.0 + beyond * float(rules.endless_growth)
 	for group: Dictionary in waves[wave - 1 if beyond == 0 else waves.size() - 4 + (beyond - 1) % 4]:
 		var left := roundi(group.count * scale)
+		_wave_foes += left
 		var delay := float(group.delay)
 		while left > 0:  # a boat holds a dozen; bigger groups bring more boats
 			var aboard := mini(left, 12)
@@ -947,6 +995,12 @@ func _end_wave() -> void:
 		p.score += int(rules.wave_score) + (int(rules.safe_wave_score) if safe else 0)
 	for b: CoreBuilding in buildings.values():
 		b.hp = minf(b.max_hp, b.hp + b.max_hp * float(rules.repair_after_wave))
+	# An upgraded house sends a fresh soldier to every squad that needs one, wherever it stands. Fallen squads stay fallen.
+	if buildings.values().any(func(b: CoreBuilding) -> bool: return b.spec.family == "house" and int(b.spec.tier) > 1):
+		for s in squads:
+			if s.tile >= 0 and not s.members.is_empty():
+				for i in mini(int(rules.soldiers_back_per_wave), squad_size(s) - s.members.size()):
+					_add_member(s, island.center_x(s.tile), island.center_y(s.tile))
 	_events.append({"e": "cleared", "n": wave, "pay": pay, "safe": safe})
 	if relic == "none" and wave >= int(rules.relic_from_wave) and rng.unit() < float(rules.relic_chance):
 		_wash_up_relic()
@@ -978,6 +1032,8 @@ func _step_relic() -> void:
 # ---------------------------------------------------------------- one tick
 
 func step() -> void:
+	if paused:
+		return
 	tick += 1
 	_step_waves()
 	_rebuild_buckets()
@@ -1142,7 +1198,7 @@ func _step_soldier(u: CoreUnit) -> void:
 	var reach := float(u.spec.range)
 	if ranged:
 		reach += (island.level[here] - 1) * float(rules.high_range_bonus)
-		reach += gear_level(u.squad.owner, "bows") * float(gear_specs.bows.reach)
+		reach += gear_level("bows") * float(gear_specs.bows.reach)
 	if u.target != null and (u.target.dead or _distance(u, u.target) > (reach if ranged else 1.6)):
 		u.target = null
 	if u.target == null or (tick + u.id) % 5 == 0:
@@ -1444,8 +1500,8 @@ func _step_buildings() -> void:
 			continue
 		var x := island.center_x(b.tile)
 		var y := island.center_y(b.tile)
-		var reach := range_of(b.kind, b.tile, b.owner)
-		var gear := _tower_gear(b.kind)
+		var reach := range_of(b.kind, b.tile)
+		var tower_gear := _tower_gear(b.kind)
 		var beam: bool = b.spec.attack == "beam"
 		if not beam:
 			b.targets.clear()  # beams stay on one enemy until it falls; the rest pick afresh
@@ -1461,8 +1517,8 @@ func _step_buildings() -> void:
 			continue
 		b.wait = float(b.spec.cooldown)
 		var damage := float(b.spec.damage) * (1.0 + (float(rules.forge_damage_bonus) if "forge" in b.bonus else 0.0))
-		if gear != "":
-			damage *= 1.0 + gear_level(b.owner, gear) * float(gear_specs[gear].per_level)
+		if tower_gear != "":
+			damage *= 1.0 + gear_level(tower_gear) * float(gear_specs[tower_gear].per_level)
 		for i in b.targets.size():
 			var u := b.targets[i]
 			if beam:
@@ -1474,15 +1530,15 @@ func _step_buildings() -> void:
 				_events.append({"e": "shot", "k": b.spec.attack, "x": x, "y": y, "h": float(b.spec.muzzle), "to": u.id, "t": flight})
 
 
-## A tower fights with its builder's gear: bows for arrows and bolts, magic for fire and beams.
+## Which gear helps a tower: bows for arrows and bolts, magic for fire and beams.
 func _tower_gear(kind: String) -> String:
 	return {"arrow": "bows", "bolt": "bows", "fire": "magic", "beam": "magic"}.get(building_specs[kind].get("attack", ""), "")
 
 
-func range_of(kind: String, tile: int, builder := -1) -> float:
+func range_of(kind: String, tile: int) -> float:
 	var extra := 0.0
 	if _tower_gear(kind) == "bows":
-		extra = gear_level(builder, "bows") * float(gear_specs.bows.reach)
+		extra = gear_level("bows") * float(gear_specs.bows.reach)
 	return float(building_specs[kind].range) + (island.level[tile] - 1) * float(rules.high_range_bonus) + extra
 
 
@@ -1542,6 +1598,8 @@ func _sweep_dead() -> void:
 		if u.dead:
 			gone = true
 			u.target = null
+			if not u.home and phase == FIGHT:
+				_pay_for_kill(u)
 			if u.squad != null:
 				u.squad.members.erase(u)
 				meta_version += 1
@@ -1559,7 +1617,7 @@ func _sweep_dead() -> void:
 
 func meta() -> Dictionary:
 	return {
-		"phase": phase, "wave": wave, "waves": 0 if endless else waves.size(), "next_in": ceili(lull_left),
+		"phase": phase, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "next_in": ceili(lull_left),
 		"squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
 		"early": early_bonus(), "endless": endless, "stay": votes_for("stay"), "sail": votes_for("sail"), "enough": players.size() / 2 + 1,
 		"players": players.values().map(func(p: Dictionary) -> Dictionary:

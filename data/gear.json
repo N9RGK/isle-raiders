@@ -1,8 +1,8 @@
 {
-  "muster": {"name":"Bigger squads","blurb":"Two more soldiers in every one of your squads for each level.","costs":[4,7],"soldiers":2,"badge":"Bigger squads","short":"Two more in each"},
-  "blades": {"name":"Sharper blades","blurb":"Guards hit 30% harder for each level.","costs":[5,8,12,16,21,27],"per_level":0.30,"badge":"Blades","short":"Guards hit harder"},
-  "armor":  {"name":"Thicker armor","blurb":"All your soldiers can take 30% more for each level.","costs":[5,8,12,16,21,27],"per_level":0.30,"badge":"Armor","short":"Everyone is tougher"},
-  "bows":   {"name":"Longer bows","blurb":"Archers, and every arrow and crossbow tower you built, hit 20% harder and reach farther for each level.","costs":[5,8,12,16,21,27],"per_level":0.20,"reach":0.3,"badge":"Bows","short":"Archers and arrow towers"},
-  "drums":  {"name":"War drums","blurb":"All your soldiers move and strike 15% faster for each level.","costs":[4,7,10,14,18],"per_level":0.15,"badge":"Drums","short":"Everyone is faster"},
-  "magic":  {"name":"Deeper magic","blurb":"Mage, crystal and dragon towers you built, and your dragon's FOOM, hit 25% harder for each level.","costs":[5,8,12,16,21,27],"per_level":0.25,"badge":"Magic","short":"Mages and dragons"}
+  "muster": {"name":"Bigger squads","blurb":"Two more soldiers in every squad for each level.","costs":[4,7],"soldiers":2,"badge":"Bigger squads","short":"Two more in each"},
+  "blades": {"name":"Sharper blades","blurb":"All guards hit 30% harder for each level.","costs":[5,8,12,16,21,27],"per_level":0.30,"badge":"Blades","short":"Guards hit harder"},
+  "armor":  {"name":"Thicker armor","blurb":"All soldiers can take 30% more for each level.","costs":[5,8,12,16,21,27],"per_level":0.30,"badge":"Armor","short":"Everyone is tougher"},
+  "bows":   {"name":"Longer bows","blurb":"All archers and every arrow and crossbow tower hit 20% harder and reach farther for each level.","costs":[5,8,12,16,21,27],"per_level":0.20,"reach":0.3,"badge":"Bows","short":"Archers and arrow towers"},
+  "drums":  {"name":"War drums","blurb":"All soldiers and dragons move and strike 15% faster for each level.","costs":[4,7,10,14,18],"per_level":0.15,"badge":"Drums","short":"Everyone is faster"},
+  "magic":  {"name":"Deeper magic","blurb":"Mage, crystal and dragon towers, and every FOOM, hit 25% harder for each level.","costs":[5,8,12,16,21,27],"per_level":0.25,"badge":"Magic","short":"Mages and dragons"}
 }

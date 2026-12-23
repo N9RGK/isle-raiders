@@ -19,6 +19,7 @@ const TICKS_PER_SNAPSHOT := 2
 
 var my_id := 0
 var my_name := "Captain"
+var my_color := -1  # the color this player likes, -1 for any
 var hosting := false  # true when this computer runs the game, alone or not
 var sim: CoreSim
 var speed := 1.0  # tests use this to hurry
@@ -57,7 +58,7 @@ func join_online(net: Meetpoint, code: String, player_name: String) -> void:
 		my_id = you
 		_host_id = host
 		room_ready.emit(room_code)
-		_send(_host_id, Msg.HELLO, {"name": my_name}))
+		_send(_host_id, Msg.HELLO, {"name": my_name, "color": my_color}))
 	_net.join_code(code, player_name)
 
 
@@ -82,14 +83,14 @@ func _exit_tree() -> void:
 func new_island(seed_value: int = 0) -> void:
 	if not hosting:
 		return
-	var people := {my_id: my_name}
+	var people := {my_id: [my_name, my_color]}
 	if sim != null:
 		for p: Dictionary in sim.players.values():
-			people[p.id] = p.name
+			people[p.id] = [p.name, p.color]
 		sim.dispose()
 	sim = CoreSim.new(GameData.all(), seed_value if seed_value > 0 else randi_range(1, 999999))
 	for id: int in people:
-		sim.add_player(id, people[id])
+		sim.add_player(id, people[id][0], people[id][1])
 	_events.clear()
 	_sent_meta = -1
 	_clock = 0.0
@@ -116,6 +117,12 @@ func _maybe_sail() -> void:
 
 func _process(delta: float) -> void:
 	if not hosting or sim == null:
+		return
+	if sim.paused:  # nothing moves, but orders still count and everyone must see them
+		_clock = 0.0
+		_events.append_array(sim.take_events())
+		if sim.meta_version != _sent_meta or not _events.is_empty():
+			_publish()
 		return
 	# Never try to catch up more than a quarter second, or a slow machine falls further behind.
 	_clock = minf(_clock + delta * speed, 0.25 * maxf(1.0, speed))
@@ -170,7 +177,7 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 	var d: Dictionary = json.data
 	if hosting:
 		if type == Msg.HELLO and sim != null and not sim.players.has(from):
-			sim.add_player(from, str(d.get("name", "Friend")))
+			sim.add_player(from, str(d.get("name", "Friend")), sim._whole(d.get("color")))
 			_send(from, Msg.FULL, {"island": sim.island.to_dict()})
 			_send(from, Msg.META, sim.meta())
 			notice.emit("%s joined" % sim.players[from].name)

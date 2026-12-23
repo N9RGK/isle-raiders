@@ -17,6 +17,8 @@ signal claim(tile: int)
 signal train(squad_id: int)
 signal dismount(squad_id: int)
 signal leave
+signal color(index: int)
+signal pause
 
 var _root := Control.new()
 var _wave := UiKit.label("", 28)
@@ -32,6 +34,12 @@ var _end_more: Button
 var _sail: Button
 var _end_votes := UiKit.label("", 20)
 var _people := VBoxContainer.new()
+var _people_shown := ""
+var _picking := false  # choosing a new color right now
+var _pause: Button
+var _paused := PanelContainer.new()
+var _paused_text := UiKit.label("", 22)
+var _had := -1  # supplies shown last time
 var _room := UiKit.label("", 20)
 var _squads := HBoxContainer.new()
 var _tools := {}
@@ -68,6 +76,7 @@ func _ready() -> void:
 	_make_top()
 	_make_bottom()
 	_make_banner()
+	_make_paused()
 	_make_end()
 
 
@@ -99,7 +108,13 @@ func _make_top() -> void:
 	left.add_theme_constant_override("separation", 8)
 	var out := UiKit.button("Leave", func() -> void: leave.emit())
 	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	left.add_child(out)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	top.add_child(out)
+	_pause = UiKit.button("Pause", func() -> void: pause.emit())
+	_pause.tooltip_text = "Stops the game for everyone. Anyone can start it again."
+	top.add_child(_pause)
+	left.add_child(top)
 	_room.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_sail = UiKit.button("New island", func() -> void: vote.emit("sail"))
 	_sail.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -162,7 +177,7 @@ func _make_bottom() -> void:
 	stack.add_child(_supplies)
 	stack.add_child(UiKit.label("supplies", 17))
 	purse.add_child(stack)
-	purse.tooltip_text = "Your own supplies. Everyone earns more after each wave,\nand every house still standing adds to it."
+	purse.tooltip_text = "Your own supplies. Everyone earns more after each wave,\nand every house still standing adds to it.\nBeating raiders pays right away, so you can repair in the fight."
 	bar.add_child(purse)
 	var data := GameData.all()
 	for kind: String in data.buildings:
@@ -224,6 +239,20 @@ func _make_banner() -> void:
 	_center(_banner, Control.PRESET_TOP_WIDE, 110, 200)
 
 
+func _make_paused() -> void:
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 10)
+	var title := UiKit.label("Paused", 44)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_paused_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(title)
+	stack.add_child(_paused_text)
+	stack.add_child(UiKit.button("Keep playing", func() -> void: pause.emit(), true))
+	_paused.add_child(stack)
+	_paused.visible = false
+	_center(_paused, Control.PRESET_TOP_WIDE, 90, 290)
+
+
 func _make_end() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 12)
@@ -271,28 +300,83 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 		_:
 			_wave.text = "Wave " + count
 			_sub.text = ""
-	for c in _people.get_children():
-		c.queue_free()
+	_pause.visible = not phase in ["won", "lost"]
+	_pause.text = "Play" if meta.paused else "Pause"
+	_paused.visible = meta.paused and _pause.visible
+	for p: Dictionary in meta.players:
+		if int(p.id) == int(meta.paused_by):
+			_paused_text.text = "%s paused the game. You can still build and give orders." % ("You" if int(p.id) == _my_id else str(p.name))
+	_show_people(meta.players)
 	var color := 0
 	for p: Dictionary in meta.players:
 		if int(p.id) == _my_id:
 			color = int(p.color)
-			_supplies.text = str(int(p.supplies))
+			_count_supplies(int(p.supplies))
 			_relic.visible = int(p.hearts) > 0
 			_recruit.disabled = int(p.supplies) < int(GameData.all().rules.recruit_cost)
 			for kind: String in _tools:
 				var tool: Dictionary = _tools[kind]
 				tool.button.disabled = int(p.supplies) < tool.cost and not tool.button.button_pressed
-		var tag := UiKit.label("%s  %d" % [str(p.name), int(p.score)], 20, Color.WHITE)
-		var box := UiKit._box(Palette.player(int(p.color)), 8, 10, 2)
-		tag.add_theme_stylebox_override("normal", box)
-		tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		_people.add_child(tag)
 	_show_squads(meta.squads, selected, color)
 	var leading: int = meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == _my_id).size()
 	_show_votes(meta)
 	_show_reinforce(meta, selected)
 	_recruit.visible = leading < int(meta.squad_cap) and not phase in ["won", "lost"]
+
+
+## Names and scores. Yours has your portrait: tap it to change your color.
+## Rebuilt only when something changed, or a tap could land just as its button is replaced.
+func _show_people(players: Array) -> void:
+	var now := str([_picking, players.map(func(p: Dictionary) -> Array: return [p.id, p.name, p.color, p.score])])
+	if now == _people_shown:
+		return
+	_people_shown = now
+	for c in _people.get_children():
+		c.queue_free()
+	var taken := {}
+	for p: Dictionary in players:
+		if int(p.id) != _my_id:
+			taken[int(p.color)] = true
+	for p: Dictionary in players:
+		var tint := int(p.color)
+		var text := "%s  %d" % [str(p.name), int(p.score)]
+		var tag: Control
+		if int(p.id) == _my_id:
+			tag = HBoxContainer.new()
+			tag.add_child(UiKit.portrait_button(_portrait("guard", tint), Palette.player(tint), func() -> void:
+				_picking = not _picking
+				_show_people(players)))
+			var words := _name_tag(text, tint)
+			words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			tag.add_child(words)
+		else:
+			tag = _name_tag(text, tint)
+		tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_people.add_child(tag)
+		if int(p.id) == _my_id and _picking:
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			card.add_child(UiKit.swatches(tint, taken, func(i: int) -> void:
+				_picking = false
+				color.emit(i)
+				_show_people(players)))
+			_people.add_child(card)
+
+
+func _name_tag(text: String, tint: int) -> Label:
+	var l := UiKit.label(text, 20, Palette.on_player(tint))
+	l.add_theme_stylebox_override("normal", UiKit._box(Palette.player(tint), 8, 10, 2))
+	return l
+
+
+## The number hops when you earn something.
+func _count_supplies(now: int) -> void:
+	_supplies.text = str(now)
+	if _had >= 0 and now > _had:
+		_supplies.pivot_offset = _supplies.size / 2.0
+		_supplies.scale = Vector2(1.5, 1.5)
+		create_tween().tween_property(_supplies, "scale", Vector2.ONE, 0.35)
+	_had = now
 
 
 func _show_votes(meta: Dictionary) -> void:

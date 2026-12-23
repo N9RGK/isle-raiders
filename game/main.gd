@@ -47,6 +47,7 @@ func _start() -> MatchScreen:
 		_backdrop.queue_free()
 		_backdrop = null
 	var m := MatchScreen.new()
+	m.session.my_color = Menu.saved_color()
 	_swap(m)
 	m.finished.connect(_show_menu)
 	return m

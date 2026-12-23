@@ -18,7 +18,7 @@ The person who started the game must keep its browser tab in front: that tab run
 - **Building:** tap a building, then a tile. Gold tiles are the best spots.
 - **Upgrading:** tap a building. Towers become arrow or mage towers, and better from there. Rats eat anything basic.
 - **Walls and gates:** your squads walk through gates; raiders must break in. Tap a wall to put an archer on it.
-- **Forge:** tap it to buy bigger squads, blades, armor, bows and drums for your own squads.
+- **Forge:** tap it to buy bigger squads, blades, armor, bows, drums and magic. They help the whole team.
 - **Gold light on a beach?** Send a squad and find out.
 - **What does this do?** Hover over it, or tap it.
 - **Camera:** drag to turn, scroll or pinch to zoom.

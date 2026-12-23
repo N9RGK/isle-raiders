@@ -198,6 +198,8 @@ func show_events(list: Array) -> void:
 			"boom":
 				effects.boom(Vector3(e.x, terrain.ground(e.x, e.y), e.y))
 				rig.shake(0.12)
+			"loot":
+				effects.gain(Vector3(e.x, terrain.ground(e.x, e.y), e.y), int(e.pay))
 			"built":
 				effects.puff(terrain.tile_top(int(e.tile)), Palette.CHALK, 9, 0.17)
 			"foom":

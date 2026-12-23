@@ -12,6 +12,8 @@ const LAST: Array[String] = ["Barnacle", "Puffin", "Lantern", "Thistle", "Kelp",
 var _root := Control.new()
 var _name := LineEdit.new()
 var _code := LineEdit.new()
+var _colors := VBoxContainer.new()
+var _face := HBoxContainer.new()  # your portrait: tap it to pick a color
 var _list := VBoxContainer.new()
 var _status := UiKit.label("", 19)
 var _online := VBoxContainer.new()
@@ -44,13 +46,19 @@ func _ready() -> void:
 	var line := UiKit.label("Something is rowing in out of the fog.", 23)
 	stack.add_child(line)
 	var row := HBoxContainer.new()
-	row.add_child(UiKit.label("Your name  ", 20))
+	row.add_theme_constant_override("separation", 10)
+	row.add_child(_face)
 	_name.text = _saved_name()
 	_name.max_length = 16
 	_name.custom_minimum_size = Vector2(0, 46)
+	_name.placeholder_text = "Your name"
+	_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_name)
 	stack.add_child(row)
+	stack.add_child(_colors)
+	_colors.visible = false
+	_show_colors()
 	stack.add_child(UiKit.button("Play alone", func() -> void:
 		_save_name()
 		alone.emit(_player_name()), true))
@@ -77,6 +85,7 @@ func _ready() -> void:
 func say(text: String) -> void:
 	_status.text = text
 	_online.visible = true
+	_colors.visible = false
 
 
 func _player_name() -> String:
@@ -93,11 +102,38 @@ func _saved_name() -> String:
 
 func _save_name() -> void:
 	var f := ConfigFile.new()
+	f.load("user://player.cfg")
 	f.set_value("player", "name", _player_name())
 	f.save("user://player.cfg")
 
 
+func _show_colors() -> void:
+	for c in _colors.get_children() + _face.get_children():
+		c.queue_free()
+	var now := maxi(0, saved_color())
+	_face.add_child(UiKit.portrait_button(UiKit.portrait(self, "guard", Palette.player(now)), Palette.player(now), func() -> void:
+		_colors.visible = not _colors.visible))
+	_colors.add_child(UiKit.swatches(now, {}, func(i: int) -> void:
+		save_color(i)
+		_colors.visible = false
+		_show_colors()))
+
+
+## -1 until they pick one.
+static func saved_color() -> int:
+	var f := ConfigFile.new()
+	return int(f.get_value("player", "color", -1)) if f.load("user://player.cfg") == OK else -1
+
+
+static func save_color(index: int) -> void:
+	var f := ConfigFile.new()
+	f.load("user://player.cfg")
+	f.set_value("player", "color", index)
+	f.save("user://player.cfg")
+
+
 func _open_online() -> void:
+	_colors.visible = false  # makes room for the list of games
 	_online.visible = true
 	_status.text = "Looking for games..."
 	_shown = "?"

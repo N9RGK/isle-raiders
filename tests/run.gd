@@ -29,6 +29,9 @@ func _init() -> void:
 	_test_late_joiners()
 	_test_keep_going()
 	_test_safe_bonus()
+	_test_house_heals()
+	_test_kills_pay()
+	_test_pause_and_color()
 	_test_dragon()
 	_test_repair()
 	_test_own_house()
@@ -272,7 +275,9 @@ func _test_gear() -> void:
 		if sim.apply(0, {"c": "build", "kind": "forge", "tile": t}) == "":
 			break
 	ok(sim.apply(0, {"c": "gear", "item": "armor"}) == "", "buy armor")
-	ok(sim.squads_of(0)[0].members[0].max_hp > 46.0 and sim.squads_of(1)[0].members[0].max_hp == 46.0, "gear is for your own squads")
+	ok(sim.squads_of(0)[0].members[0].max_hp > 46.0 and sim.squads_of(1)[0].members[0].max_hp > 46.0, "gear is for the whole team")
+	sim.add_player(2, "Cat")
+	ok(sim.squads_of(2)[0].members[0].max_hp > 46.0, "late arrivals get it too")
 	ok(sim.apply(0, {"c": "gear", "item": "hats"}) != "", "no such gear")
 	for i in sim.gear_specs.armor.costs.size() - 1:
 		sim.apply(0, {"c": "gear", "item": "armor"})
@@ -481,6 +486,62 @@ func _test_keep_going() -> void:
 	sim.dispose()
 
 
+func _test_kills_pay() -> void:
+	var sim := _sim(9)
+	sim._start_wave()
+	var before: int = sim.players[0].supplies
+	for i in sim._wave_foes:
+		if i == sim._wave_foes / 2 + 1:
+			ok(sim.players[0].supplies > before, "raiders pay during the fight")
+		var u := CoreUnit.new()
+		sim._pay_for_kill(u)
+	ok(sim.players[0].supplies == before + int(sim.rules.kill_supplies), "a whole wave pays the full amount")
+	sim._pay_for_kill(CoreUnit.new())
+	ok(sim.players[0].supplies == before + int(sim.rules.kill_supplies), "and never more")
+	sim.dispose()
+
+
+func _test_pause_and_color() -> void:
+	var sim := _sim(9)
+	sim.add_player(7, "Kit", 8)
+	ok(sim.players[7].color == 8, "joins in the color they like")
+	sim.add_player(8, "Sam", 8)
+	ok(sim.players[8].color != 8, "but not one that is taken")
+	ok(sim.apply(8, {"c": "color", "color": 8}) != "" and sim.apply(8, {"c": "color", "color": 99}) != "" and sim.apply(8, {"c": "color"}) != "", "no taken or made-up colors")
+	ok(sim.apply(8, {"c": "color", "color": 9}) == "" and sim.players[8].color == 9, "change color")
+	ok(Palette.PLAYERS.size() == int(sim.rules.player_colors), "every color can be drawn")
+	sim._start_wave()
+	sim.apply(7, {"c": "pause"})
+	var then := sim.tick
+	for i in 40:
+		sim.step()
+	ok(sim.tick == then and sim.boats.is_empty(), "nothing moves while paused")
+	ok(sim.apply(8, {"c": "pause"}) == "", "a friend can start it again")
+	sim.step()
+	ok(sim.tick == then + 1, "and on it goes")
+	sim.dispose()
+
+
+func _test_house_heals() -> void:
+	var sim := _sim(5)
+	sim.players[0].supplies = 50
+	var hurt := sim.squads[0]
+	var fallen := sim.squads[1]
+	for m in hurt.members.slice(3) + fallen.members:
+		m.dead = true
+	sim._sweep_dead()
+	sim._start_wave()
+	sim._end_wave()
+	ok(hurt.members.size() == 3, "a plain house sends nobody")
+	sim.apply(0, {"c": "upgrade", "tile": sim.buildings.keys()[0], "kind": "stone_house"})
+	for want: int in [4, 5, 5]:
+		sim._start_wave()
+		sim._end_wave()
+		ok(hurt.members.size() == want, "an upgraded house sends one soldier a wave (%d)" % hurt.members.size())
+	ok(fallen.members.is_empty(), "but does not raise a fallen squad")
+	sim.dispose()
+
+
 func _test_safe_bonus() -> void:
 	var sim := _sim(5)
 	sim.phase = CoreSim.LULL
@@ -590,9 +651,9 @@ func _test_tower_gear() -> void:
 	for f in sim.island.level.size():
 		if sim.apply(0, {"c": "build", "kind": "forge", "tile": f}) == "":
 			break
-	var before := sim.range_of("arrow_tower", t, 0)
+	var before := sim.range_of("arrow_tower", t)
 	sim.apply(0, {"c": "gear", "item": "bows"})
-	ok(sim.range_of("arrow_tower", t, 0) > before and sim.range_of("arrow_tower", t, 1) == before, "bows help the towers their owner built")
+	ok(sim.range_of("arrow_tower", t) > before, "bows help arrow towers")
 	ok(sim.apply(0, {"c": "gear", "item": "magic"}) == "" and sim._tower_gear("star_tower") == "magic" and sim._tower_gear("tower") == "", "magic is for mages")
 	sim.dispose()
 

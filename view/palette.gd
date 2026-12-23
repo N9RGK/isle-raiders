@@ -32,8 +32,14 @@ const FOE_GLOW := Color("b7f26b")
 const RAT := Color("4d4358")
 const WOOL := Color("fff6ea")
 const PAPER := Color("fbf0df")
-const PLAYERS: Array[Color] = [Color("d9483b"), Color("7a55c7"), Color("2f7fd0"), Color("e0851a"), Color("cf4f97"), Color("2d9a78")]
+const PLAYERS: Array[Color] = [Color("d9483b"), Color("7a55c7"), Color("2f7fd0"), Color("e0851a"), Color("cf4f97"), Color("2d9a78"),
+	Color("f0cb2e"), Color("5cc8e0"), Color("8fd13f"), Color("f6f1e7")]
 const NOBODY := Color("8f8a94")
+
+
+## Words on top of a player's color.
+static func on_player(index: int) -> Color:
+	return INK if player(index).get_luminance() > 0.45 else Color.WHITE
 
 
 static func player(index: int) -> Color:

@@ -69,6 +69,40 @@ static func button(text: String, pressed: Callable, main := false) -> Button:
 	return b
 
 
+## Your own little guard. Tap it to change your color.
+static func portrait_button(picture: Texture2D, color: Color, pressed: Callable) -> Button:
+	var b := button("", pressed)
+	b.icon = picture
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(60, 60)
+	b.tooltip_text = "Change your color"
+	for state: String in ["normal", "hover", "pressed"]:
+		var box := _box(Color.WHITE if state == "normal" else Color("fff3d6"), 12, 3, 3)
+		box.set_border_width_all(4)
+		box.border_color = color
+		b.add_theme_stylebox_override(state, box)
+	return b
+
+
+## A row of colors to pick from. taken: color -> true for those a friend already has.
+static func swatches(current: int, taken: Dictionary, picked: Callable) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 5
+	for i in Palette.PLAYERS.size():
+		var b := button("", func() -> void: picked.call(i))
+		b.custom_minimum_size = Vector2(48, 40)
+		b.disabled = taken.has(i)
+		b.modulate.a = 0.25 if taken.has(i) else 1.0
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			var box := _box(Palette.PLAYERS[i], 10, 4, 4)
+			box.set_border_width_all(5 if i == current else (3 if state == "hover" else 1))
+			box.border_color = Palette.INK
+			b.add_theme_stylebox_override(state, box)
+		grid.add_child(b)
+	return grid
+
+
 static func color_card(color: Color, picked: bool) -> StyleBoxFlat:
 	var b := _box(Palette.GOLD.lightened(0.55) if picked else Color.WHITE, 10, 10, 6)
 	b.border_width_bottom = 7

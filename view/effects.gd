@@ -109,6 +109,27 @@ func _shot_material(kind: String) -> StandardMaterial3D:
 	return _materials[kind]
 
 
+## "+1" floating up where a raider fell.
+func gain(at: Vector3, pay: int) -> void:
+	var l := Label3D.new()
+	l.text = "+%d" % pay
+	l.font = load("res://assets/fonts/grenze-600.woff2")
+	l.font_size = 96
+	l.pixel_size = 0.006
+	l.outline_size = 26
+	l.modulate = Palette.GOLD
+	l.outline_modulate = Palette.INK
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	add_child(l)
+	l.position = at + Vector3(0, 0.5, 0)
+	var t := l.create_tween()
+	t.tween_property(l, "position:y", at.y + 1.6, 1.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	t.parallel().tween_property(l, "modulate:a", 0.0, 0.4).set_delay(0.7)
+	t.parallel().tween_property(l, "outline_modulate:a", 0.0, 0.4).set_delay(0.7)
+	t.tween_callback(l.queue_free)
+
+
 func burst(at: Vector3) -> void:
 	if at.x != INF:
 		_spawn(_puff, _material(Color(Palette.EMBER, 0.5)), 0.3, func(node: Node3D, t: float) -> void:

@@ -44,6 +44,11 @@ func _ready() -> void:
 	hud.train.connect(func(id: int) -> void: session.command({"c": "train", "squad": id}))
 	hud.panel_closed.connect(_close_panel)
 	hud.reinforce.connect(func(id: int) -> void: session.command({"c": "reinforce", "squad": id}))
+	hud.color.connect(func(index: int) -> void:
+		Menu.save_color(index)
+		session.my_color = index
+		session.command({"c": "color", "color": index}))
+	hud.pause.connect(func() -> void: session.command({"c": "pause"}))
 	hud.leave.connect(func() -> void: finished.emit(""))
 	world.squad_tapped.connect(_pick_squad)
 	world.tile_tapped.connect(_on_tile)
@@ -110,6 +115,11 @@ func _on_events(list: Array) -> void:
 				hud.banner("Your dragon was shot down!" if int(e.owner) == session.my_id else "A dragon was shot down!")
 				if int(e.owner) == session.my_id:
 					hud.toast("Tap its card to bring it back")
+			"bought":
+				var item: Dictionary = GameData.all().gear[e.item]
+				for p: Dictionary in _meta.players:
+					if int(p.id) == int(e.by):
+						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
 			"claimed": hud.toast("A house has a new protector")
 			"hatched": hud.banner("A dragon rider joins the fight!")
 			"cleared": hud.banner(("Every house safe!  +%d supplies" if e.safe else "Wave beaten  +%d supplies") % int(e.pay))
@@ -131,8 +141,8 @@ func _open_panel(tile: int) -> void:
 	var reach := 0.0
 	if GameData.all().buildings[b.kind].has("attack"):
 		_sync_rules()
-		_rules.players = {int(b.owner): {"gear": _gear_of(int(b.owner))}}
-		reach = _rules.range_of(b.kind, tile, int(b.owner))
+		_rules.gear = _me().get("gear", {})
+		reach = _rules.range_of(b.kind, tile)
 	world.mark_building(tile, reach)
 
 
@@ -146,13 +156,6 @@ func _me() -> Dictionary:
 ## True when the picked squad is a dragon: then a tap means FOOM, buildings or not.
 func _has_dragon() -> bool:
 	return _meta.get("squads", []).any(func(s: Dictionary) -> bool: return int(s.id) == _selected and s.kind == "dragon")
-
-
-func _gear_of(id: int) -> Dictionary:
-	for p: Dictionary in _meta.players:
-		if int(p.id) == id:
-			return p.gear
-	return {}
 
 
 func _close_panel() -> void:
@@ -311,5 +314,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		var mine: Array = _meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) in [session.my_id, -1])
 		if event.keycode - KEY_1 < mine.size():
 			_pick_squad(int(mine[event.keycode - KEY_1].id))
+	elif event.keycode == KEY_P:
+		session.command({"c": "pause"})
 	elif event.keycode == KEY_SPACE:
 		session.command({"c": "next_wave"})
