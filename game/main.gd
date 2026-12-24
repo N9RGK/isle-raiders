@@ -24,8 +24,15 @@ func _ready() -> void:
 func _swap(next: Node) -> void:
 	if _screen != null:
 		_screen.queue_free()
+	_remove_backdrop()
 	_screen = next
 	add_child(next)
+
+
+func _remove_backdrop() -> void:
+	if _backdrop != null:
+		_backdrop.queue_free()
+		_backdrop = null
 
 
 func _show_menu(note: String) -> void:
@@ -168,9 +175,6 @@ func _leave_party() -> void:
 
 ## The campaign's own screen: your island, between battles. With a party, friends are building theirs at the same time.
 func _show_home(note: String) -> void:
-	if _backdrop != null:
-		_backdrop.queue_free()
-		_backdrop = null
 	_load_campaign()
 	var home := HomeScreen.new()
 	home.campaign = _campaign
@@ -219,9 +223,6 @@ func _leave_match() -> void:
 
 
 func _start(after := _show_menu) -> MatchScreen:
-	if _backdrop != null:
-		_backdrop.queue_free()
-		_backdrop = null
 	var m := MatchScreen.new()
 	m.session.my_color = Menu.saved_color()
 	_swap(m)

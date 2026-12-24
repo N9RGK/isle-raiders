@@ -19,6 +19,8 @@ case "${1:-}" in
   *)
     LOG=$("$GODOT" --headless -s tests/run.gd 2>&1) || { echo "$LOG"; exit 1; }
     echo "$LOG" | grep passed
+    LOG=$("$GODOT" --headless -s tests/screens.gd 2>&1) || { echo "$LOG"; exit 1; }
+    echo "screens change cleanly"
     # Loading the main scene compiles every script the game uses.
     LOG=$("$GODOT" --headless --quit-after 30 2>&1 || true)
     if echo "$LOG" | grep -E "SCRIPT ERROR|Parse Error|Failed to load"; then exit 1; fi
