@@ -8,13 +8,15 @@ For one to six players, in a web browser.
 Double-click **`Play Isle Raiders.command`** on the Mac that will host. It prints an address such as
 `http://192.168.1.20:8090`; open that on the other computers. (Any system: `node tools/play.mjs`.)
 
-**Campaign:** build up your own island, then sound the horn. Friends who are at home in their own campaigns see it and tap **Go**.
-Ten trips, the last one a big battle; win it and keep one thing forever.
+The game opens on your island. Quick games are behind **Menu**.
+
+**Your island:** build up your own island while your friends build theirs. Blow the horn when you are ready, vote where to go, and sail together.
+On the home network friends find each other with a popup. Ten trips, the last one a big battle; win it and keep one thing forever.
 
 **Quick game:**
 
-1. One person picks **With friends**, then **Start a game for friends**.
-2. Everyone else picks **With friends**, then taps that game in the list.
+1. One person picks **Play with friends**, then **Start a quick game**.
+2. Everyone else picks **Play with friends**, then taps that game in the list.
 3. Build, place squads, press **Start**.
 
 The person who started the game must keep its browser tab in front: that tab runs the game for everyone.

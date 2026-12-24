@@ -1239,16 +1239,22 @@ func _walk_to(u: CoreUnit, x: float, y: float) -> void:
 func _follow(u: CoreUnit, field: PackedInt32Array) -> int:
 	var here := island.tile_at(u.x, u.y)
 	var next := field[here]
-	if next >= 0 and u.home and (nav.gates.has(here) or nav.gates.has(next)) \
-			and here % island.size != next % island.size and here / island.size != next / island.size:
-		# Cornerwise through a gate squeezes between two wall tiles, so walk the line without bumping into them.
-		var dx := island.center_x(next) - u.x
-		var dy := island.center_y(next) - u.y
-		var d := maxf(0.001, sqrt(dx * dx + dy * dy))
-		u.x += dx / d * float(u.spec.speed) * dt
-		u.y += dy / d * float(u.spec.speed) * dt
+	if next >= 0 and nav.squeezes(here, next, u.home):
+		# Cornerwise between two buildings: walk to the shared corner, then on. Both halves stay off the buildings' tiles.
+		var side_x := signi(next % island.size - here % island.size)
+		var side_y := signi(next / island.size - here / island.size)
+		var dx := island.center_x(here) + side_x * 0.5 - u.x
+		var dy := island.center_y(here) + side_y * 0.5 - u.y
+		var d := sqrt(dx * dx + dy * dy)
+		var stride := float(u.spec.speed) * _gear_factor(u, "drums") * dt
+		if d <= stride + 0.06:
+			u.x += dx + side_x * 0.04
+			u.y += dy + side_y * 0.04
+		else:
+			u.x += dx / d * stride
+			u.y += dy / d * stride
 		u.moving = true
-		u.facing = atan2(dy, dx)
+		u.facing = atan2(side_y, side_x)
 	elif next >= 0:
 		# Go through gates in single file.
 		var spread := 0.25 if nav.gates.has(next) or nav.gates.has(island.tile_at(u.x, u.y)) else 1.0

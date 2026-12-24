@@ -41,7 +41,8 @@ one line in `core/sim.gd` where it takes effect.
 
 `core/campaign.gd` (`CoreCampaign`) is one player's campaign: home island, gold, Star Hearts, units, keepsakes. It makes the `setup` a
 `CoreSim` starts from and turns a finished battle into rewards. `game/home_screen.gd` and `ui/home_hud.gd` show it, drawing the island
-from a `CoreSim` that never starts. `game/save.gd` stores it in two files (home, and what is kept forever), each with a `.bak`, and
+from a `CoreSim` that never starts. `game/party.gd` (`Party`) keeps friends together
+across battles: the list, the clock, the votes, finding each other, and taking over from a host who left. `game/save.gd` stores it in two files (home, and what is kept forever), each with a `.bak`, and
 makes the island code. In a browser it also writes `localStorage`, which is saved at once and trusted first. Raise `save_version` in `data/campaign.json` and teach `from_dict` the old shape before changing a save.
 
 ## Problem reports

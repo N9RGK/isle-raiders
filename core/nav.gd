@@ -54,12 +54,14 @@ func may_enter(from: int, to: int, home: bool) -> bool:
 	return from == to or (to >= 0 and not shut(to, home) and _near.has(from * 4096 + to))
 
 
-## home: soldiers and sheep, who may use gatehouses. Give each key to only one side.
-## A gatehouse where two walls meet at a corner opens cornerwise.
-func through_corner(a: int, b: int, side: int, other_side: int, home: bool) -> bool:
-	return home and (gates.has(a) or gates.has(b)) and shut(side, true) and shut(other_side, true)
+## Your own side slips through the gap where two buildings only touch at their corners. Raiders do not fit: they must break in.
+func squeezes(a: int, b: int, home: bool) -> bool:
+	if not home or a % island.size == b % island.size or a / island.size == b / island.size:
+		return false
+	return shut(a / island.size * island.size + b % island.size, true) or shut(b / island.size * island.size + a % island.size, true)
 
 
+## home: soldiers and sheep, who may use gatehouses and corner gaps. Give each key to only one side.
 func field_to(key: String, goals: Array, home: bool) -> PackedInt32Array:
 	if _cache.has(key):
 		return _cache[key]
@@ -82,7 +84,7 @@ func field_to(key: String, goals: Array, home: bool) -> PackedInt32Array:
 		var list: PackedInt32Array = _adjacent[t]
 		for i in range(0, list.size(), 4):
 			var b := list[i]
-			if list[i + 1] == 14 and not through_corner(t, b, list[i + 2], list[i + 3], home):
+			if list[i + 1] == 14 and not home:
 				if blocked.has(list[i + 2]) or blocked.has(list[i + 3]) or blocked.has(t) or blocked.has(b):
 					continue
 			var d := dist[t] + list[i + 1]

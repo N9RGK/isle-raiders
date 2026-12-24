@@ -1,4 +1,4 @@
-# Network protocol, version 9
+# Network protocol, version 10
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
@@ -33,8 +33,22 @@ anyone may lead.
 `meta.trip` is `{}` in quickplay. In the campaign: `kind` (`trip` or `attack`), `island`, `title`, `story`, `danger`, `last`. Each player's
 own game works out their reward from it when `phase` becomes `won` or `lost` (`CoreCampaign.finish`); nothing about homes is sent.
 
-**Room info** (relay `info`, 512 bytes): `isPlaying`, `freeSeats` and `canWatch` for the site's lobby of all games; `horn`, `title`, `danger`
-and `by` when it is a campaign call. A page opened with `#CODE` joins that room.
+**Room info** (relay `info`, 512 bytes): `isPlaying`, `freeSeats` and `canWatch` for the site's lobby of all games; `party: true` and `who` (names)
+when it is a shared campaign. A page opened with `#CODE` joins that room.
 
 A squad of kind `dragon` has one flying unit and tile -1. A `move` command to it means "FOOM there"; `wait` in its
 `meta.squads` entry counts down until it may go again.
+
+## Shared campaigns (`game/party.gd`)
+
+One room for the whole evening; battles use the messages above inside it. All JSON.
+
+| Type | From | Body |
+|---|---|---|
+| 20 HI | guest | `{name, color, device, vote, trips, spear, hall}` on arrival |
+| 21 PARTY | host | `{members: [{id, name, color, vote, trips}], choices: [{id, title, about, icon}], phase: "home" or "battle", round, left, ticking}` on every change and every 5 seconds of building time |
+| 22 SAY | guest | the same as HI without `device`, whenever something changes. A `vote` means "ready"; `hall` is `{seed, buildings, units}` when asking friends to defend it |
+
+`round` going up in phase `battle` means "sail": the host's battle is already running, so each guest sends HELLO. When the host goes, the
+relay names a new one (`owner`); that player already has the list and carries on. A battle that was running is over and counts for nobody.
+A host who loses the relay finishes the battle alone.

@@ -1,6 +1,8 @@
 extends Node
 ## Switches between the menu, home islands and battles. Holds the campaign, and the party while friends play one together.
 
+static var opens_at_home := true  # tests start from the menu
+
 var _screen: Node
 var _backdrop: WorldView
 var _campaign: CoreCampaign
@@ -12,7 +14,11 @@ var _not_now := {}  # campaigns we said no to
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = true
-	_show_menu("")
+	_campaign = Save.load_campaign()
+	if _campaign.begun() and not Menu.has_link() and opens_at_home:
+		_show_home("")  # your island is simply there
+	else:
+		_show_menu("")
 
 
 func _swap(next: Node) -> void:

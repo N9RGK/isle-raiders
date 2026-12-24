@@ -147,9 +147,9 @@ static func sure_button(text: String, ask: String, pressed: Callable) -> Button:
 			pressed.call()
 			return
 		b.text = ask
-		b.get_tree().create_timer(3.0).timeout.connect(func() -> void:
-			if is_instance_valid(b):
-				b.text = text))
+		var wait := b.create_tween()  # goes away together with the button
+		wait.tween_interval(3.0)
+		wait.tween_callback(b.set_text.bind(text)))
 	return b
 
 

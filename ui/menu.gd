@@ -1,6 +1,6 @@
 class_name Menu
 extends CanvasLayer
-## First screen: play alone or with friends, a campaign or a quick game.
+## The first visit starts here. After that the game opens on your island, and this is where the quick games are.
 
 signal campaign(player_name: String)
 signal alone(player_name: String)
@@ -18,7 +18,6 @@ var _face := HBoxContainer.new()  # your portrait: tap it to pick a color
 var _list := VBoxContainer.new()
 var _status := UiKit.label("", 19)
 var _online := VBoxContainer.new()
-var _solo := HBoxContainer.new()
 var _net: Meetpoint
 var _wait := 0.0
 var _shown := "?"
@@ -61,19 +60,13 @@ func _ready() -> void:
 	stack.add_child(_colors)
 	_colors.visible = false
 	_show_colors()
-	stack.add_child(UiKit.button("Play with friends", _open_online, true))
-	_solo.add_theme_constant_override("separation", 8)
-	stack.add_child(UiKit.button("Play alone", func() -> void:
-		_solo.visible = not _solo.visible
-		_online.visible = false))
-	_solo.add_child(_wide(UiKit.button("Campaign", func() -> void:
+	stack.add_child(UiKit.button("My island", func() -> void:
 		_save_name()
-		campaign.emit(_player_name()), true)))
-	_solo.add_child(_wide(UiKit.button("Quick game", func() -> void:
+		campaign.emit(_player_name()), true))
+	stack.add_child(UiKit.button("Play with friends", _open_online))
+	stack.add_child(UiKit.button("Quick game alone", func() -> void:
 		_save_name()
-		alone.emit(_player_name()), true)))
-	_solo.visible = false
-	stack.add_child(_solo)
+		alone.emit(_player_name())))
 	_online.visible = false
 	_online.add_theme_constant_override("separation", 8)
 	_online.add_child(_status)
@@ -101,6 +94,12 @@ func _ready() -> void:
 ## The site's lobby and shared links open a game by its code: /play/isle-raiders/#KQ7M2X
 ## Only the first menu follows the link, so leaving that game does not lead straight back in.
 static var _link_followed := false
+
+
+static func has_link() -> bool:
+	var code := _linked_code()
+	_link_followed = false
+	return code != ""
 
 
 static func _linked_code() -> String:
@@ -194,7 +193,6 @@ static func _wide(b: Button) -> Button:
 
 
 func _open_online() -> void:
-	_solo.visible = false
 	_colors.visible = false  # makes room for the list of games
 	_online.visible = true
 	_status.text = "Looking for games..."

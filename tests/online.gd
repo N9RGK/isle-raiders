@@ -186,6 +186,7 @@ func _expedition() -> void:
 
 func _player(seed_value: int) -> Node:
 	var main: Node = load("res://game/main.tscn").instantiate()
+	main.opens_at_home = false
 	root.add_child(main)
 	main._campaign = CoreCampaign.new(GameData.all())
 	main._campaign.start(seed_value)

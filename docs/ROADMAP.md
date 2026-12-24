@@ -19,6 +19,8 @@ kick for 15 minutes.
 one keepsake forever), bigger islands, houses that pay everyone, squad levels and upgrade cards, sturdier walls and towers, shield
 raiders, brutes and captains, self-FOOMing dragons, Join links for the site's lobby.
 
+**Done, 0.7:** shared campaigns (building together, horns as ready and vote, popups, drop in and out, a new host takes over), corner gaps.
+
 **Next** (design in `CAMPAIGN.md`)
 
 1. Shoot at ships before they land.

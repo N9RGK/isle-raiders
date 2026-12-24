@@ -69,14 +69,17 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 - **Nobody can have everything.** Space and resources at home are limited, so islands differ: one player goes for trebuchets
   and catapults, another for dragons. Never add a way to max out everything.
 
-## Horns: the lobby in disguise
+## Playing together (rebuilt 2026-12-23, after the family tried horns that called people from separate games: nobody saw them)
 
-- **Expedition horn:** anyone, any time. The caller picks normal or super scary; the island is random.
-- **You can sail alone** (2026-12-23). *Maybe* the horn then summons NPC helpers, and the player's upgrades buff them too.
-  Suggested: they come from islands you saved (spearmen from the village), hold a spot by themselves, and need no orders.
-- **Help horn:** the battle is on the caller's home island.
-- Others choose go or stay; boats leave after about a minute; no penalty for staying.
-- Clients poll the relay's room list every few seconds; the room's `info` says which horn it is.
+- **Everyone is in the same campaign from the start.** All build at the same time, with a couple of minutes on the clock.
+- **The horn means "I'm ready" and is a vote** for where to go: normal, super scary, the last battle, or defending someone's hall. Sail when all
+  horns have sounded or time is up. The host can add a minute.
+- **The game opens on your island** (2026-12-23), as you left it. There is no "campaign" to choose; quick games are behind Menu.
+- **Your island is always yours.** Anyone can leave or lose the connection and carry on alone; the others go on too, and someone takes over
+  when the host goes.
+- **Friends find each other.** On the family network every campaign is open: whoever is alone gets a popup with a horn when a friend is
+  playing, and can drop in at any time, even into a battle. On the public site a player chooses to let friends in.
+- **You can sail alone.** *Maybe* NPC helpers later: from islands you saved, buffed by your upgrades, needing no orders.
 
 ## Expedition islands
 

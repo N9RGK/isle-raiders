@@ -44,6 +44,7 @@ func _init() -> void:
 	_test_sealing()
 	_test_votes()
 	_test_corner_gate()
+	_test_corner_gaps()
 	_test_dismount()
 	_test_gates()
 	_test_secret_upgrades()
@@ -779,6 +780,43 @@ func _can_reach(sim: CoreSim, s: CoreSquad, t: int) -> bool:
 	return s.members.all(func(u: CoreUnit) -> bool:
 		var from := sim.island.tile_at(u.x, u.y)
 		return not sim.buildings.has(from) and (from == t or sim.nav.field_to("probe%d" % t, [t], true)[from] >= 0))
+
+
+## Four walls that touch only at their corners: soldiers slip in between, raiders have to chew.
+func _test_corner_gaps() -> void:
+	var tried := 0
+	for s in range(1, 60):
+		if tried >= 8:
+			break
+		var sim := _sim(s)
+		for t: int in sim.buildings.keys():
+			sim.buildings.erase(t)
+		sim._buildings_changed()
+		sim.players[0].supplies = 900
+		for t in sim.island.level.size():
+			var round_it: Array = [0, 1, 2, 3].map(func(d: int) -> int: return sim.island.step_tile(t, d))
+			var corners: Array = [0, 1, 2, 3].map(func(d: int) -> int: return sim.island.diagonal(t, d))
+			if corners.has(-1) or round_it.any(func(n: int) -> bool: return n < 0 or sim.island.level[n] != sim.island.level[t] or sim.island.ramp[n] >= 0):
+				continue
+			for q in sim.squads:
+				q.tile = sim.island.landings[-1][0]
+			if not round_it.all(func(n: int) -> bool: return sim.apply(0, {"c": "build", "kind": "wall", "tile": n}) == "") or not _can_reach(sim, sim.squads[0], corners[0]):
+				break
+			tried += 1
+			var from: int = sim.island.landings[0][0]
+			ok(sim.nav.field_to("raiders", [t], false)[from] < 0, "raiders find no way in")
+			ok(sim.apply(0, {"c": "move", "squad": sim.squads[0].id, "tile": t}) == "", "order a squad in")
+			var never_on_a_wall := true
+			for i in 20 * 40:
+				sim.step()
+				for u in sim.squads[0].members:
+					never_on_a_wall = never_on_a_wall and not sim.buildings.has(sim.island.tile_at(u.x, u.y))
+			var there := sim.squads[0].members.filter(func(u: CoreUnit) -> bool: return sim.island.tile_at(u.x, u.y) == t).size()
+			ok(there == 5, "everyone slips through the corner gap (%d)" % there)
+			ok(never_on_a_wall, "without walking over a wall")
+			break
+		sim.dispose()
+	ok(tried >= 5, "enough corners to try (%d)" % tried)
 
 
 ## Walls round a plot whose only way in is a gatehouse at the corner. Soldiers must get in, raiders must not.

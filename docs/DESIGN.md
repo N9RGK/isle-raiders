@@ -78,6 +78,8 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
   surviving waves; after every wave each player picks one of three cards. A few fully upgraded towers do very well. The measure is
   `tools/check.sh balance`: squads led well win without buildings, three full towers win, a casual player wins more often than not, doing
   nothing usually loses, and scary and last battles are clearly harder than normal ones. The eager bot always winning is fine.
+- **Corner gaps:** where two buildings touch only at their corners, your own squads slip through (2026-12-23). Raiders do not, so a
+  diagonal wall still holds them.
 - **Room above normal:** quickplay and normal trips are comfortable so that scary trips, the last battle and quests can be harder.
 - **Bigger islands:** 17 tiles, home 21, with a second hill, four houses, and a slight taste for houses on high ground.
 - **Pictures first:** anything a player picks shows a big picture (`UiKit.picture_card`).
