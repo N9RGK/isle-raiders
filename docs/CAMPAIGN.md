@@ -7,31 +7,34 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 
 ## Shape
 
+**Words:** a *campaign* is the whole thing, from an empty home island to the last battle, many expeditions long. An
+*expedition* is one trip. One keepsake is earned per campaign, so a big collection takes a long time.
+
 - **Campaign is its own mode,** chosen on the first screen. Quests, home islands, horns and heroes belong to it and stay out of
   quickplay (decided 2026-12-23).
 - **Quickplay:** one island, one battle, nothing kept. This is what exists today.
 - **Campaign:** persistent home island > horn > expedition > rewards > home. Home, unlocks and boat persist **for
-  the length of a playthrough.**
+  the length of a campaign.**
 
-- **Roguelike. Replayability is key.** Each playthrough rolls its own mix of islands; the dragon crags, say, may never appear.
+- **Roguelike. Replayability is key.** Each campaign rolls its own mix of islands; the dragon crags, say, may never appear.
   So no unit, building or final battle may depend on one particular island turning up. Keep the mix in `data/`, picked by seed.
-- **Four players, four styles, in every playthrough.** Unlocks are shared by everyone who went, so most of the difference must
+- **Four players, four styles, in every campaign.** Unlocks are shared by everyone who went, so most of the difference must
   come from what each player invests in. Upgrades need to branch and go deep, not just add numbers. When rolling a mix, check
   that it supports at least four distinct styles, counting the ones always available from the start; add a test for this.
 
-- **Keepsakes** (the kids' decision). At the end of a playthrough each player is offered two or three of the things
-  they earned in the run (see Big upgrades) and picks one to keep forever; the rest stays behind with that run; the collection grows over time and becomes that player's personality. One source can offer several forms: a dragon
+- **Keepsakes** (the kids' decision). At the end of a campaign each player is offered two or three of the things
+  they earned in the campaign (see Big upgrades) and picks one to keep forever; the rest stays behind with that campaign; the collection grows over time and becomes that player's personality. One source can offer several forms: a dragon
   egg (start with one), a dragon compass (the dragon island is on any future map), dragon lore (dragons stay unlocked). Each
   player chooses alone. A finished island may be saved as a trophy.
-  - Keepsakes are the only thing that outlives a playthrough. Store them apart from the home island, with their own version.
+  - Keepsakes are the only thing that outlives a campaign. Store them apart from the home island, with their own version.
   - They are long-lived and precious: never let an update or a failed save lose one. Include them in the backup code.
   - A compass changes the shared island mix, so the mix is rolled after everyone's keepsakes are known.
   - **Keepsakes come in sets that build a fantasy.** About five to a set. Hold all five dragon keepsakes and you have the best
     dragons possible. A finished set should **feel overpowered**: that is a goal, not a bug. The best sets end in something
     insane, such as a Star Heart forge. Sets live in `data/`; a set needs a name, its pieces in order, and what each does.
-  - **Compass or lore?** The compass puts the dragon island on the map, so everyone in that playthrough gets a shot at
+  - **Compass or lore?** The compass puts the dragon island on the map, so everyone in that campaign gets a shot at
     dragons. Lore unlocks dragons for its owner only, and is harder to earn because it is the strongest.
-  - "Three at a time" was suggested and not taken up. Do not cap a set. Instead, one path per playthrough *(suggested)*: bring
+  - "Three at a time" was suggested and not taken up. Do not cap a set. Instead, one path per campaign *(suggested)*: bring
     everything you have in it. Overpowered at one thing, not at everything.
   - **Finding something you already have is a bonus, never a dud.** If you own dragons and the group finds dragons, you get
     more, such as two dragons at once. Every reward needs a "you already have this" version. Neither
@@ -129,7 +132,7 @@ only arrows and mage towers can hurt her; under-upgraded players are meant to lo
 ### Big upgrades
 
 The family's list of grand prizes (2026-12-23). **Every big upgrade has its own island and quest.
-Finish it and you have the upgrade right away; during the run you get and use everything you win.** At the end each player is
+Finish it and you have the upgrade right away; during the campaign you get and use everything you win.** At the end each player is
 offered two or three of the things they earned and picks one to keep forever. It belongs to that player alone.
 
 - **Super mage tower**, and **super walls**.
@@ -172,7 +175,7 @@ No limit on how many you use in one battle: you get all the rewards.
 
 ### Ending or going on
 
-- When a playthrough's last battle is won: **take your keepsake and start fresh, or keep going without it.** (Quickplay already
+- When a campaign's last battle is won: **take your keepsake and start fresh, or keep going without it.** (Quickplay already
   has "Keep going".) The end of a good run needs a proper celebration and reward: the kids were chanting on wave 8.
 
 ### Art upgrade, when it comes
@@ -182,8 +185,8 @@ No limit on how many you use in one battle: you get all the rewards.
 
 ## Open: ask the family
 
-0. When does a playthrough end (suggested: a big final battle after 10 to 15 expeditions)? Do you
-   bring one path or a mix, and what are the first sets? Is a playthrough
+0. When does a campaign end (suggested: a big final battle after 10 to 15 expeditions)? Do you
+   bring one path or a mix, and what are the first sets? Is a campaign
    shared, so everyone gets the same mix (suggested: yes)?
 1. Is the limit at home plots, resources or both? Can you knock down a big building and swap it, and what do you get back?
 2. What does losing an expedition cost?
