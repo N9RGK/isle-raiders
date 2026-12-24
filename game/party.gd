@@ -308,17 +308,18 @@ func _make_choices() -> void:
 	var gold: Dictionary = campaign.book.gold
 	var hearts: Dictionary = campaign.book.hearts
 	var final := int(campaign.book.trips) - 1
+	var with_friends := ". Go together for a gift too!" if members.size() > 1 else ""
 	choices = []
 	if members.values().any(func(m: Dictionary) -> bool: return int(m.get("trips", 0)) < final):
-		choices.append({"id": "normal", "title": "Normal trip", "about": "Win %d gold and %d Star Heart" % [int(gold.normal), int(hearts.normal)], "icon": "boat"})
-		choices.append({"id": "scary", "title": "Super scary trip", "about": "Win %d gold and %d Star Hearts" % [int(gold.scary), int(hearts.scary)], "icon": "witch"})
+		choices.append({"id": "normal", "title": "Normal trip", "about": "Win %d gold and %d Star Heart%s" % [int(gold.normal), int(hearts.normal), with_friends], "icon": "boat"})
+		choices.append({"id": "scary", "title": "Super scary trip", "about": "Win %d gold and %d Star Hearts%s" % [int(gold.scary), int(hearts.scary), with_friends], "icon": "witch"})
 	if members.values().any(func(m: Dictionary) -> bool: return int(m.get("trips", 0)) >= final):
 		choices.append({"id": "last", "title": "The last battle", "about": "Win it to keep one thing forever", "icon": "star_heart"})
 	for m: Dictionary in members.values():
 		if not m.get("hall", {}).is_empty():
-			choices.append({"id": "hall:%d" % m.id, "title": "Defend %s's hall" % m.name, "about": "Raiders are coming for it! Helpers win %d gold and a Star Heart" % int(gold.helped), "icon": "keep2"})
+			choices.append({"id": "hall:%d" % m.id, "title": "Defend %s's hall" % m.name, "about": "Raiders are coming for it! Helpers win a big gift, %d gold and a Star Heart" % int(gold.helped), "icon": "keep2"})
 		if not m.get("map", {}).is_empty():
-			choices.append({"id": "map:%d" % m.id, "title": "Play %s" % m.map.title, "about": "%s made this island! Win %d gold" % [m.map.maker, int(gold.visit)], "icon": "pic_map"})
+			choices.append({"id": "map:%d" % m.id, "title": "Play %s" % m.map.title, "about": "%s made this island! Win %d gold%s" % [m.map.maker, int(gold.visit), with_friends], "icon": "pic_map"})
 
 
 func _refresh() -> void:

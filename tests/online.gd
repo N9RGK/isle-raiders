@@ -206,6 +206,8 @@ func _expedition() -> void:
 	ann._screen.hud.sail_home.emit()
 	ben._screen.hud.sail_home.emit()
 	await _until("home from the visit", func() -> bool: return ann._screen is HomeScreen and ben._screen is HomeScreen and ann._party.phase == "home")
+	print("gifts: Ann ", ann._campaign.home.gifts, "  Ben ", ben._campaign.home.gifts)
+	ok_or_quit(not ben._campaign.home.gifts.is_empty() and ben._campaign.home.gifts[0].from == "Ann", "Ben has a gift from Ann")
 	ann._party.vote("normal")
 	await create_timer(2.5).timeout
 	ok_or_quit(ann._screen is HomeScreen, "no clock: nobody sails while Ben is building")

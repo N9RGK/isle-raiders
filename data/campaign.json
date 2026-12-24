@@ -5,7 +5,7 @@
   "home_size": 21,
   "start_gold": 30,
   "start_units": ["guard", "archer"],
-  "gold": {"normal": 30, "scary": 50, "last": 80, "lost": 10, "helped": 45, "visit": 15, "held": 10, "alone": 10},
+  "gold": {"normal": 30, "scary": 50, "last": 80, "lost": 10, "helped": 60, "helped_lost": 25, "visit": 30, "friend": 10, "held": 10, "alone": 10},
   "hearts": {"normal": 1, "scary": 2, "last": 2, "helped": 1},
   "give_back": 0.8,
   "move_gold": 5,
@@ -50,5 +50,10 @@
     "lucky_heart": {"name": "Lucky Star Heart", "blurb": "You start with a Star Heart.", "needs": "hearts", "icon": "star_heart"},
     "treasure_chest": {"name": "Treasure chest", "blurb": "You start with 30 more gold.", "needs": "gold", "icon": "chest"}
   },
-  "chest_gold": 30
+  "chest_gold": 30,
+  "most_gifts": 6,
+  "gifts": {
+    "small": ["build:tower", "build:healer", "squad:1", "level:1", "hearts:1"],
+    "big": ["build:arrow_tower", "build:mage_tower", "squad:3", "level:2", "hearts:2"]
+  }
 }

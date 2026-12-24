@@ -131,7 +131,11 @@ func _end_trip() -> void:
 	_reported = true
 	var won := _phase == "won"
 	var said: Array[Dictionary] = []
-	trip_over.emit(_meta.trip, {"built": _built(), "squads": _meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == session.my_id and int(s.sid) > 0), "won": won, "mine": int(_meta.trip.get("owner", 0)) == session.my_id, "alone": _meta.players.size() == 1, "hearts": int(_me().get("hearts", 0))}, said)
+	var owner := int(_meta.trip.get("owner", 0))
+	var others: Array = _meta.players.filter(func(p: Dictionary) -> bool: return int(p.id) != session.my_id)
+	var thanks: Array = others.filter(func(p: Dictionary) -> bool: return int(p.id) == owner)  # whose hall it was, or whoever led the trip
+	var from: Dictionary = (thanks + others)[0] if not others.is_empty() else {}
+	trip_over.emit(_meta.trip, {"friends": others.size(), "from": str(from.get("name", "")), "color": int(from.get("color", -1)), "built": _built(), "squads": _meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == session.my_id and int(s.sid) > 0), "won": won, "mine": owner == session.my_id, "alone": _meta.players.size() == 1, "hearts": int(_me().get("hearts", 0))}, said)
 	hud.hint("")
 	if won:
 		hud.banner("Perfect! Not one house lost!" if int(_meta.houses_lost) == 0 and _meta.trip.kind != "attack" else "Victory!")

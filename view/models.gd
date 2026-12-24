@@ -81,6 +81,7 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"my_boat": _my_boat(k)
 			"star_heart": _star_heart(k)
 			"chest": _chest(k)
+			"gift": _gift(k)
 			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends", "pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map", "pic_heart", "pic_bow", "pic_staff": _picture(k, parts[0])
 			"boat": _boat(k)
 			"tree": _tree(k)
@@ -308,6 +309,17 @@ static func _picture(k: MeshKit, what: String) -> void:
 				k.cone(0.09, 0.045, 0.24, at + Vector3(0, 0.12, 0), MeshKit.TINT, 10)
 				k.ball(0.065, at + Vector3(0, 0.3, 0), Palette.SKIN, Vector3.ONE, 10)
 				k.cone(0.075, 0.03, 0.07, at + Vector3(0, 0.355, 0), Palette.STEEL, 10)
+
+
+## What a friend you helped sends home: a box with a big golden bow.
+static func _gift(k: MeshKit) -> void:
+	k.box(Vector3(0.5, 0.36, 0.5), Vector3(0, 0.18, 0), Palette.player(0))
+	k.box(Vector3(0.56, 0.1, 0.56), Vector3(0, 0.41, 0), Palette.player(0).lightened(0.12))
+	k.box(Vector3(0.12, 0.48, 0.58), Vector3(0, 0.24, 0), Palette.GOLD)
+	k.box(Vector3(0.58, 0.48, 0.12), Vector3(0, 0.24, 0), Palette.GOLD)
+	for side: float in [-1.0, 1.0]:
+		k.box(Vector3(0.2, 0.15, 0.1), Vector3(side * 0.13, 0.54, 0), Palette.GOLD)
+	k.box(Vector3(0.1, 0.12, 0.13), Vector3(0, 0.53, 0), Palette.GOLD.darkened(0.12))
 
 
 static func _chest(k: MeshKit) -> void:

@@ -56,6 +56,7 @@ func _init() -> void:
 	_test_walled_in_house()
 	_test_campaign()
 	_test_lasting_squads()
+	_test_gifts()
 	_test_corner_steps()
 	_test_home_keeps()
 	_test_campaign_battles()
@@ -829,7 +830,7 @@ func _test_family_islands() -> void:
 	var gold := int(c.home.gold)
 	var visit := c.visit_setup(m)
 	c.finish(visit.trip, {"won": true})
-	ok(int(c.home.gold) == gold + 15 and int(c.home.trips) == 0, "visiting pays a little and uses no trip")
+	ok(int(c.home.gold) == gold + 30 and int(c.home.trips) == 0, "visiting pays a little and uses no trip")
 
 
 func _test_bosses() -> void:
@@ -1287,7 +1288,54 @@ func _test_campaign() -> void:
 	c.finish(c.attack_setup().trip, {"won": true, "mine": true, "alone": true})
 	ok(c.level_of("keep") == 2 and c.home.gold == 80 and c.home.hearts == 0, "a won one builds it")
 	c.finish(c.attack_setup().trip, {"won": true, "mine": false})
-	ok(c.level_of("keep") == 2 and c.home.gold == 80 + 45 and c.home.hearts == 1, "helpers go home with gold")
+	ok(c.level_of("keep") == 2 and c.home.gold == 80 + 60 and c.home.hearts == 1, "helpers go home with gold")
+
+
+## Helping is the best deal there is: whoever helps picks a gift (2026-12-24).
+func _test_gifts() -> void:
+	var c := _campaign()
+	var gold: int = c.home.gold
+	c.finish(c.trip_setup("normal").trip, {"won": true, "friends": 0})
+	ok(c.home.gifts.is_empty() and c.home.gold == gold + 30, "alone: gold")
+	gold = c.home.gold
+	c.finish(c.attack_setup().trip, {"won": true, "mine": false, "friends": 2, "from": "Maddie", "color": 3})
+	ok(c.home.gold == gold + 60 + 20 and c.home.gifts.size() == 1 and c.home.gifts[0].big and c.home.gifts[0].picks.size() == 3, "helping: more gold and a big gift: %s" % [c.home.gifts])
+	c.finish({"kind": "trip", "island": "cove", "danger": "normal"}, {"won": true, "friends": 1, "from": "James"})
+	c.finish({"kind": "trip", "island": "cove", "danger": "normal"}, {"won": false, "friends": 1})
+	ok(c.home.gifts.size() == 2 and not c.home.gifts[1].big, "a trip together: a small one, for a win")
+	c.home.buildings[0].kind = "keep1"
+	c.home.gold = 200
+	c.home.hearts = 2
+	c.finish(c.attack_setup().trip, {"won": true, "mine": true, "friends": 1, "from": "James"})
+	ok(c.home.gifts.size() == 2 and c.level_of("keep") == 2, "whose hall it was gets the hall")
+	for id: String in c.book.gifts.small + c.book.gifts.big:
+		var card := c.gift_card(id)
+		ok(str(card.name) != "" and str(card.about) != "", "a card for %s" % id)
+	ok(c.open_gift("hearts:99") == "" and c.home.gifts.size() == 2, "only what is on offer")
+	c.home.gifts[0].picks = ["build:arrow_tower", "squad:3", "level:2"]
+	ok(c.open_gift("build:arrow_tower") != "" and c.shop().arrow_tower == 0, "a tower to place")
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and JSON.stringify([again.home.gifts, again.home.stock]) == JSON.stringify([c.home.gifts, c.home.stock]), "gifts are saved")
+	gold = c.home.gold
+	var spot := _home_build(c, "arrow_tower")
+	ok(c.at(spot).by == "Maddie" and c.home.gold == gold and not c.shop().has("arrow_tower") and c.worth_at(spot).gold == 1, "it stands there with her name on it")
+	c.home.gifts = [{"from": "x", "color": 1, "big": true, "picks": ["squad:3"]}, {"from": "x", "color": 1, "big": true, "picks": ["level:2"]}, {"from": "x", "color": 1, "big": true, "picks": ["hearts:2"]}]
+	var many: int = c.home.squads.size()
+	c.open_gift("squad:3")
+	ok(c.home.squads.size() == many + 1 and c.home.squads.any(func(s: Dictionary) -> bool: return s.level == 3 and s.deeds == 35), "a good squad")
+	var best: int = c.boat_squads()[0].level
+	c.open_gift("level:2")
+	ok(c.boat_squads()[0].level == best + 2, "training")
+	var hearts: int = c.home.hearts
+	c.open_gift("hearts:2")
+	ok(c.home.hearts == hearts + 2 and c.home.gifts.is_empty(), "Star Hearts")
+	for i in 9:
+		c._add_gift("x", 0, false)
+	ok(c.home.gifts.size() == 6, "a pile has an end")
+	var bad: Dictionary = c.to_dict().duplicate(true)
+	bad.home.gifts = ["junk", {"picks": ["build:keep3"]}, {"picks": [4]}]
+	bad.home.stock = [{"kind": "keep3"}, {"kind": 7}, "junk"]
+	ok(again.from_dict(bad) and again.home.gifts.is_empty() and again.home.stock.is_empty(), "no made-up gifts")
 
 
 func _test_lasting_squads() -> void:

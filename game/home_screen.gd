@@ -89,6 +89,16 @@ func _ready() -> void:
 			_arrive()
 			hud.banner("A new island!")
 			sfx.play("win", -6.0))
+	hud.gift_picked.connect(func(id: String) -> void:
+		var news := campaign.open_gift(id)
+		if news == "":
+			return
+		_done("win")
+		if id.begins_with("build:"):
+			_pick_tool(id.get_slice(":", 1))
+		elif not campaign.home.gifts.is_empty():
+			hud.show_gift(campaign)
+		hud.toast(news, 4.0))
 	hud.keep_going.connect(func() -> void:
 		campaign.keep_going()
 		_done("tap"))
@@ -123,6 +133,8 @@ func _arrive() -> void:
 	_refresh()
 	if campaign.home.won:
 		hud.show_offer(campaign)
+	elif not campaign.home.gifts.is_empty():
+		hud.show_gift(campaign)
 	elif int(campaign.home.trips) == 0 and campaign.home.buildings.size() == 1:
 		hud.hint("This is your island. Build a gold mine or a farm, then sound the horn")
 
@@ -227,7 +239,7 @@ func _on_tile(tile: int) -> void:
 			_say(why, "")
 			return
 		world.effects.puff(world.terrain.tile_top(tile), Palette.CHALK, 9, 0.17)
-		if campaign.shop().get(kind, 9999) > int(campaign.home.gold) or campaign.main_of(kind) != "":
+		if not campaign.shop().has(kind) or campaign.shop()[kind] > int(campaign.home.gold) or campaign.main_of(kind) != "":
 			_pick_tool("")
 		if kind == "slope":
 			world.show_island(campaign.island(), 0)

@@ -20,6 +20,7 @@ signal join_found(code: String, into_battle: bool)
 signal friend_found
 signal keep(id: String)
 signal keep_going
+signal gift_picked(id: String)
 signal restore(code: String)
 
 var _root := Control.new()
@@ -234,11 +235,23 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 		show_roster()
 	_empty(_bar)
 	_tools.clear()
+	if not c.home.gifts.is_empty() and c.home.stock.is_empty():  # one thing at a time, and the bar has only so much room
+		var open := UiKit.button("Gift", func() -> void: show_gift(_campaign), true)
+		open.icon = _portrait("gift")
+		open.expand_icon = true
+		open.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		open.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		open.custom_minimum_size = Vector2(84, 112)
+		open.add_theme_constant_override("icon_max_width", 76)
+		_bar.add_child(open)
 	var shop := c.shop()
-	for kind: String in shop:
+	var given: Array = c.home.stock.map(func(s: Dictionary) -> String: return s.kind)
+	given = given.filter(func(k: String) -> bool: return c.book.everyday.has(k) or k == given.filter(func(o: String) -> bool: return not c.book.everyday.has(o))[0])
+	var order: Array = given + shop.keys().filter(func(k: String) -> bool: return not k in given and (c.book.everyday.has(k) or shop[k] > 0))  # what is free comes first
+	for kind: String in _once(order):
 		var price := int(shop[kind])
 		var spec: Dictionary = c.data.buildings.get(kind, {"name": "Slope", "blurb": "A way up a hill."})
-		var b := UiKit.button("%s  %d" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine").replace("Healer's hut", "Healer"), price], func() -> void: pass)
+		var b := UiKit.button("%s  %s" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine").replace("Healer's hut", "Healer").replace(" tower", ""), "free" if price == 0 else str(price)], func() -> void: pass)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(kind == tool)
 		b.icon = _portrait(kind if kind != "slope" else "pic_slope")
@@ -257,6 +270,14 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 			tool_picked.emit(kind if on else ""))
 		_bar.add_child(b)
 		_tools[kind] = b
+
+
+static func _once(list: Array) -> Array:
+	var out: Array = []
+	for one: Variant in list:
+		if not one in out:
+			out.append(one)
+	return out
 
 
 func _squad_card(c: CoreCampaign, one: Dictionary, color: int) -> Button:
@@ -627,6 +648,21 @@ func show_offer(c: CoreCampaign) -> void:
 	_choice(stack, "Not yet: stay on this island", func() -> void:
 		close_card()
 		keep_going.emit())
+
+
+## A gift from whoever you helped: pick one of three.
+func show_gift(c: CoreCampaign) -> void:
+	if c.home.gifts.is_empty():
+		return
+	var gift: Dictionary = c.home.gifts[0]
+	var stack := _open_card("%s from %s!" % ["A big gift" if gift.big else "A gift", gift.from], "Thank you for your help. Pick one:")
+	var row := _row(stack)
+	for id: String in gift.picks:
+		var card := c.gift_card(id)
+		row.add_child(UiKit.picture_card(_portrait(str(card.icon), maxi(0, Menu.saved_color())), str(card.name), str(card.about), func() -> void:
+			close_card()
+			gift_picked.emit(id)))
+	_choice(stack, "Later", close_card)
 
 
 func _show_treasures() -> void:

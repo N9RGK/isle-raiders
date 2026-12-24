@@ -27,7 +27,7 @@ func begun() -> bool:
 ## A fresh island, with whatever your keepsakes give you.
 func start(seed_value: int) -> void:
 	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0,
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": []}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "next_gift": 0, "gifts": [], "stock": []}
 	home.slopes = _fresh_slopes(home)
 	for kind: String in book.start_units:
 		home.units[kind] = 1
@@ -334,7 +334,115 @@ func shop() -> Dictionary:
 	for kind: String in book.everyday:
 		out[kind] = int(book.everyday[kind])
 	out.slope = int(book.slope_gold)
+	for one: Dictionary in home.stock:
+		out[one.kind] = 0
 	return out
+
+
+# ---------------------------------------------------------------- gifts from friends
+
+## Whoever helps win a battle picks one of three gifts at home. home.gifts: [{from, color, big, picks: [id]}], oldest first.
+## home.stock: [{kind, by, color}] is what was picked and still has to be placed, for nothing.
+## A gift's id is what:how, see gifts in campaign.json: build:kind, squad:level, level:how many, hearts:how many.
+func _add_gift(from: String, color: int, big: bool) -> void:
+	if home.gifts.size() >= int(book.most_gifts):
+		home.gold += int(book.gold.friend)
+		return
+	var picks: Array = book.gifts["big" if big else "small"].filter(_useful)
+	var rng := CoreRng.new(_roll(41) + int(home.gifts.size()) * 101 + int(home.next_gift) * 7919)
+	home.next_gift = int(home.next_gift) + 1
+	while picks.size() > 3:
+		picks.remove_at(rng.below(picks.size()))
+	home.gifts.append({"from": from.left(16), "color": clampi(color, -1, 20), "big": big, "picks": picks})
+
+
+func _useful(id: String) -> bool:
+	match id.get_slice(":", 0):
+		"build": return id != "build:healer" or not (has_healer() or home.stock.any(func(s: Dictionary) -> bool: return s.kind == "healer"))
+		"squad": return home.squads.size() < int(book.most_squads)
+		"level": return home.squads.any(func(s: Dictionary) -> bool: return int(s.level) <= data.rules.rank_deeds.size())
+	return true
+
+
+## The kind of squad a gift brings: a new one if there is one to learn, else whatever you have fewest of.
+func _gift_unit() -> String:
+	if not home.units.has("spear"):
+		return "spear"
+	var kinds: Array = home.units.keys()
+	var many := func(kind: String) -> int: return home.squads.filter(func(s: Dictionary) -> bool: return s.kind == kind).size()
+	kinds.sort_custom(func(a: String, b: String) -> bool: return many.call(a) < many.call(b) or (many.call(a) == many.call(b) and a < b))
+	return kinds[0]
+
+
+## Who gains from a gift of levels: the squads on the boat, or everyone if the boat is empty.
+func _gift_pupils() -> Array:
+	var able := func(s: Dictionary) -> bool: return int(s.level) <= data.rules.rank_deeds.size()
+	var aboard := boat_squads().filter(able)
+	return aboard if not aboard.is_empty() else home.squads.filter(able)
+
+
+## For the card: {icon, name, about}.
+func gift_card(id: String) -> Dictionary:
+	var what := id.get_slice(":", 0)
+	var how := id.get_slice(":", 1)
+	match what:
+		"build": return {"icon": how, "name": str(data.buildings[how].name), "about": "Put it on your island, free."}
+		"squad":
+			var unit := _gift_unit()
+			return {"icon": unit, "name": str(data.units[unit].name), "about": "A %ssquad, level %s, yours for good." % ["" if home.units.has(unit) else "new kind of ", how]}
+		"level": return {"icon": _gift_pupils()[0].kind if not _gift_pupils().is_empty() else "guard", "name": "Training", "about": "%s: %s up!" % [" and ".join(_gift_pupils().map(func(s: Dictionary) -> String: return s.name)), "one level" if how == "1" else how + " levels"]}
+	return {"icon": "star_heart", "name": "%s Star Heart%s" % [how, "" if how == "1" else "s"], "about": "For your grandest buildings."}
+
+
+## Opens the oldest gift. Returns what happened, to say out loud, or "" when that was not on offer.
+func open_gift(id: String) -> String:
+	if home.gifts.is_empty() or not id in home.gifts[0].picks:
+		return ""
+	var gift: Dictionary = home.gifts.pop_front()
+	var how := id.get_slice(":", 1)
+	match id.get_slice(":", 0):
+		"build":
+			home.stock.append({"kind": how, "by": gift.from, "color": gift.color})
+			return "Tap a spot for your %s" % str(data.buildings[how].name).to_lower()
+		"squad":
+			var unit := _gift_unit()
+			home.units[unit] = maxi(1, int(home.units.get(unit, 0)))
+			var s := _add_squad(unit)
+			if s.is_empty():
+				home.gold += int(book.squad_gold)
+				return "No beds left: %d gold instead" % int(book.squad_gold)
+			_raise(s, int(how) - 1)
+			fill_boat()
+			return "%s and the %s join you!" % [s.name, str(data.units[unit].name).to_lower()]
+		"level":
+			var pupils := _gift_pupils()
+			for s: Dictionary in pupils:
+				_raise(s, int(how))
+			return "%s trained hard!" % " and ".join(pupils.map(func(s: Dictionary) -> String: return s.name))
+	home.hearts += int(how)
+	home.hearts_won += int(how)
+	return "%s Star Heart%s for you" % [how, "" if how == "1" else "s"]
+
+
+func _raise(s: Dictionary, levels: int) -> void:
+	s.level = clampi(int(s.level) + levels, 1, data.rules.rank_deeds.size() + 1)
+	if int(s.level) > 1:
+		s.deeds = maxi(int(s.deeds), int(data.rules.rank_deeds[int(s.level) - 2]))
+
+
+func _good_gifts(h: Dictionary) -> void:
+	home.next_gift = clampi(_number(h.get("next_gift"), 0), 0, 99999)
+	home.gifts = []
+	home.stock = []
+	for g: Variant in (h.gifts if h.get("gifts") is Array else []):
+		if g is Dictionary and g.get("picks") is Array and home.gifts.size() < int(book.most_gifts):
+			var big: bool = g.get("big") == true
+			var picks: Array = g.picks.filter(func(id: Variant) -> bool: return id in book.gifts["big" if big else "small"])
+			if not picks.is_empty():
+				home.gifts.append({"from": str(g.get("from", "")).left(16), "color": clampi(_number(g.get("color"), -1), -1, 20), "big": big, "picks": picks.slice(0, 3)})
+	for s: Variant in (h.stock if h.get("stock") is Array else []):
+		if s is Dictionary and s.get("kind") is String and data.buildings.has(s.kind) and _may_stay(s.kind) and home.stock.size() < 50:
+			home.stock.append({"kind": s.kind, "by": str(s.get("by", "")).left(16), "color": clampi(_number(s.get("color"), -1), -1, 20)})
 
 
 func build(sim: CoreSim, kind: String, tile: int) -> String:
@@ -350,6 +458,11 @@ func build(sim: CoreSim, kind: String, tile: int) -> String:
 	if kind == "slope":
 		home.slopes.append(_slope_for(sim, tile))
 		return ""
+	for one: Dictionary in home.stock:
+		if one.kind == kind:
+			home.stock.erase(one)
+			home.buildings.append({"kind": kind, "tile": tile, "by": one.by, "color": one.color, "free": true})
+			return ""
 	home.buildings.append({"kind": kind, "tile": tile})
 	return ""
 
@@ -601,7 +714,8 @@ func attack_setup() -> Dictionary:
 
 # ---------------------------------------------------------------- battles: what comes of them
 
-## trip: meta.trip of the battle. facts: {won, mine (my own hall, for an attack), alone, hearts (Star Hearts still in my pocket)}.
+## trip: meta.trip of the battle. facts: {won, mine (my own hall, for an attack), alone, hearts (Star Hearts still in my pocket),
+## friends (how many fought beside me), from and color (who the thanks come from)}.
 ## Changes the campaign and returns what happened, each with a picture: [{icon, text}].
 func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 	var said: Array[Dictionary] = []
@@ -610,7 +724,7 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 	var found := clampi(int(facts.get("hearts", 0)), 0, 2)
 	if str(trip.get("kind")) == "attack":
 		if not facts.get("mine", false):
-			home.gold += int(book.gold.helped) if won else int(book.gold.lost)
+			home.gold += int(book.gold.helped) if won else int(book.gold.helped_lost)
 			found += int(book.hearts.helped) if won else 0
 			said.append({"icon": "keep1", "text": "Thank you for helping!"})
 		elif won:
@@ -654,11 +768,19 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 			home.trips = mini(int(home.trips) + 1, int(book.trips) - 1)
 		var cottages: int = home.buildings.filter(func(b: Dictionary) -> bool: return b.kind == "cottage").size()
 		home.gold += cottages * int(book.cottage_gold)
+	var friends := clampi(_number(facts.get("friends"), 0), 0, 7)
+	if won and friends > 0:
+		home.gold += friends * int(book.gold.friend)
+		var helped: bool = str(trip.get("kind")) == "attack"
+		if not (helped and facts.get("mine", false)):  # whoever's hall it was has a better hall
+			var from := str(facts.get("from", "a friend"))
+			_add_gift(from, _number(facts.get("color"), -1), helped)
+			said.push_front({"icon": "gift", "text": "A %sgift from %s! Open it at home" % ["big " if helped else "", from]})
 	said.append_array(_come_home(facts.squads if facts.get("squads") is Array else []))
 	home.hearts += found
 	home.hearts_won += found
 	if home.gold > before:
-		said.append({"icon": "chest", "text": "%d gold" % (int(home.gold) - before)})
+		said.append({"icon": "chest", "text": "%d gold%s" % [int(home.gold) - before, ", %d of it for teamwork" % (friends * int(book.gold.friend)) if won and friends > 0 else ""]})
 	if found > 0:
 		said.append({"icon": "star_heart", "text": "%d Star Heart%s" % [found, "" if found == 1 else "s"]})
 	return said
@@ -763,6 +885,7 @@ func from_dict(d: Dictionary) -> bool:
 	fresh.slopes = _good_slopes(h.get("slopes"), fresh)
 	home = fresh
 	_good_squads(h)
+	_good_gifts(h)
 	forever = {"version": 1, "keepsakes": keeps}
 	if h.get("offer") is Array:
 		home.offer = h.offer.filter(func(id: Variant) -> bool: return book.keepsakes.has(id))

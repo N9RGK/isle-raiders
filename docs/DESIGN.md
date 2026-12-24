@@ -85,7 +85,7 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
   quick game with buttons that did nothing). The two games now tell each other directly; a guest the host never heard says hello again; and
   whoever still has no island after 12 seconds is sent home with a reason.
 - **Short ways up** (2026-12-24: "things are taking the long way around"). Bigger islands had as few slopes as small ones. Now a slope is added
-  wherever the top of a cliff is more than 7 steps' walk away (`CoreIsland.add_shortcuts`). Home islands keep theirs in the save (`slopes`),
+  wherever the top of a cliff is more than 9 steps' walk away (7 at first; "slightly fewer ramps", same day) (`CoreIsland.add_shortcuts`). Home islands keep theirs in the save (`slopes`),
   never under a building.
 - **Every campaign battle pays everyone in it,** however they got there, and Leave after a battle goes to your island, not the menu.
 - **Ten waves with bosses** (2026-12-24: "four is still too short"). Quick games and trips have ten waves; defending a hall has six, then eight. Every

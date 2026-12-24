@@ -147,7 +147,12 @@ Today squad levels, upgrade cards and the forge do nearly the same thing, and th
 - **What anyone builds while defending a home island stays there,** win or lose, with a flag in the color of whoever built it. Dan: little kids
   "should be getting a big boost" from friends who are good at building. Your own buildings stay too, and yours are never lost.
 - Gifts can be upgraded and taken down, but are worth 1 gold, or friends could build money.
-- Helpers win 45 gold and a Star Heart. Helping should be a better deal than going off alone.
+- **Helping is the best-paid thing there is** (Dan, 2026-12-24: "going and helping and being a part of the team should be more valuable"). Built in 0.12:
+  - Helping to save a friend's hall: 60 gold, a Star Heart, and a **big gift**. If the hall falls: 25 gold.
+  - Any trip or map won together: 10 more gold for each friend who was there, and a **gift** for everyone.
+  - A gift is opened at home: pick one of three. A tower or a healer's hut to place for free (it stands there with the friend's name on it), a new squad,
+    levels for your squads, or Star Hearts. Lists in `campaign.json` under `gifts`. Up to six wait for you; none is lost by saying "later".
+  - Going alone pays gold and hearts as before, and no gift.
 
 ### Wishes from 2026-12-24, for later
 
@@ -167,6 +172,8 @@ stone, more house tiers below the castle with archers (stone, spikes, two floors
 
 ## Making islands (built in 0.8.0)
 
+- **Squad size** (Dan: "fine at the moment, just a thought"): since "More friends" became a team card, squads fill up far beyond the five we planned, more so with
+  many players. If it gets too crowded: take it more rarely, or have it make soldiers better instead of more.
 - "Make an island" on the home screen and in the menu. Brushes: land, water, hill, high hill, slope, house, villagers. Undo, a big brush, two
   fingers (or the right mouse button) to turn.
 - **Small kids can't get stuck:** "Fix it for me" makes any scribble playable, and changes as little as it can.

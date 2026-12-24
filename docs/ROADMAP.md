@@ -34,6 +34,8 @@ slopes at home; gold and Star Hearts in plain sight; better rewards for helpers;
 **Done, 0.11:** squads that last with named leaders, the roster, resting and the healer, your boat on the beach, corner gaps at cliffs, a page that
 retries loading.
 
+**Done, 0.12:** helping pays best: gifts to pick at home, team gold.
+
 **Next** (design in `CAMPAIGN.md`; order set by Dan 2026-12-24: new things to play before polish)
 
 1. **Unlock by unlock,** the same at home and away, together with **more islands**: mage college, sheep island, siege engineer.
