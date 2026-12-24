@@ -58,6 +58,8 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
   Upgrading it draws an attack aimed at it. Mines, farms, nests and the rest are built in peace.
   A pop-up warns first; then choose help horn or alone. Win: finished. Lose: the hall keeps its old level *(suggested)*, try again.
   What a bigger hall gives is open; suggested: other buildings can be upgraded only as high as the hall.
+- **Rebuild anything for a modest cost** (2026-12-23). Whatever unique thing it took (Star Heart, dragon egg) **always comes back
+  in full.** A wrong choice must never be able to ruin an island.
 - Alone pays a small bonus. Helpers earn resources for their own islands.
 
 ### Choices and flavor
@@ -191,7 +193,7 @@ No limit on how many you use in one battle: you get all the rewards.
 
 0. How long is a season, and is the prize a skin or a buff? What are the first sets? Is a campaign
    shared, so everyone gets the same mix (suggested: yes)?
-1. Can you knock down a big building and swap it, and what do you get back?
+1. *(answered: rebuild anything, see Home island)*
 2. What does losing an expedition cost?
 3. Can one player sail alone?
 4. What happens when one kid is far ahead?
