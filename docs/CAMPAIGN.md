@@ -120,6 +120,17 @@ only arrows and mage towers can hurt her; under-upgraded players are meant to lo
 - You bring the boat you built. Weapons fire while circling. Tap a beach to land; until then you circle. Their towers shoot back.
 - The landed boat stays put and acts as a tower. A sunk boat breaks up and a rowboat carries on to the beach.
 
+### Upgrading the ship (2026-12-23)
+
+Everyone starts with a rowboat. The family's idea is a chain of quest islands, leaning toward one per ship upgrade, each opened by the last:
+
+1. **Rescue the shipwright:** break in and bring him back to the beach. He moves to your island *(suggested reward: a sailing ship)*.
+2. **Defend the lumber camp** until the wood is loaded *(suggested: a bigger ship that carries a tower)*.
+3. **Guard the shipyard** while your ship is half built *(suggested: a warship whose weapons fire while circling)*.
+
+Quest 1 needs a rescue goal (reach someone, then escort them), which battles do not have yet; 2 and 3 are defenses with something other
+than houses to protect, like the hall in an attack. Open: does everyone who came get the upgrade (suggested: yes)?
+
 ## Squads and walls
 
 - Squads start smaller than nine and grow with upgrades and the farm. Pick units before a trip from what you have unlocked:

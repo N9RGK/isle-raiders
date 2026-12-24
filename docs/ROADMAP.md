@@ -28,7 +28,7 @@ raiders, brutes and captains, self-FOOMing dragons, Join links for the site's lo
    that it can be played; "Play it now"; a name and a code to share; saved islands join a family pool the horn can pick from, with
    the maker's name shown on landing. `CoreIsland.to_dict` already holds everything. Reshaping the home island comes later, for gold.
 3. The first big upgrades with their own islands and quests; then the rest of the list.
-4. Boats: circling, landing, storming the raider camp.
+4. Boats: circling, landing, storming the raider camp, and the shipwright, lumber camp and shipyard quests that upgrade your ship.
 5. Dragon chain, heroes, the other scary islands.
 
 Alongside: the art upgrade, seasons, and **the site's networking library** (step 2 of `docs/porting.md` in julicher-games): games
