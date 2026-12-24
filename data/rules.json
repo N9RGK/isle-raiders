@@ -25,6 +25,7 @@
   "no_house_lost_bonus": 4,
   "early_wave_bonus": 6,
   "sell_share": 0.5,
+  "kick_minutes": 15,
   "wave_score": 100,
   "safe_wave_score": 50,
   "own_house_saved": 1.5,

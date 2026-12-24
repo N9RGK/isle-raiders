@@ -73,7 +73,8 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
   2026-12-23, so friends guard each other). Halving happens once, however many fall. With nobody else to pay (playing
   alone, or everyone in one house) the owners pay. A house nobody flagged costs no one.
 - Score: 100 a wave, 50 more if every house stands.
-- Sell anything you built for half its cost. Only the builder can sell. Houses can't be sold.
+- Anyone can sell any building for half its cost (changed 2026-12-23). The supplies go to its builder. Houses can't be sold.
+- **Kick:** the host can take a player out for 15 minutes (`kick_minutes`). Their squads stay for anyone to lead.
 - Gear is shared. Bows help all archers, arrow and crossbow towers; magic helps all mage, crystal and dragon towers and FOOMs.
 - **Going on is a vote.** After a win, more than half must want to stay; a tie sails on. Once staying, or after a loss, a vote for
   a new island can be called at any time.

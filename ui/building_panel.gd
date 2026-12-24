@@ -59,6 +59,7 @@ static func open_upgrades(kind: String, hearts: int) -> Array:
 
 
 var alone := false  # nobody else is playing
+var builder := ""  # the friend who built this, "" if it was me or someone gone
 var friends_here: Array = []  # names of friends whose house this is
 
 ## building: its entry in meta.buildings. me: my entry in meta.players.
@@ -68,7 +69,7 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 	tile = int(building.tile)
 	visible = true
 	# Rebuild only when something changed, so a tap never lands on a button that is being replaced.
-	var now := str([building.kind, building.bonus, me.get("supplies"), me.get("gear"), me.get("hearts"), building.repair, building.sell, building.owner, me.get("house"), me.get("house_lost"), _sure, alone, friends_here, squads.map(func(s: Dictionary) -> Array: return [s.id, s.kind, s.count > 0])])
+	var now := str([building.kind, building.bonus, me.get("supplies"), me.get("gear"), me.get("hearts"), building.repair, building.sell, building.owner, me.get("house"), me.get("house_lost"), _sure, alone, builder, friends_here, squads.map(func(s: Dictionary) -> Array: return [s.id, s.kind, s.count > 0])])
 	if now == _shown:
 		return
 	_shown = now
@@ -120,13 +121,13 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 			func() -> void: upgrade_picked.emit(kind))
 	if spec.family == "forge":
 		_show_gear(me, supplies)
-	if spec.family != "house" and int(building.owner) == int(me.get("id", -1)):
+	if spec.family != "house":
 		var back := int(building.sell)
 		if _sure:
-			_small_offer("Yes, sell it", "+%d supplies" % back, true, "It will be gone.", func() -> void: sell_picked.emit())
+			_small_offer("Yes, sell it", "+%d supplies%s" % [back, " for " + builder if builder != "" else ""], true, "It will be gone.", func() -> void: sell_picked.emit())
 		else:
 			var same := building
-			_small_offer("Sell", "+%d supplies" % back, true, "You get back half of what it cost, less if it is damaged.", func() -> void:
+			_small_offer("Sell", "+%d supplies%s" % [back, " for " + builder if builder != "" else ""], true, "Half of what it cost goes back to whoever built it, less if it is damaged.", func() -> void:
 				_sure = true
 				show_for(same, me, squads))
 	if spec.family != "forge" and spec.upgrades.is_empty() and not spec.has("trains"):

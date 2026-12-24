@@ -74,6 +74,11 @@ func join_code(code: String, player_name: String) -> void:
 	_control({"t": "join", "code": code.strip_edges().to_upper(), "name": player_name})
 
 
+## Host only: puts someone out of the room.
+func kick(id: int) -> void:
+	_control({"t": "kick", "id": id})
+
+
 func send(to: int, bytes: PackedByteArray) -> void:
 	if not is_open():
 		return
@@ -125,4 +130,4 @@ func _on_control(text: String) -> void:
 		"leave": peer_left.emit(int(m.id))
 		"owner": host_changed.emit(int(m.id))
 		"error": refused.emit(str(m.code))
-		"closed": lost.emit("the room closed")
+		"closed": lost.emit("the host took you out of the game" if str(m.get("why")) == "kicked" else "the room closed")

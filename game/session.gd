@@ -13,8 +13,9 @@ signal notice(text: String)
 signal ended(why: String)
 signal room_ready(code: String)
 
-enum Msg { HELLO = 1, FULL = 2, META = 3, SNAP = 4, EVENTS = 5, CMD = 6, NOTICE = 7 }
+enum Msg { HELLO = 1, FULL = 2, META = 3, SNAP = 4, EVENTS = 5, CMD = 6, NOTICE = 7, BYE = 8 }
 
+const KICKED := "user://kicked.cfg"  # device id -> when they may come back, in seconds since 1970
 const TICKS_PER_SNAPSHOT := 2
 
 var my_id := 0
@@ -26,6 +27,8 @@ var speed := 1.0  # tests use this to hurry
 
 var _net: Meetpoint
 var _host_id := 0
+var _devices := {}  # host only: player id -> the id of their browser, to know them again after a kick
+var _over := false
 var _has_island := false  # a guest ignores everything until the island itself has arrived
 var _clock := 0.0
 var _sent_meta := -1
@@ -58,8 +61,43 @@ func join_online(net: Meetpoint, code: String, player_name: String) -> void:
 		my_id = you
 		_host_id = host
 		room_ready.emit(room_code)
-		_send(_host_id, Msg.HELLO, {"name": my_name, "color": my_color}))
+		_send(_host_id, Msg.HELLO, {"name": my_name, "color": my_color, "device": Menu.device_id()}))
 	_net.join_code(code, player_name)
+
+
+func _end(why: String) -> void:
+	if not _over:  # a kick arrives twice, once from the host and once from the relay
+		_over = true
+		ended.emit(why)
+
+
+## Host only. They can't come back for kick_minutes, not even to a new game started on this computer.
+func kick(id: int) -> void:
+	if not hosting or id == my_id or not sim.players.has(id):
+		return
+	var minutes := int(GameData.all().rules.kick_minutes)
+	var f := ConfigFile.new()
+	f.load(KICKED)
+	f.set_value("until", _devices.get(id, "?"), int(Time.get_unix_time_from_system()) + minutes * 60)
+	f.save(KICKED)
+	var who := str(sim.players[id].name)
+	sim.remove_player(id)
+	_turn_away(id, minutes)
+	notice.emit("%s is out for %d minutes" % [who, minutes])
+	_maybe_sail.call_deferred()
+
+
+func _turn_away(id: int, minutes: int) -> void:
+	_send(id, Msg.BYE, {"text": "The host took you out of the game. You can come back in %s." % ("a minute" if minutes <= 1 else "%d minutes" % minutes)})
+	_net.kick(id)
+
+
+## Minutes until this browser may join again, 0 for right now.
+static func minutes_out(device: String) -> int:
+	var f := ConfigFile.new()
+	if f.load(KICKED) != OK:
+		return 0
+	return maxi(0, ceili((int(f.get_value("until", device, 0)) - Time.get_unix_time_from_system()) / 60.0))
 
 
 func _wire() -> void:
@@ -67,11 +105,11 @@ func _wire() -> void:
 	_net.peer_left.connect(_on_left)
 	_net.host_changed.connect(func(_id: int) -> void:
 		if not hosting:
-			ended.emit("The host left the game."))
-	_net.lost.connect(func(why: String) -> void: ended.emit("Sorry, %s." % why))
+			_end("The host left the game."))
+	_net.lost.connect(func(why: String) -> void: _end("Sorry, %s." % why))
 	_net.refused.connect(func(code: String) -> void:
 		if sim == null:
-			ended.emit({"no-room": "No game has that code.", "full": "That game is full."}.get(code, "The server said: " + code)))
+			_end({"no-room": "No game has that code.", "full": "That game is full."}.get(code, "The server said: " + code)))
 
 
 func _exit_tree() -> void:
@@ -177,6 +215,11 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 	var d: Dictionary = json.data
 	if hosting:
 		if type == Msg.HELLO and sim != null and not sim.players.has(from):
+			var device := str(d.get("device", "?")).validate_filename().left(40)
+			if minutes_out(device) > 0:
+				_turn_away(from, minutes_out(device))
+				return
+			_devices[from] = device
 			sim.add_player(from, str(d.get("name", "Friend")), sim._whole(d.get("color")))
 			_send(from, Msg.FULL, {"island": sim.island.to_dict()})
 			_send(from, Msg.META, sim.meta())
@@ -186,6 +229,9 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 			if why != "":
 				_send(from, Msg.NOTICE, {"text": why})
 			_maybe_sail()
+		return
+	if from == _host_id and type == Msg.BYE:
+		_end(str(d.text))
 		return
 	if from != _host_id or (type != Msg.FULL and not _has_island):
 		return
@@ -204,4 +250,4 @@ func _on_left(id: int) -> void:
 		sim.remove_player(id)
 		_maybe_sail.call_deferred()
 	elif not hosting and id == _host_id:
-		ended.emit("The host left the game.")
+		_end("The host left the game.")

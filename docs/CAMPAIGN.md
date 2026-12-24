@@ -148,9 +148,13 @@ offered two or three of the things they earned and picks one to keep forever. It
 - **Ogre** that walks around the island smashing raiders.
 - **Floating archer platforms** out on the water, for shooting boats on their way in.
 
-Claude's ideas, not decided: a friendly kraken that pulls a boat under now and then (kraken graveyard), a ghost guard where
-fallen soldiers fight on until the wave ends (undead island), a storm lighthouse that slows and strikes boats, and a giant's drum
-that knocks every raider down once a wave.
+Four more, suggested by Claude and approved by the family (2026-12-23):
+
+- **Friendly kraken** that pulls a boat under now and then.
+- **Ghost guard:** fallen soldiers fight on as ghosts until the wave ends.
+- **Storm lighthouse** that slows boats and strikes the lit one with lightning. **Built in the water just off the sand, anywhere
+  around the island,** so building needs shallow-water spots (the archer platforms can use the same ones).
+- **Giant's drum** that knocks every raider down once a wave.
 
 | Upgrade | Island | Quest *(suggested, except the crags)* |
 |---|---|---|

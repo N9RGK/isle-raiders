@@ -119,6 +119,18 @@ func _show_colors() -> void:
 		_show_colors()))
 
 
+## A made-up id that stays with this browser. Only a host sees it, to recognize someone they kicked.
+static func device_id() -> String:
+	var f := ConfigFile.new()
+	f.load("user://player.cfg")
+	var id := str(f.get_value("player", "device", ""))
+	if id == "":
+		id = Crypto.new().generate_random_bytes(8).hex_encode()
+		f.set_value("player", "device", id)
+		f.save("user://player.cfg")
+	return id
+
+
 ## -1 until they pick one.
 static func saved_color() -> int:
 	var f := ConfigFile.new()

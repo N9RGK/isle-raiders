@@ -4,7 +4,7 @@
 //   node tools/play.mjs --open     also opens it here
 // PORT changes the port (default 8090). Needs only Node 18 or later; nothing to install.
 //
-// The relay part speaks the parts of the Meetpoint protocol that the game uses (list, host, join, leave,
+// The relay part speaks the parts of the Meetpoint protocol that the game uses (list, host, join, leave, kick,
 // binary frames), so the same build works here and on games.julicher.net.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -136,6 +136,9 @@ wss.on('connection', (ws, req) => {
       console.log(`${ws.name} joined ${room.name}`);
     } else if (m?.t === 'leave') {
       leave(ws);
+    } else if (m?.t === 'kick') {
+      const out = ws.room && ws.room.host === ws.id && Number(m.id) !== ws.id && ws.room.peers.get(Number(m.id));
+      if (out) { leave(out); say(out, { t: 'closed', why: 'kicked' }); }
     } else if (m?.t === 'ping') {
       say(ws, { t: 'pong', ts: m.ts });
     } else {

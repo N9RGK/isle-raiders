@@ -19,6 +19,7 @@ signal dismount(squad_id: int)
 signal leave
 signal color(index: int)
 signal pause
+signal kick(id: int)
 
 var _root := Control.new()
 var _wave := UiKit.label("", 28)
@@ -36,6 +37,7 @@ var _end_votes := UiKit.label("", 20)
 var _people := VBoxContainer.new()
 var _people_shown := ""
 var _picking := false  # choosing a new color right now
+var _kicking := -1  # the friend whose name the host tapped
 var _pause: Button
 var _paused := PanelContainer.new()
 var _paused_text := UiKit.label("", 22)
@@ -327,7 +329,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 ## Names and scores. Yours has your portrait: tap it to change your color.
 ## Rebuilt only when something changed, or a tap could land just as its button is replaced.
 func _show_people(players: Array) -> void:
-	var now := str([_picking, players.map(func(p: Dictionary) -> Array: return [p.id, p.name, p.color, p.score])])
+	var now := str([_picking, _kicking, players.map(func(p: Dictionary) -> Array: return [p.id, p.name, p.color, p.score])])
 	if now == _people_shown:
 		return
 	_people_shown = now
@@ -349,10 +351,35 @@ func _show_people(players: Array) -> void:
 			var words := _name_tag(text, tint)
 			words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			tag.add_child(words)
+		elif _hosting:
+			tag = HBoxContainer.new()
+			tag.add_child(_name_tag(text, tint))
+			var out := UiKit.button("Kick", func() -> void:
+				_kicking = -1 if _kicking == int(p.id) else int(p.id)
+				_show_people(players))
+			out.add_theme_font_size_override("font_size", 16)
+			out.custom_minimum_size = Vector2(44, 34)
+			tag.add_child(out)
 		else:
 			tag = _name_tag(text, tint)
 		tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_people.add_child(tag)
+		if _hosting and int(p.id) == _kicking and _kicking != _my_id:
+			var ask := PanelContainer.new()
+			ask.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			var asked := VBoxContainer.new()
+			asked.add_child(UiKit.label("Kick %s out for %d minutes?" % [str(p.name), int(GameData.all().rules.kick_minutes)], 19))
+			var choice := HBoxContainer.new()
+			choice.add_child(UiKit.button("Yes, kick", func() -> void:
+				var id := _kicking
+				_kicking = -1
+				kick.emit(id)))
+			choice.add_child(UiKit.button("No", func() -> void:
+				_kicking = -1
+				_show_people(players)))
+			asked.add_child(choice)
+			ask.add_child(asked)
+			_people.add_child(ask)
 		if int(p.id) == _my_id and _picking:
 			var card := PanelContainer.new()
 			card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

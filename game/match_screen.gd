@@ -50,6 +50,7 @@ func _ready() -> void:
 		Menu.save_color(index)
 		session.my_color = index
 		session.command({"c": "color", "color": index}))
+	hud.kick.connect(session.kick)
 	hud.pause.connect(func() -> void: session.command({"c": "pause"}))
 	hud.leave.connect(func() -> void: finished.emit(""))
 	world.squad_tapped.connect(_pick_squad)
@@ -127,6 +128,11 @@ func _on_events(list: Array) -> void:
 					if int(p.id) == int(e.by):
 						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
 			"fell": _say_house_fell(e.get("owners", []))
+			"sold":
+				if int(e.to) == session.my_id and int(e.by) != session.my_id:
+					for p: Dictionary in _meta.players:
+						if int(p.id) == int(e.by):
+							hud.toast("%s sold your %s. You got %d supplies" % [str(p.name), str(GameData.all().buildings[e.kind].name).to_lower(), int(e.pay)])
 			"claimed": hud.toast("A house has a new protector")
 			"hatched": hud.banner("A dragon rider joins the fight!")
 			"cleared": hud.banner(("Every house safe!  +%d supplies" if e.safe else "Wave beaten  +%d supplies") % int(e.pay))
@@ -161,6 +167,10 @@ func _open_panel(tile: int) -> void:
 		return
 	hud.panel.alone = _meta.players.size() == 1
 	hud.panel.friends_here = _meta.players.filter(func(p: Dictionary) -> bool: return int(p.house) == tile and int(p.id) != session.my_id).map(func(p: Dictionary) -> String: return str(p.name))
+	hud.panel.builder = ""
+	for p: Dictionary in _meta.players:
+		if int(p.id) == int(b.owner) and int(p.id) != session.my_id:
+			hud.panel.builder = str(p.name)
 	hud.panel.show_for(b, _me(), _meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == session.my_id))
 	var reach := 0.0
 	if GameData.all().buildings[b.kind].has("attack"):

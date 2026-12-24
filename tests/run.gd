@@ -679,8 +679,9 @@ func _test_sell() -> void:
 	sim.players[0].supplies = 9
 	var t := _build_tower(sim)
 	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "arrow_tower"})
-	ok(sim.apply(1, {"c": "sell", "tile": t}) == "only its builder can sell it", "friends can't sell your tower")
-	ok(sim.apply(0, {"c": "sell", "tile": t}) == "" and sim.players[0].supplies == 4 and not sim.buildings.has(t), "half your money back")
+	var bens: int = sim.players[1].supplies
+	ok(sim.apply(1, {"c": "sell", "tile": t}) == "" and sim.players[0].supplies == 4 and not sim.buildings.has(t), "a friend may sell it, and its builder gets half the money back")
+	ok(sim.players[1].supplies == bens, "the friend earns nothing")
 	ok(sim.apply(0, {"c": "sell", "tile": sim.buildings.keys()[0]}) == "houses are not for sale", "houses stay")
 	sim.dispose()
 

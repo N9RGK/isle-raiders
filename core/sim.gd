@@ -191,7 +191,8 @@ func sell_value(b: CoreBuilding) -> int:
 	return floori(b.spent * float(rules.sell_share) * b.hp / b.max_hp)
 
 
-## Only the builder may sell a building, so nobody loses a tower to a friend's stray tap. Houses are not for sale.
+## Anyone may sell any building, but the supplies go to whoever built it, so selling a friend's tower earns nothing.
+## If the builder has left, the seller gets them. Houses are not for sale.
 func _cmd_sell(player: int, tile: int) -> String:
 	if phase == WON or phase == LOST:
 		return "game over"
@@ -200,11 +201,10 @@ func _cmd_sell(player: int, tile: int) -> String:
 	var b: CoreBuilding = buildings[tile]
 	if b.spec.family == "house":
 		return "houses are not for sale"
-	if b.owner != player and players.has(b.owner):
-		return "only its builder can sell it"
-	players[player].supplies += sell_value(b)
+	var paid := b.owner if players.has(b.owner) else player
+	players[paid].supplies += sell_value(b)
 	buildings.erase(tile)
-	_events.append({"e": "sold", "tile": tile, "kind": b.kind})
+	_events.append({"e": "sold", "tile": tile, "kind": b.kind, "by": player, "to": paid, "pay": sell_value(b)})
 	_buildings_changed()
 	return ""
 
