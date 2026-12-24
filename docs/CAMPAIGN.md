@@ -160,7 +160,12 @@ Four more, suggested by Claude and approved by the family (2026-12-23):
 the player who holds the unlock. Example *(suggested)*: all may strengthen a dragon nest, only its owner aims the dragon. The first
 half exists already (`_cmd_upgrade` and `_cmd_repair` take any player). Build the second half with the first building that needs
 it: an `owner_only` list of actions in `data/buildings.json`, checked in one place in `CoreSim.apply`, never per building. The
-panel shows friends what the owner can do, without a dead button. Decide then who holds the powers if the owner leaves.
+panel shows friends what the owner can do, without a dead button. If the owner leaves mid-battle the
+building keeps working by itself and the power waits for their return.
+
+Agreed split: **dragon nest** all repair and strengthen, owner aims the FOOM; **lighthouse** all repair and brighten, owner aims
+the beam; **drum** all repair, owner bangs it; **ogre** all feed him to heal, owner points him at a target; **Builder's traps** all
+repair, owner places.
 
 | Upgrade | Island | Quest *(suggested, except the crags)* |
 |---|---|---|
