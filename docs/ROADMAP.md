@@ -49,7 +49,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 ## The seven updates (design in `CAMPAIGN.md`; order set by Dan, 2026-12-24)
 
 1. **The dragon series.** First, so dragons can be used in everything after it (Dan, 2026-12-24). **No dragons of any kind until a player has beaten this quest:** the
-   nest leaves the mage tower's upgrades until then. Ten islands at once with their own bosses, the crags and the eggs, **the mother dragon as the final boss**, the
+   nest leaves the mage tower's upgrades until then. Three islands at once (10, 10 and 12 rounds), hunters and egg thieves, the crags, **the mother dragon as the final boss**, the
    nest at home with one more level, spearmen who climb on. Nests already at home go away until their
    owner beats the quest (Dan, 2026-12-24): they turn back into the mage tower they grew from, gold returned *(suggested)*. "Make sure the Dragon Quest is pretty cool to make it a
    good earn." *Proposed islands and bosses are in `CAMPAIGN.md`, "Dragon chain". Do not build before Dan says yes.*
