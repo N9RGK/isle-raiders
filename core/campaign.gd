@@ -677,6 +677,7 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 			said.append({"icon": "keep1", "text": "Thank you for helping!"})
 		elif won:
 			_pay_for_level(at(int(home.buildings[0].tile)))
+			home["raised"] = true  # the home screen celebrates once
 			before = int(home.gold)
 			home.gold += int(book.gold.held) + (int(book.gold.alone) if facts.get("alone", false) else 0)
 			said.append({"icon": home.buildings[0].kind, "text": "Your hall is now a %s!" % str(data.buildings[home.buildings[0].kind].name).to_lower()})

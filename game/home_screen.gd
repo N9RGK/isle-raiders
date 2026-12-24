@@ -141,6 +141,11 @@ func _arrive() -> void:
 		campaign.home.erase("nests_gone")
 		changed.emit()
 		hud.toast("Your dragon nest is a mage tower again, and you got the gold back. Win the dragon quest to get a dragon of your own!", 9.0)
+	elif campaign.home.get("raised", false):
+		campaign.home.erase("raised")
+		changed.emit()
+		hud.banner("%s!" % GameData.all().buildings[campaign.home.buildings[0].kind].name)
+		world.effects.fireworks(world.terrain.tile_top(int(campaign.home.buildings[0].tile)), 6)
 	elif campaign.home.egg:
 		hud.banner("Your egg is home!")
 		hud.hint("Tap Your egg, then tap where its nest should go")

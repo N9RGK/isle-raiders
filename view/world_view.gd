@@ -28,6 +28,7 @@ var _my_id := 0
 var placing := false  # while placing, taps go to the ground behind tall buildings
 var _selected := -1
 var _smoke_wait := 0.0
+var _hall_color := -1
 var _env: Environment
 var _sun: DirectionalLight3D
 var _drift_wait := 0.0
@@ -171,6 +172,7 @@ func show_meta(p_meta: Dictionary) -> void:
 	for s: Dictionary in meta.squads:
 		units.squad_colors.append(colors.get(int(s.owner), -1))
 		units.squad_sizes.append(float(s.get("size", 1.0)))
+	_hall_color = colors.get(int(meta.get("trip", {}).get("owner", 0)), -1)
 	var standing := {}
 	for b: Dictionary in meta.buildings:
 		standing[int(b.tile)] = true
@@ -385,15 +387,17 @@ func _gate_arms(t: int) -> int:
 
 func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 	var rejoined: bool = _buildings.has(t) and _buildings[t].kind == kind and _buildings[t].arms != arms
+	if _buildings.has(t) and Models.FLAGS.has(kind) and _buildings[t].dye != _hall_color:
+		rejoined = true
 	if _buildings.has(t) and (_buildings[t].kind != kind or rejoined):  # upgraded or rejoined: swap the old one out
 		_buildings[t].node.queue_free()
 		_buildings.erase(t)
 	if not _buildings.has(t):
 		terrain.clear_tile(t)
-		var node := make_building(kind, arms)
+		var node := make_building(kind, arms, _hall_color)
 		node.position = terrain.tile_top(t)
 		# Turn each one a little differently, by quarter turns, so rows of houses look lived in.
-		if arms <= 0:
+		if arms <= 0 and not kind in Models.FLAGS:  # a hall always shows its gate
 			node.rotation.y = (t * 7 % 4) * PI / 2.0 + (t * 13 % 7 - 3) * 0.04
 		add_child(node)
 		var bar := MeshInstance3D.new()
@@ -410,7 +414,7 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 		node.scale = Vector3.ONE * (0.9 if rejoined else 0.01)
 		var pop := create_tween()
 		pop.tween_property(node, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_buildings[t] = {"node": node, "kind": kind, "arms": arms, "door": node.get_node_or_null("Door"), "bar": bar, "gems": node.get_node("Gems").get_children(), "crew": node.get_node("Crew").get_children(), "act": 1.0, "next": 0, "busy": {}, "hp": hp}
+		_buildings[t] = {"node": node, "kind": kind, "arms": arms, "dye": _hall_color, "door": node.get_node_or_null("Door"), "bar": bar, "gems": node.get_node("Gems").get_children(), "crew": node.get_node("Crew").get_children(), "flags": node.get_node("Flags").get_children(), "act": 1.0, "next": 0, "busy": {}, "hp": hp}
 	var b: Dictionary = _buildings[t]
 	b.hp = hp
 	if GameData.all().buildings[kind].has("eggs"):  # a stolen egg is really gone from the nest
@@ -567,7 +571,7 @@ func mark_building(t: int, reach: float) -> void:
 		_reach.scale = Vector3(reach * 2.0, 1, reach * 2.0)
 
 
-static func make_building(kind: String, arms := -1) -> Node3D:
+static func make_building(kind: String, arms := -1, color := -1) -> Node3D:
 	var node := Node3D.new()
 	var body := MeshInstance3D.new()
 	body.mesh = Models.get_mesh(kind if arms < 0 else "%s:%d" % [kind, arms])
@@ -579,6 +583,25 @@ static func make_building(kind: String, arms := -1) -> Node3D:
 		node.add_child(door)
 	body.material_override = MeshKit.matte()
 	node.add_child(body)
+	var flags := Node3D.new()
+	flags.name = "Flags"
+	node.add_child(flags)
+	if Models.FLAGS.has(kind):  # roofs, banners and flags in the color of whose island it is
+		var cloth := MeshInstance3D.new()
+		cloth.mesh = Models.get_mesh(kind + ":cloth")
+		cloth.material_override = MeshKit.matte()
+		cloth.material_override.albedo_color = Palette.player(color) if color >= 0 else Palette.SEA_DEEP
+		node.add_child(cloth)
+		var light := MeshInstance3D.new()
+		light.mesh = Models.get_mesh(kind + ":light")
+		light.material_override = MeshKit.matte()
+		light.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		node.add_child(light)
+		for at: Vector3 in Models.FLAGS[kind]:
+			var flag := _flag(color)
+			flag.position = at
+			flag.scale = Vector3.ONE * 0.8
+			flags.add_child(flag)
 	var crew := Node3D.new()
 	crew.name = "Crew"
 	node.add_child(crew)
@@ -587,7 +610,9 @@ static func make_building(kind: String, arms := -1) -> Node3D:
 		who.mesh = Models.get_mesh(c[0])
 		var skin := ShaderMaterial.new()
 		skin.shader = preload("res://view/units.gdshader")
-		skin.set_shader_parameter("aims", c[0] == "sentry")
+		skin.set_shader_parameter("aims", c[0] in ["sentry", "archer"])
+		if c[0] == "archer":
+			skin.set_shader_parameter("tint", Palette.player(color) if color >= 0 else Palette.SEA_DEEP)
 		who.material_override = skin
 		who.position = c[1]
 		who.set_meta("rest", c[1])
@@ -667,6 +692,8 @@ func _process(delta: float) -> void:
 		b.node.rotation.z = b.lift * 0.1
 	_smoke_wait -= delta
 	for b: Dictionary in _buildings.values():
+		for flag: Node3D in b.flags:
+			flag.rotation.y = rig.yaw + sin(now * 2.4 + flag.position.x * 5.0) * 0.18
 		for gem: Node3D in b.gems:
 			gem.position.y = gem.get_meta("rest") + sin(now * 1.7 + b.node.position.x + gem.position.x * 9.0) * 0.05
 			gem.rotation.y = now * 1.1

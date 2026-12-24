@@ -1158,6 +1158,11 @@ func _test_data() -> void:
 		for next: String in spec.upgrades:
 			var up: Dictionary = data.buildings.get(next, {})
 			ok(up.get("tier", 0) == spec.tier + 1 and up.family == spec.family and up.hp > spec.hp and up.rat_damage < spec.rat_damage, "%s to %s is a step up" % [kind, next])
+	for kind: String in Models.FLAGS:
+		for layer: String in ["", ":cloth", ":light"]:
+			ok(Models.get_mesh(kind + layer).get_surface_count() == 1, "%s%s is drawn" % [kind, layer])
+		var box := Models.get_mesh(kind).get_aabb()
+		ok(box.size.x < 1.2 and box.size.z < 1.25, "%s stays on its own tile" % kind)
 	for card: String in data.training:
 		ok(Models.get_mesh(data.training[card].icon) != null, "card %s has a picture" % card)
 	for id: String in data.campaign.keepsakes:

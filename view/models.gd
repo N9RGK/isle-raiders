@@ -11,7 +11,16 @@ const WALLED := {"crossbow_tower": 0.35, "crossbow_castle": 0.42, "crystal_tower
 const GEMS := {
 	"mage_tower": [[Vector3(0.03, 1.5, 0), 0.6]],
 	"crystal_tower": [[Vector3(0, 1.6, 0), 1.1]],
+	"keep3": [[Vector3(0, 2.72, -0.1), 1.0]],
 	"star_tower": [[Vector3(0, 2.05, 0), 1.35], [Vector3(0.34, 1.75, 0.2), 0.7], [Vector3(-0.34, 1.75, -0.2), 0.7]],
+}
+
+
+## Where flags wave on the halls at home.
+const FLAGS := {
+	"keep1": [Vector3(-0.1, 0.92, -0.42)],
+	"keep2": [Vector3(0, 1.4, -0.16)],
+	"keep3": [Vector3(-0.41, 1.42, -0.41), Vector3(0.41, 1.42, -0.41)],
 }
 
 
@@ -66,9 +75,9 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"stronghold": _stronghold(k)
 			"sentry": _sentry(k)
 			"spear": _spear(k)
-			"keep1": _keep(k, 1)
-			"keep2": _keep(k, 2)
-			"keep3": _keep(k, 3)
+			"keep1": _keep(k, 1, "stone" if parts.size() < 2 else parts[1])
+			"keep2": _keep(k, 2, "stone" if parts.size() < 2 else parts[1])
+			"keep3": _keep(k, 3, "stone" if parts.size() < 2 else parts[1])
 			"mine1": _mine(k, 1)
 			"mine2": _mine(k, 2)
 			"mine3": _mine(k, 3)
@@ -157,27 +166,191 @@ static func _spear(k: MeshKit) -> void:
 	k.box(Vector3(0.05, 0.04, 0.012), Vector3(0.43, 0.165, 0.1), MeshKit.TINT)
 
 
-## The main hall: longer, taller and more golden with every level.
-static func _keep(k: MeshKit, level: int) -> void:
-	var tall := 0.3 + level * 0.12
-	k.box(Vector3(0.86, 0.1, 0.62), Vector3(0, 0.05, 0), Palette.STONE_DARK)
-	k.box(Vector3(0.74, tall, 0.48), Vector3(0, 0.1 + tall / 2, 0), Palette.STONE if level > 1 else Palette.PAPER)
-	for x: float in [-0.36, -0.12, 0.12, 0.36]:
-		k.box(Vector3(0.05, tall + 0.02, 0.52), Vector3(x, 0.1 + tall / 2, 0), Palette.WOOD_DARK)
-	var top := 0.1 + tall
-	k.roof(Vector3(0.7, 0.4, 0.92), Vector3(0, top + 0.2, 0), Palette.THATCH if level < 3 else Palette.SEA_DEEP, Vector3(0, PI / 2, 0))
-	k.box(Vector3(0.96, 0.05, 0.06), Vector3(0, top + 0.4, 0), Palette.GOLD if level > 1 else Palette.WOOD_DARK)
-	for x: float in [-0.48, 0.48]:  # carved beasts at both ends of the ridge
-		k.cone(0.03, 0.0, 0.18, Vector3(x, top + 0.47, 0), Palette.GOLD if level > 1 else Palette.WOOD_DARK, 5, Vector3(0, 0, -signf(x) * 0.6))
-	k.box(Vector3(0.16, 0.24, 0.03), Vector3(0, 0.22, 0.25), Palette.WOOD_DARK)
-	for x: float in [-0.24, 0.24]:
-		k.box(Vector3(0.09, 0.11, 0.02), Vector3(x, 0.08 + tall * 0.6, 0.25), Palette.GOLD)
-		k.box(Vector3(0.09, 0.11, 0.02), Vector3(x, 0.08 + tall * 0.6, -0.25), Palette.GOLD)
-	if level > 2:
-		for x: float in [-0.36, 0.36]:
-			k.cone(0.12, 0.1, 0.95, Vector3(x, 0.47, -0.24), Palette.STONE, 8)
-			k.cone(0.16, 0.0, 0.26, Vector3(x, 1.07, -0.24), Palette.SEA_DEEP, 8)
-			k.ball(0.03, Vector3(x, 1.22, -0.24), Palette.GOLD)
+## The main hall at home: a timber lodge, then a stone keep, then a castle. It has three layers, so that roofs and banners can
+## take their owner's color and windows can shine: "stone", "cloth" (white, to be dyed) and "light".
+static func _keep(k: MeshKit, level: int, layer: String) -> void:
+	var stone := k if layer == "stone" else MeshKit.new()
+	var cloth := k if layer == "cloth" else MeshKit.new()
+	var light := k if layer == "light" else MeshKit.new()
+	match level:
+		1: _lodge(stone, cloth, light)
+		2: _stone_keep(stone, cloth, light)
+		3: _castle(stone, cloth, light)
+
+
+## A round tower with a crown of teeth and a pointed roof.
+static func _turret(stone: MeshKit, cloth: MeshKit, light: MeshKit, at: Vector3, wide: float, high: float, roof: float, windows := 1) -> void:
+	stone.cone(wide * 1.12, wide, high, at + Vector3(0, high / 2, 0), Palette.STONE, 10)
+	stone.cone(wide, wide * 1.3, wide * 0.6, at + Vector3(0, high, 0), Palette.STONE_DARK, 10)
+	for i in 8:
+		var a := TAU * i / 8.0
+		stone.box(Vector3(wide * 0.3, wide * 0.55, wide * 0.5), at + Vector3(cos(a) * wide * 1.12, high + wide * 0.5, sin(a) * wide * 1.12), Palette.CHALK, Vector3(0, -a, 0))
+	if roof > 0.0:
+		stone.cone(wide * 0.8, wide * 0.8, wide * 0.9, at + Vector3(0, high + wide * 0.6, 0), Palette.STONE, 8)
+		cloth.cone(wide * 1.12, 0.0, roof, at + Vector3(0, high + wide + roof / 2, 0), Color.WHITE, 8)
+		stone.ball(wide * 0.2, at + Vector3(0, high + wide + roof, 0), Palette.GOLD)
+	for n in windows:
+		for a: float in [PI * 0.25, PI * 0.75, PI * 1.5]:
+			var way := Vector3(cos(a), 0, sin(a))
+			light.box(Vector3(0.02, 0.085, 0.04), at + way * wide * 1.04 + Vector3(0, high * (0.78 - n * 0.32), 0), Palette.GOLD, Vector3(0, -a, 0))
+
+
+## Teeth all round the top of a square wall.
+static func _teeth(stone: MeshKit, half: Vector2, y: float, count: int) -> void:
+	for i in count:
+		var along := lerpf(-1.0, 1.0, i / float(count - 1))
+		for side: float in [-1.0, 1.0]:
+			stone.box(Vector3(0.075, 0.09, 0.06), Vector3(along * half.x, y, side * half.y), Palette.CHALK)
+			stone.box(Vector3(0.06, 0.09, 0.075), Vector3(side * half.x, y, along * half.y), Palette.CHALK)
+
+
+## A long banner with a gold rod and a swallow tail, hanging on a wall that looks along +z.
+static func _banner(stone: MeshKit, cloth: MeshKit, at: Vector3, wide: float, long: float) -> void:
+	stone.box(Vector3(wide * 1.35, 0.022, 0.03), at + Vector3(0, 0.005, 0.005), Palette.GOLD)
+	cloth.box(Vector3(wide, long * 0.8, 0.016), at + Vector3(0, -long * 0.4, 0.005), Color.WHITE)
+	for side: float in [-1.0, 1.0]:
+		cloth.box(Vector3(wide * 0.36, long * 0.24, 0.016), at + Vector3(side * wide * 0.32, -long * 0.88, 0.005), Color.WHITE)
+	stone.ball(wide * 0.22, at + Vector3(0, -long * 0.38, 0.012), Palette.GOLD, Vector3(1, 1, 0.4), 6)
+
+
+static func _torch(stone: MeshKit, light: MeshKit, at: Vector3) -> void:
+	stone.cone(0.012, 0.02, 0.12, at, Palette.WOOD_DARK, 5)
+	light.cone(0.028, 0.0, 0.085, at + Vector3(0, 0.1, 0), Palette.EMBER, 5)
+
+
+## An arched gate with a gold-studded door, looking along +z.
+static func _gate(stone: MeshKit, at: Vector3, wide: float, high: float) -> void:
+	stone.box(Vector3(wide * 1.5, high * 1.12, 0.05), at + Vector3(0, high * 0.56, 0), Palette.STONE_DARK)
+	stone.box(Vector3(wide, high * 0.8, 0.03), at + Vector3(0, high * 0.4, 0.02), Palette.WOOD_DARK)
+	stone.cone(wide / 2, wide / 2, 0.03, at + Vector3(0, high * 0.78, 0.02), Palette.WOOD_DARK, 12, Vector3(PI / 2, 0, 0))
+	for y: float in [0.25, 0.6]:
+		stone.box(Vector3(wide, 0.02, 0.012), at + Vector3(0, high * y, 0.04), Palette.GOLD)
+
+
+## Level 1: a chief's lodge of logs, with a lookout tower.
+static func _lodge(stone: MeshKit, cloth: MeshKit, light: MeshKit) -> void:
+	stone.box(Vector3(0.96, 0.09, 0.84), Vector3(0, 0.045, 0), Palette.STONE_DARK)
+	stone.box(Vector3(0.88, 0.06, 0.76), Vector3(0, 0.12, 0), Palette.STONE)
+	for i in 5:  # log walls
+		stone.box(Vector3(0.62, 0.066, 0.5 + (i % 2) * 0.03), Vector3(-0.1, 0.18 + i * 0.07, -0.06), Palette.WOOD if i % 2 else Palette.WOOD.lightened(0.12))
+	for x: float in [-0.41, 0.21]:
+		for z: float in [-0.32, 0.2]:
+			stone.cone(0.04, 0.035, 0.42, Vector3(x, 0.35, z), Palette.WOOD_DARK, 6)
+	# The big roof, its front end toward the door, and carved beasts on the ridge.
+	stone.roof(Vector3(0.82, 0.46, 0.78), Vector3(-0.1, 0.75, -0.06), Palette.THATCH)
+	cloth.roof(Vector3(0.86, 0.48, 0.12), Vector3(-0.1, 0.755, -0.06), Color.WHITE)
+	stone.box(Vector3(0.05, 0.05, 0.92), Vector3(-0.1, 0.985, -0.06), Palette.WOOD_DARK)
+	for z: float in [-0.52, 0.4]:
+		stone.cone(0.035, 0.0, 0.24, Vector3(-0.1, 1.06, z), Palette.GOLD, 5, Vector3(signf(z + 0.06) * 0.6, 0, 0))
+	stone.box(Vector3(0.12, 0.36, 0.12), Vector3(-0.34, 0.88, -0.24), Palette.STONE_DARK)  # chimney
+	stone.box(Vector3(0.15, 0.04, 0.15), Vector3(-0.34, 1.07, -0.24), Palette.STONE)
+	# Front: steps, door, shields and torches.
+	stone.box(Vector3(0.2, 0.28, 0.04), Vector3(-0.1, 0.29, 0.205), Palette.WOOD_DARK)
+	stone.box(Vector3(0.25, 0.035, 0.05), Vector3(-0.1, 0.445, 0.21), Palette.GOLD)
+	for i in 2:
+		stone.box(Vector3(0.26, 0.06, 0.08), Vector3(-0.1, 0.12 - i * 0.05, 0.4 + i * 0.05), Palette.CHALK)
+	light.ball(0.06, Vector3(-0.1, 0.62, 0.325), Palette.GOLD, Vector3(1, 1, 0.3), 8)
+	for x: float in [-0.31, 0.11]:
+		cloth.cone(0.07, 0.07, 0.025, Vector3(x, 0.36, 0.225), Color.WHITE, 10, Vector3(PI / 2, 0, 0))
+		stone.ball(0.026, Vector3(x, 0.36, 0.24), Palette.GOLD)
+	for x: float in [-0.26, 0.06]:
+		_torch(stone, light, Vector3(x, 0.21, 0.35))
+	# The lookout: four legs, a floor, a little roof.
+	for x: float in [0.27, 0.45]:
+		for z: float in [-0.3, -0.1]:
+			stone.cone(0.026, 0.02, 1.36, Vector3(x, 0.72, z), Palette.WOOD_DARK, 5)
+	for y: float in [0.35, 0.62]:
+		stone.box(Vector3(0.21, 0.025, 0.025), Vector3(0.36, y, -0.1), Palette.WOOD, Vector3(0, 0, 0.7))
+		stone.box(Vector3(0.025, 0.025, 0.23), Vector3(0.45, y, -0.2), Palette.WOOD, Vector3(0.7, 0, 0))
+	stone.box(Vector3(0.32, 0.05, 0.34), Vector3(0.36, 0.86, -0.2), Palette.WOOD)
+	for side: float in [-1.0, 1.0]:
+		stone.box(Vector3(0.32, 0.09, 0.025), Vector3(0.36, 0.93, -0.2 + side * 0.16), Palette.WOOD_DARK)
+		stone.box(Vector3(0.025, 0.09, 0.34), Vector3(0.36 + side * 0.15, 0.93, -0.2), Palette.WOOD_DARK)
+	cloth.cone(0.25, 0.0, 0.3, Vector3(0.36, 1.53, -0.2), Color.WHITE, 4, Vector3(0, PI / 4, 0))
+	for i in 5:  # a stack of firewood
+		stone.cone(0.03, 0.03, 0.2, Vector3(0.28 + (i % 3) * 0.062 + (i / 3) * 0.03, 0.18 + (i / 3) * 0.052, 0.24), Palette.WOOD.lightened(0.2), 6, Vector3(PI / 2, 0, 0))
+
+
+## Level 2: a square stone keep, with a great gate between two round towers.
+static func _stone_keep(stone: MeshKit, cloth: MeshKit, light: MeshKit) -> void:
+	stone.box(Vector3(1.0, 0.1, 0.96), Vector3(0, 0.05, 0), Palette.STONE_DARK)
+	stone.box(Vector3(0.76, 0.86, 0.62), Vector3(0, 0.5, -0.1), Palette.STONE)
+	stone.box(Vector3(0.82, 0.1, 0.68), Vector3(0, 0.16, -0.1), Palette.STONE_DARK)
+	stone.box(Vector3(0.84, 0.07, 0.7), Vector3(0, 0.93, -0.1), Palette.STONE_DARK)
+	for i in 6:
+		var along := lerpf(-1.0, 1.0, i / 5.0)
+		for side: float in [-1.0, 1.0]:
+			stone.box(Vector3(0.08, 0.1, 0.06), Vector3(along * 0.38, 1.01, -0.1 + side * 0.32), Palette.CHALK)
+			stone.box(Vector3(0.06, 0.1, 0.075), Vector3(side * 0.39, 1.01, -0.1 + along * 0.31), Palette.CHALK)
+	# The hall itself rises out of the walls.
+	stone.box(Vector3(0.5, 0.22, 0.34), Vector3(0, 1.04, -0.16), Palette.PAPER)
+	for x: float in [-0.24, 0.0, 0.24]:
+		stone.box(Vector3(0.035, 0.22, 0.36), Vector3(x, 1.04, -0.16), Palette.WOOD_DARK)
+	cloth.roof(Vector3(0.48, 0.32, 0.6), Vector3(0, 1.3, -0.16), Color.WHITE, Vector3(0, PI / 2, 0))
+	stone.box(Vector3(0.64, 0.04, 0.05), Vector3(0, 1.46, -0.16), Palette.GOLD)
+	for x: float in [-0.12, 0.12]:
+		light.box(Vector3(0.08, 0.1, 0.02), Vector3(x, 1.05, 0.015), Palette.GOLD)
+	for x: float in [-0.36, 0.36]:
+		_turret(stone, cloth, light, Vector3(x, 0.08, 0.26), 0.125, 0.92, 0.42)
+	for x: float in [-0.38, 0.38]:
+		stone.cone(0.11, 0.07, 0.8, Vector3(x, 0.45, -0.4), Palette.STONE_DARK, 6)
+	_gate(stone, Vector3(0, 0.1, 0.225), 0.22, 0.4)
+	for i in 2:
+		stone.box(Vector3(0.3 + i * 0.06, 0.07 - i * 0.03, 0.09), Vector3(0, 0.12 - i * 0.05, 0.31 + i * 0.09), Palette.CHALK)
+	_banner(stone, cloth, Vector3(0, 0.86, 0.225), 0.16, 0.26)
+	for x: float in [-0.175, 0.175]:
+		_torch(stone, light, Vector3(x, 0.4, 0.26))
+	for side: float in [-1.0, 1.0]:  # the long sides have windows, and a banner each
+		for z: float in [-0.28, 0.04]:
+			light.box(Vector3(0.02, 0.14, 0.07), Vector3(side * 0.383, 0.6, z - 0.02), Palette.GOLD)
+	for x: float in [-0.2, 0.2]:
+		light.box(Vector3(0.07, 0.14, 0.02), Vector3(x, 0.6, -0.413), Palette.GOLD)
+
+
+## Level 3: a castle on its rock. Four towers, a wall, and a great tower in the middle with a star over it.
+static func _castle(stone: MeshKit, cloth: MeshKit, light: MeshKit) -> void:
+	stone.box(Vector3(1.04, 0.12, 1.04), Vector3(0, 0.06, 0), Palette.STONE_DARK)
+	stone.box(Vector3(0.96, 0.1, 0.96), Vector3(0, 0.16, 0), Palette.STONE)
+	for side: float in [-1.0, 1.0]:  # the outer wall
+		stone.box(Vector3(0.84, 0.36, 0.07), Vector3(0, 0.38, side * 0.4), Palette.STONE)
+		stone.box(Vector3(0.07, 0.36, 0.84), Vector3(side * 0.4, 0.38, 0), Palette.STONE)
+	_teeth(stone, Vector2(0.4, 0.4), 0.6, 8)
+	for x: float in [-0.41, 0.41]:
+		for z: float in [-0.41, 0.41]:
+			_turret(stone, cloth, light, Vector3(x, 0.1, z), 0.095, 0.72 if z > 0.0 else 0.98, 0.36)
+	# The inner keep, a step higher, and a hall with a steep roof on either side of the great tower.
+	stone.box(Vector3(0.56, 0.96, 0.5), Vector3(0, 0.68, -0.04), Palette.CHALK)
+	stone.box(Vector3(0.62, 0.06, 0.56), Vector3(0, 1.17, -0.04), Palette.GOLD)
+	for i in 5:
+		var along := lerpf(-1.0, 1.0, i / 4.0)
+		for side: float in [-1.0, 1.0]:
+			stone.box(Vector3(0.07, 0.09, 0.05), Vector3(along * 0.275, 1.24, -0.04 + side * 0.255), Palette.STONE)
+			stone.box(Vector3(0.05, 0.09, 0.07), Vector3(side * 0.285, 1.24, -0.04 + along * 0.245), Palette.STONE)
+	for x: float in [-0.29, 0.29]:  # small towers that hang from the corners
+		stone.cone(0.0, 0.075, 0.2, Vector3(x, 0.86, 0.22), Palette.STONE_DARK, 8)
+		stone.cone(0.075, 0.075, 0.42, Vector3(x, 1.17, 0.22), Palette.STONE, 8)
+		cloth.cone(0.1, 0.0, 0.32, Vector3(x, 1.54, 0.22), Color.WHITE, 8)
+		stone.ball(0.022, Vector3(x, 1.7, 0.22), Palette.GOLD)
+		light.box(Vector3(0.035, 0.08, 0.02), Vector3(x, 1.2, 0.295), Palette.GOLD)
+	_turret(stone, cloth, light, Vector3(0, 1.0, -0.1), 0.17, 0.72, 0.62, 2)
+	# Front: a stair, the gate, a round window and long banners.
+	_gate(stone, Vector3(0, 0.2, 0.42), 0.22, 0.4)
+	for i in 3:
+		stone.box(Vector3(0.3 + i * 0.05, 0.19 - i * 0.06, 0.05), Vector3(0, 0.095 - i * 0.03, 0.5 + i * 0.03), Palette.CHALK)
+	stone.cone(0.125, 0.125, 0.03, Vector3(0, 0.98, 0.215), Palette.GOLD, 12, Vector3(PI / 2, 0, 0))
+	light.cone(0.1, 0.1, 0.03, Vector3(0, 0.98, 0.225), Palette.CRYSTAL, 12, Vector3(PI / 2, 0, 0))
+	for a: float in [0.0, PI / 3, PI * 2 / 3]:
+		stone.box(Vector3(0.2, 0.014, 0.012), Vector3(0, 0.98, 0.243), Palette.GOLD, Vector3(0, 0, a))
+	for x: float in [-0.2, 0.2]:
+		_banner(stone, cloth, Vector3(x, 1.08, 0.215), 0.11, 0.42)
+		_torch(stone, light, Vector3(x * 0.85, 0.46, 0.455))
+	for x: float in [-0.27, 0.27]:
+		_banner(stone, cloth, Vector3(x, 0.52, 0.437), 0.1, 0.24)
+	for side: float in [-1.0, 1.0]:
+		for z: float in [-0.2, -0.04, 0.12]:
+			light.box(Vector3(0.02, 0.15, 0.06), Vector3(side * 0.282, 0.9, z), Palette.GOLD)
+	for x: float in [-0.16, 0.0, 0.16]:
+		light.box(Vector3(0.06, 0.15, 0.02), Vector3(x, 0.9, -0.292), Palette.GOLD)
 
 
 ## A hole in a heap of rock, with a cart of what comes out of it.
@@ -1120,6 +1293,8 @@ static func crew(kind: String, arms: int) -> Array:
 	match kind:
 		"egg_clutch": return range(4).map(func(i: int) -> Array: return ["egg:%d" % i, Vector3(cos(i * PI / 2.0 + 0.4) * 0.14, 0.05, sin(i * PI / 2.0 + 0.4) * 0.14)])
 		"great_nest": return range(12).map(func(i: int) -> Array: return ["egg:%d" % (i % 4), Vector3(cos(i * 2.4) * 0.09 * sqrt(i + 0.6), 0.08 + (0.04 if i < 4 else 0.0), sin(i * 2.4) * 0.09 * sqrt(i + 0.6))])
+		"keep1": return [["archer", Vector3(0.36, 0.88, -0.2)]]
+		"keep2": return [["archer", Vector3(-0.3, 0.97, -0.02)], ["archer", Vector3(0.3, 0.97, -0.32)]]
 		"stronghold": return [["sentry", Vector3(-0.2, 0.92, 0)], ["sentry", Vector3(0.2, 0.92, 0)]]
 		"crossbow_tower": return [["crossbow", Vector3(0, 1.3, 0)]]
 		"crossbow_castle":

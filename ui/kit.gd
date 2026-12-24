@@ -92,6 +92,8 @@ static func picture_card(picture: Texture2D, title: String, about: String, picke
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stack.add_child(l)
 	b.add_child(stack)
+	stack.minimum_size_changed.connect(func() -> void:  # long names wrap onto more lines, so the card grows with them
+		b.custom_minimum_size.y = maxf(tall, stack.get_combined_minimum_size().y + 16))
 	return b
 
 
@@ -258,7 +260,7 @@ static func portrait(parent: Node, kind: String, tint := Palette.PLAYERS[0]) -> 
 	var tall := 1.0
 	var node: Node3D
 	if GameData.all().buildings.has(kind):
-		node = WorldView.make_building(kind)
+		node = WorldView.make_building(kind, -1, Menu.saved_color() if kind.begins_with("keep") else -1)
 		tall = maxf(1.0, WorldView.building_height(kind))
 	else:
 		node = MeshInstance3D.new()

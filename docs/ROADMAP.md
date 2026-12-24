@@ -38,6 +38,8 @@ retries loading.
 
 **Done, 0.12.0:** the dragon quest: hunters with nets, egg thieves, the crags with their own look, the mother dragon, an egg, a nest at home and a squad that rides.
 
+**Done, 0.12.1:** the hall at home is a timber lodge, a stone keep, then a castle, in its owner's color; long names fit on the horn cards.
+
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
 
 1. **One update at a time.** Dan says "go", and only that update is built.
@@ -61,13 +63,13 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 7. **Better together.** Much later (Dan, 2026-12-24). Gifts for helpers, team gold, wooden ramps at home that upgrade to a **drawbridge** (own squads cross, raiders
    can't). *Written except the drawbridge, on branch `better-together`; not fully tested, and not part of any release.*
 
-**Bugs to check:** words on the "Defend a hall" card at the horn print over each other when the name is long (seen in a report, 2026-12-24); "no other islands in sight" while friends are playing; one three-second freeze; why pages failed to load (they retry now).
+**Bugs to check:** "no other islands in sight" while friends are playing; one three-second freeze; why pages failed to load (they retry now).
 
 **Polish, one update of its own, whenever Dan likes:** walls that bend into the cliff, taller corner towers, no brown pad under wall archers, upgrading a whole
 stretch; training ground, birds, island name, more house levels, taking down the ramps an island came with; clearer picked squad, clearer fire arrows from
 towers, alliance list top right; squad faces and names; map sizes; a page older than the server offers to reload.
 
-**New ideas:** the main hall at home should become a cooler keep with every upgrade (Dan: "I got complaints that it is bland"); towers with dragons, one more nest level, spearmen who run to the nest and climb on (Dan: "an upgrade for later"); a second dragon quest, back on a dragon graveyard island, for an upgrade for your dragon (reuses the crags' look).
+**New ideas:** towers with dragons, one more nest level, spearmen who run to the nest and climb on (Dan: "an upgrade for later"); a second dragon quest, back on a dragon graveyard island, for an upgrade for your dragon (reuses the crags' look).
 
 **Later, no order yet:** the other big upgrades and scary islands, each as a series; heroes; treasures, sets and seasons; themes; games.julicher.net.
 
