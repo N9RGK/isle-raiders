@@ -37,8 +37,7 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
     insane, such as a Star Heart forge. Sets live in `data/`; a set needs a name, its pieces in order, and what each does.
   - **Compass or lore?** The compass puts the dragon island on the map, so everyone in that campaign gets a shot at
     dragons. Lore unlocks dragons for its owner only, and is harder to earn because it is the strongest.
-  - "Three at a time" was suggested and not taken up. Do not cap a set. Instead, one path per campaign *(suggested)*: bring
-    everything you have in it. Overpowered at one thing, not at everything.
+  - "Three at a time" was suggested and not taken up. Do not cap a set. Everything comes along (see above).
   - **Finding something you already have is a bonus, never a dud.** If you own dragons and the group finds dragons, you get
     more, such as two dragons at once. Every reward needs a "you already have this" version. Neither
     dragon uses a squad slot.
