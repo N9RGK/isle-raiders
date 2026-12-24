@@ -223,6 +223,10 @@ and gives one to each player. She never dies. **Only hunters and dragons to figh
 
 Islands 1 and 2 have a smaller hunter boss around round 5.
 
+- **The crags have their own tile set and models** (Dan, 2026-12-24: "spikes, darkness, charred, overall look should look very dragon graveyardy. Big bones"). Black
+  cracked rock with embers, ash for sand, no grass; jagged spiked cliffs; rib cages to walk under, house-sized skulls, half-buried spines; burned trunks; dark sky and
+  sea with a red glow and drifting ash; a nest of bones and burned logs with glowing eggs. Squads, enemies and fire warnings stay bright enough to read *(suggested)*.
+  Build it as a theme in `data/`, so later islands can have their own.
 - **The mother:** shadow first; burns a strip at a time and the ground glows before; only arrows and magic reach her in the air; every squad can charge when she lands to
   rest; wilder as she tires.
 - **The prize:** the egg rides home on the boat, hatches in the nest in the owner's color, gets a name, grows up over the next few battles.
