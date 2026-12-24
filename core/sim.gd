@@ -48,6 +48,10 @@ var paused_by := -1  # who pressed pause
 var _wave_foes := 1  # how many this wave brings, and how many are beaten so far
 var _wave_kills := 0
 var _wave_loot := 0  # supplies already paid out for them
+## Empty in quickplay. In the campaign, what kind of battle this is: {kind: "trip" or "attack", island, title, story, danger, last}.
+var trip := {}
+var _foe_scale := 1.0
+var _gift := 0
 var _left := {}  # name -> {supplies, gear, hearts} of players who dropped out, in case they come back
 var _purses := 0
 var _events: Array[Dictionary] = []
@@ -60,7 +64,9 @@ var _sheep_field_until := 0
 
 
 ## data: {rules, units, buildings, waves}, parsed from the files in data/.
-func _init(data: Dictionary, seed_value: int) -> void:
+## setup, all optional, for the campaign (made by CoreCampaign): trip, island, size, buildings [{kind, tile}], villagers (a unit
+## kind), waves (which ones, counted from 1), scale (more or fewer raiders), supplies (extra for everyone at the start).
+func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	rules = data.rules
 	unit_specs = data.units
 	building_specs = data.buildings
@@ -68,11 +74,24 @@ func _init(data: Dictionary, seed_value: int) -> void:
 	gear_specs = data.gear
 	kinds = unit_specs.keys()
 	dt = 1.0 / float(rules.tick_rate)
-	island = CoreIsland.generate(int(rules.island_size), seed_value)
+	trip = setup.get("trip", {})
+	_foe_scale = float(setup.get("scale", 1.0))
+	_gift = int(setup.get("supplies", 0))
+	if setup.has("waves"):
+		waves = setup.waves.map(func(n: Variant) -> Array: return data.waves[int(n) - 1])
+	island = setup.island if setup.has("island") else CoreIsland.generate(int(setup.get("size", rules.island_size)), seed_value)
 	nav = CoreNav.new(island)
 	rng = CoreRng.new(seed_value + 7919)
 	_buckets.resize(island.level.size())
-	_place_houses()
+	_rebuild_buckets()
+	if setup.has("buildings"):
+		for b: Dictionary in setup.buildings:
+			_add_building(str(b.kind), int(b.tile))
+	else:
+		_place_houses()
+	if setup.has("villagers"):
+		_add_squad(-1, str(setup.villagers))
+		squads[-1].villagers = true
 	_rebuild_buckets()
 
 
@@ -92,7 +111,8 @@ func dispose() -> void:
 # ---------------------------------------------------------------- players and commands
 
 ## wish is the color they would like. If a friend has it, they get the first free one.
-func add_player(id: int, player_name: String, wish := -1) -> void:
+## perks: what a campaign player brings from home, see _fair_perks.
+func add_player(id: int, player_name: String, wish := -1, perks := {}) -> void:
 	if players.has(id):
 		return
 	var used: Array = players.values().map(func(p: Dictionary) -> int: return p.color)
@@ -105,7 +125,8 @@ func add_player(id: int, player_name: String, wish := -1) -> void:
 	var old: Dictionary = _left.get(short_name, {})
 	if old.is_empty():
 		_purses += 1
-	players[id] = {"id": id, "name": short_name, "color": color, "supplies": old.get("supplies", purse),
+	var brings := _fair_perks(perks)
+	players[id] = {"id": id, "perks": brings, "name": short_name, "color": color, "supplies": old.get("supplies", purse + int(brings.supplies) + _gift),
 		"gear": gear, "hearts": old.get("hearts", 1 if relic == "found" else 0),
 		"score": old.get("score", 0), "house": old.get("house", -1), "house_lost": old.get("house_lost", false),
 		"let_down": old.get("let_down", false)}  # a friend's house fell on their watch
@@ -113,16 +134,36 @@ func add_player(id: int, player_name: String, wish := -1) -> void:
 	# A squad left behind by someone who dropped out comes first.
 	var given := 0
 	for s in squads:
-		if s.owner == -1 and given < mini(rules.start_squads.size(), squad_cap()):
+		if s.owner == -1 and not s.villagers and given < mini(rules.start_squads.size(), squad_cap()):
 			s.owner = id
 			given += 1
 	# With five or six players everyone leads one squad; take turns so both kinds turn up.
 	var start := mini(rules.start_squads.size(), squad_cap())
-	for i in range(given, start):
-		_add_squad(id, rules.start_squads[(i + (players.size() - 1 if start == 1 else 0)) % rules.start_squads.size()])
+	var picks: Array = brings.picks
+	for i in range(given, start):  # in the campaign, a lone squad is the first one you picked
+		_add_squad(id, picks[(i + (players.size() - 1 if start == 1 and trip.is_empty() else 0)) % picks.size()])
 	if phase == PREP:
 		_trim_squads()
 	meta_version += 1
+
+
+## Perks arrive from other computers, so only known things within bounds count, and only in the campaign:
+## picks (two unit kinds), supplies (extra to start with), soldiers (extra in each squad), veterans (extra in squads of one kind).
+func _fair_perks(perks: Dictionary) -> Dictionary:
+	var out := {"picks": rules.start_squads.duplicate(), "supplies": 0, "soldiers": 0, "veterans": {}}
+	if trip.is_empty():
+		return out
+	var picks: Array = perks.picks if perks.get("picks") is Array else []
+	picks = picks.filter(func(k: Variant) -> bool: return k is String and k != "dragon" and unit_specs.get(k, {}).has("name"))
+	if picks.size() == 2:
+		out.picks = picks
+	out.supplies = clampi(_whole(perks.get("supplies")), 0, 20)
+	out.soldiers = clampi(_whole(perks.get("soldiers")), 0, 4)
+	if perks.get("veterans") is Dictionary:
+		for kind: Variant in perks.veterans:
+			if kind is String and unit_specs.has(kind):
+				out.veterans[kind] = clampi(_whole(perks.veterans[kind]), 0, 3)
+	return out
 
 
 ## Most squads on the island, all players together. A late joiner always gets the usual start (two
@@ -170,7 +211,7 @@ func _cmd_recruit(player: int) -> String:
 	# Whichever kind you have fewer of.
 	var pick := ""
 	var fewest := 99
-	for kind: String in rules.start_squads:
+	for kind: String in players[player].perks.picks:
 		var n := own.filter(func(s: CoreSquad) -> bool: return s.kind == kind).size()
 		if n < fewest:
 			fewest = n
@@ -201,6 +242,8 @@ func _cmd_sell(player: int, tile: int) -> String:
 	var b: CoreBuilding = buildings[tile]
 	if b.spec.family == "house":
 		return "houses are not for sale"
+	if b.spec.get("home", false):
+		return "that belongs to the island"
 	var paid := b.owner if players.has(b.owner) else player
 	players[paid].supplies += sell_value(b)
 	buildings.erase(tile)
@@ -216,6 +259,8 @@ func _cmd_claim(player: int, tile: int) -> String:
 		return "game over"
 	if not buildings.has(tile) or buildings[tile].spec.family != "house":
 		return "that's not a house"
+	if trip.get("kind", "") == "attack":
+		return "everyone guards the hall"
 	var me: Dictionary = players[player]
 	if me.house == tile:
 		return "it's already yours"
@@ -276,6 +321,8 @@ func _some_house() -> int:
 ## After a win: stay on this island or sail to a new one. More than half decides, so no one player drags the rest along.
 ## Once the group has stayed, or lost, anyone may call for a new island at any time.
 func _cmd_vote(player: int, wish: String) -> String:
+	if not trip.is_empty():
+		return "not now"  # an expedition ends by sailing home
 	if wish != "stay" and wish != "sail":
 		return "stay or sail?"
 	if phase != WON and (wish == "stay" or not (endless or phase == LOST)):
@@ -776,7 +823,9 @@ func _add_member(s: CoreSquad, x: float, y: float) -> void:
 func squad_size(s: CoreSquad) -> int:
 	if s.kind == "dragon":
 		return 1
-	return int(rules.squad_size) + gear_level("muster") * int(gear_specs.muster.soldiers)
+	var perks: Dictionary = players[s.owner].perks if players.has(s.owner) else {"soldiers": 0, "veterans": {}}
+	return mini(int(rules.most_in_squad), int(rules.squad_size) + gear_level("muster") * int(gear_specs.muster.soldiers)
+		+ int(perks.soldiers) + int(perks.veterans.get(s.kind, 0)))
 
 
 ## A squad fills from the middle, then the corners, then the sides, so small ones still look right.
@@ -902,10 +951,11 @@ func _start_wave() -> void:
 	meta_version += 1
 	_events.append({"e": "wave", "n": wave})
 	var scale := float(rules.foe_scale[clampi(players.size() - 1, 0, rules.foe_scale.size() - 1)])
+	scale *= _foe_scale
 	var beyond := maxi(0, wave - waves.size())  # after the last planned wave, the later ones come round again, bigger
 	scale *= 1.0 + beyond * float(rules.endless_growth)
 	for group: Dictionary in waves[wave - 1 if beyond == 0 else waves.size() - 4 + (beyond - 1) % 4]:
-		var left := roundi(group.count * scale)
+		var left := maxi(1, roundi(group.count * scale))
 		_wave_foes += left
 		var delay := float(group.delay)
 		while left > 0:  # a boat holds a dozen; bigger groups bring more boats
@@ -1631,7 +1681,7 @@ func _sweep_dead() -> void:
 
 func meta() -> Dictionary:
 	return {
-		"phase": phase, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "next_in": ceili(lull_left),
+		"phase": phase, "trip": trip, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "next_in": ceili(lull_left),
 		"squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
 		"early": early_bonus(), "endless": endless, "stay": votes_for("stay"), "sail": votes_for("sail"), "enough": players.size() / 2 + 1,
 		"players": players.values().map(func(p: Dictionary) -> Dictionary:
@@ -1641,7 +1691,7 @@ func meta() -> Dictionary:
 			return out),
 		"squads": squads.map(func(s: CoreSquad) -> Dictionary: return {
 			"id": s.id, "owner": s.owner, "kind": s.kind, "tile": s.tile, "count": s.members.size(), "each": reinforce_cost(s), "wait": ceili(maxf(0.0, s.wait)),
-			"max": squad_size(s)}),
+			"max": squad_size(s), "villagers": s.villagers}),
 		"buildings": buildings.values().map(func(b: CoreBuilding) -> Dictionary: return {
 			"id": b.id, "kind": b.kind, "tile": b.tile, "hp": snappedf(maxf(0.0, b.hp / b.max_hp), 0.01), "repair": repair_cost(b), "owner": b.owner, "sell": sell_value(b),
 			"bonus": b.bonus.duplicate()}),

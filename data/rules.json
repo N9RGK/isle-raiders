@@ -3,6 +3,7 @@
   "island_size": 13,
   "houses": 3,
   "squad_size": 5,
+  "most_in_squad": 12,
   "start_squads": ["guard", "archer"],
   "max_players": 6,
   "island_squads": 8,

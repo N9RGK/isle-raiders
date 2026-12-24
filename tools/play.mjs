@@ -75,6 +75,7 @@ const server = http.createServer((req, res) => {
 const rooms = new Map();   // code -> { code, name, max, app, host, next, peers: Map(id -> ws), born }
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const wss = new WebSocketServer({ server, path: '/v1/ws', maxPayload: 2 * 1024 * 1024 + 2 });
+const small = info => (info && typeof info === 'object' && !Array.isArray(info) && JSON.stringify(info).length <= 512 ? info : {});
 const say = (ws, m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
 
 function leave(ws) {
@@ -109,13 +110,13 @@ wss.on('connection', (ws, req) => {
     try { m = JSON.parse(data.toString()); } catch { return say(ws, { t: 'error', code: 'bad-request' }); }
     if (m?.t === 'list') {
       say(ws, { t: 'rooms', rooms: [...rooms.values()].filter(r => r.app === ws.app).map(r => ({
-        room: r.code, code: r.code, name: r.name, players: r.peers.size, max: r.max, info: {}, age: Math.round((Date.now() - r.born) / 1000) })) });
+        room: r.code, code: r.code, name: r.name, players: r.peers.size, max: r.max, info: r.info, age: Math.round((Date.now() - r.born) / 1000) })) });
     } else if (m?.t === 'host') {
       leave(ws);
       let code;
       do { code = Array.from({ length: 6 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join(''); } while (rooms.has(code));
       ws.id = 0;
-      ws.room = { code, name: String(m.name || 'Game').slice(0, 32), max: Math.min(32, Math.max(2, Number(m.max) || 8)), app: ws.app,
+      ws.room = { code, name: String(m.name || 'Game').slice(0, 32), max: Math.min(32, Math.max(2, Number(m.max) || 8)), app: ws.app, info: small(m.info),
         host: 0, next: 1, peers: new Map([[0, ws]]), born: Date.now() };
       rooms.set(code, ws.room);
       ws.name = 'HOST';
@@ -130,7 +131,7 @@ wss.on('connection', (ws, req) => {
       ws.name = String(m.name || 'Friend').slice(0, 32);
       ws.room = room;
       say(ws, { t: 'welcome', you: ws.id, host: room.host, room: room.code, code: room.code,
-        peers: [...room.peers].map(([id, p]) => ({ id, name: p.name })), info: {} });
+        peers: [...room.peers].map(([id, p]) => ({ id, name: p.name })), info: room.info });
       for (const p of room.peers.values()) say(p, { t: 'join', id: ws.id, name: ws.name });
       room.peers.set(ws.id, ws);
       console.log(`${ws.name} joined ${room.name}`);

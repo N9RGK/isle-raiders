@@ -2,6 +2,7 @@ class_name Menu
 extends CanvasLayer
 ## First screen: play alone, start a game for friends, or join one from the list.
 
+signal campaign(player_name: String)
 signal alone(player_name: String)
 signal host(net: Meetpoint, player_name: String)
 signal join(net: Meetpoint, code: String, player_name: String)
@@ -59,10 +60,17 @@ func _ready() -> void:
 	stack.add_child(_colors)
 	_colors.visible = false
 	_show_colors()
-	stack.add_child(UiKit.button("Play alone", func() -> void:
+	stack.add_child(UiKit.button("Campaign", func() -> void:
 		_save_name()
-		alone.emit(_player_name()), true))
-	stack.add_child(UiKit.button("Play with friends", _open_online))
+		campaign.emit(_player_name()), true))
+	var quick := HBoxContainer.new()
+	quick.add_theme_constant_override("separation", 8)
+	for b: Button in [UiKit.button("Quick game alone", func() -> void:
+			_save_name()
+			alone.emit(_player_name())), UiKit.button("With friends", _open_online)]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		quick.add_child(b)
+	stack.add_child(quick)
 	_online.visible = false
 	_online.add_theme_constant_override("separation", 8)
 	_online.add_child(UiKit.button("Start a game for friends", _host, true))
@@ -91,6 +99,11 @@ func say(text: String) -> void:
 func _player_name() -> String:
 	var n := _name.text.strip_edges()
 	return n if n != "" else "Captain"
+
+
+static func player_name() -> String:
+	var f := ConfigFile.new()
+	return str(f.get_value("player", "name", "Captain")) if f.load("user://player.cfg") == OK else "Captain"
 
 
 func _saved_name() -> String:
@@ -162,6 +175,7 @@ func _open_online() -> void:
 
 
 func _show_rooms(rooms: Array) -> void:
+	rooms = rooms.filter(func(r: Dictionary) -> bool: return not (r.get("info") is Dictionary and r.info.has("horn")))  # those are for the campaign
 	# Rebuild only when something changed, or a tap could land just as its button is replaced.
 	var now := str(rooms.map(func(r: Dictionary) -> Array: return [r.get("code"), r.name, r.players]))
 	if now == _shown:

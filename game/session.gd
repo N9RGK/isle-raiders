@@ -20,6 +20,9 @@ const TICKS_PER_SNAPSHOT := 2
 
 var my_id := 0
 var my_name := "Captain"
+## For the campaign. trip: how this battle starts, from CoreCampaign (host only). perks: what I bring from home.
+var trip := {}
+var perks := {}
 var my_color := -1  # the color this player likes, -1 for any
 var hosting := false  # true when this computer runs the game, alone or not
 var sim: CoreSim
@@ -49,7 +52,8 @@ func host_online(net: Meetpoint, player_name: String) -> void:
 	_net.hosted.connect(func(code: String) -> void:
 		room_ready.emit(code)
 		new_island())
-	_net.host_room(player_name + "'s islands", int(GameData.all().rules.max_players))
+	var info := {} if trip.is_empty() else {"horn": trip.trip.kind, "title": trip.trip.title, "danger": trip.trip.danger, "by": player_name}
+	_net.host_room(player_name + "'s islands", int(GameData.all().rules.max_players), info)
 
 
 func join_online(net: Meetpoint, code: String, player_name: String) -> void:
@@ -61,7 +65,7 @@ func join_online(net: Meetpoint, code: String, player_name: String) -> void:
 		my_id = you
 		_host_id = host
 		room_ready.emit(room_code)
-		_send(_host_id, Msg.HELLO, {"name": my_name, "color": my_color, "device": Menu.device_id()}))
+		_send(_host_id, Msg.HELLO, {"name": my_name, "color": my_color, "device": Menu.device_id(), "perks": perks}))
 	_net.join_code(code, player_name)
 
 
@@ -121,14 +125,16 @@ func _exit_tree() -> void:
 func new_island(seed_value: int = 0) -> void:
 	if not hosting:
 		return
-	var people := {my_id: [my_name, my_color]}
+	var people := {my_id: [my_name, my_color, perks]}
 	if sim != null:
 		for p: Dictionary in sim.players.values():
-			people[p.id] = [p.name, p.color]
+			people[p.id] = [p.name, p.color, p.perks]
 		sim.dispose()
-	sim = CoreSim.new(GameData.all(), seed_value if seed_value > 0 else randi_range(1, 999999))
+	if not trip.is_empty():
+		seed_value = int(trip.seed)
+	sim = CoreSim.new(GameData.all(), seed_value if seed_value > 0 else randi_range(1, 999999), trip)
 	for id: int in people:
-		sim.add_player(id, people[id][0], people[id][1])
+		sim.add_player(id, people[id][0], people[id][1], people[id][2])
 	_events.clear()
 	_sent_meta = -1
 	_clock = 0.0
@@ -220,7 +226,7 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 				_turn_away(from, minutes_out(device))
 				return
 			_devices[from] = device
-			sim.add_player(from, str(d.get("name", "Friend")), sim._whole(d.get("color")))
+			sim.add_player(from, str(d.get("name", "Friend")), sim._whole(d.get("color")), d.perks if d.get("perks") is Dictionary else {})
 			_send(from, Msg.FULL, {"island": sim.island.to_dict()})
 			_send(from, Msg.META, sim.meta())
 			notice.emit("%s joined" % sim.players[from].name)

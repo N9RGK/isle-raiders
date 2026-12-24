@@ -3,6 +3,7 @@ extends Node
 
 var _screen: Node
 var _backdrop: WorldView
+var _campaign: CoreCampaign
 
 
 func _ready() -> void:
@@ -28,6 +29,7 @@ func _show_menu(note: String) -> void:
 	sim.dispose()
 	_backdrop.rig.set_process_unhandled_input(false)
 	_backdrop.rig.aside = -2.6
+	menu.campaign.connect(func(_player_name: String) -> void: _show_home(""))
 	menu.alone.connect(func(player_name: String) -> void:
 		_start().session.play_alone(player_name))
 	menu.host.connect(func(net: Meetpoint, player_name: String) -> void:
@@ -42,14 +44,53 @@ func _show_menu(note: String) -> void:
 		menu.say(note)
 
 
-func _start() -> MatchScreen:
+## The campaign's own screen: your island, between battles.
+func _show_home(note: String) -> void:
+	if _backdrop != null:
+		_backdrop.queue_free()
+		_backdrop = null
+	if _campaign == null:
+		_campaign = Save.load_campaign()
+	if not _campaign.begun():
+		_campaign.start(randi_range(1, 900000))
+		Save.store(_campaign)
+	var home := HomeScreen.new()
+	home.campaign = _campaign
+	home.note = note
+	home.changed.connect(func() -> void: Save.store(_campaign))
+	home.quit.connect(_show_menu.bind(""))
+	home.sail.connect(func(net: Meetpoint, setup: Dictionary) -> void:
+		var m := _start_trip()
+		m.session.trip = setup
+		if net == null:
+			m.session.play_alone(Menu.player_name())
+		else:
+			m.add_child(net)
+			m.session.host_online(net, Menu.player_name()))
+	home.join.connect(func(net: Meetpoint, code: String) -> void:
+		var m := _start_trip()
+		m.add_child(net)
+		m.session.join_online(net, code, Menu.player_name()))
+	_swap(home)
+
+
+func _start_trip() -> MatchScreen:
+	var m := _start(_show_home)
+	m.session.perks = _campaign.perks()
+	m.trip_over.connect(func(trip: Dictionary, facts: Dictionary, said: Array[String]) -> void:
+		said.append_array(_campaign.finish(trip, facts))
+		Save.store(_campaign))
+	return m
+
+
+func _start(after := _show_menu) -> MatchScreen:
 	if _backdrop != null:
 		_backdrop.queue_free()
 		_backdrop = null
 	var m := MatchScreen.new()
 	m.session.my_color = Menu.saved_color()
 	_swap(m)
-	m.finished.connect(_show_menu)
+	m.finished.connect(after)
 	return m
 
 

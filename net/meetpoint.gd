@@ -66,8 +66,9 @@ func list_rooms() -> void:
 	_control({"t": "list"})
 
 
-func host_room(room_name: String, max_players: int) -> void:
-	_control({"t": "host", "name": room_name.substr(0, 32), "max": max_players, "public": true})
+## info is shown to everyone who lists the rooms: the campaign says here which horn was sounded.
+func host_room(room_name: String, max_players: int, info := {}) -> void:
+	_control({"t": "host", "name": room_name.substr(0, 32), "max": max_players, "public": true, "info": info})
 
 
 func join_code(code: String, player_name: String) -> void:

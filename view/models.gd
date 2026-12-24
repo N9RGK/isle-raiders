@@ -53,6 +53,17 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"dragon_nest": _dragon_nest(k)
 			"stronghold": _stronghold(k)
 			"sentry": _sentry(k)
+			"spear": _spear(k)
+			"keep1": _keep(k, 1)
+			"keep2": _keep(k, 2)
+			"keep3": _keep(k, 3)
+			"mine1": _mine(k, 1)
+			"mine2": _mine(k, 2)
+			"mine3": _mine(k, 3)
+			"farm1": _farm(k, 1)
+			"farm2": _farm(k, 2)
+			"farm3": _farm(k, 3)
+			"cottage": _cottage(k)
 			"boat": _boat(k)
 			"tree": _tree(k)
 			"bush": _bush(k)
@@ -91,6 +102,93 @@ static func _archer(k: MeshKit) -> void:
 	k.part(3, 0.25).box(Vector3(0.03, 0.12, 0.03), Vector3(0, 0.2, 0.09), MeshKit.TINT)
 	k.box(Vector3(0.12, 0.018, 0.018), Vector3(0.05, 0.13, 0.09), Palette.WOOD_DARK, Vector3(0, 0, 0.35))
 	k.box(Vector3(0.12, 0.018, 0.018), Vector3(-0.05, 0.13, 0.09), Palette.WOOD_DARK, Vector3(0, 0, -0.35))
+
+
+## Tall crest and a very long spear, so nobody mistakes them for guards.
+static func _spear(k: MeshKit) -> void:
+	_person(k, MeshKit.TINT, Palette.SKIN, Palette.WOOD)
+	k.cone(0.072, 0.045, 0.06, Vector3(0, 0.385, 0), Palette.THATCH, 8)
+	k.box(Vector3(0.13, 0.07, 0.02), Vector3(-0.015, 0.45, 0), MeshKit.TINT)
+	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.1), MeshKit.TINT)
+	k.box(Vector3(0.62, 0.02, 0.02), Vector3(0.16, 0.19, 0.1), Palette.WOOD_DARK)
+	k.cone(0.03, 0.0, 0.1, Vector3(0.52, 0.19, 0.1), Palette.STEEL, 4, Vector3(0, 0, -PI / 2))
+	k.box(Vector3(0.05, 0.04, 0.012), Vector3(0.43, 0.165, 0.1), MeshKit.TINT)
+
+
+## The main hall: longer, taller and more golden with every level.
+static func _keep(k: MeshKit, level: int) -> void:
+	var tall := 0.3 + level * 0.12
+	k.box(Vector3(0.86, 0.1, 0.62), Vector3(0, 0.05, 0), Palette.STONE_DARK)
+	k.box(Vector3(0.74, tall, 0.48), Vector3(0, 0.1 + tall / 2, 0), Palette.STONE if level > 1 else Palette.PAPER)
+	for x: float in [-0.36, -0.12, 0.12, 0.36]:
+		k.box(Vector3(0.05, tall + 0.02, 0.52), Vector3(x, 0.1 + tall / 2, 0), Palette.WOOD_DARK)
+	var top := 0.1 + tall
+	k.roof(Vector3(0.7, 0.4, 0.92), Vector3(0, top + 0.2, 0), Palette.THATCH if level < 3 else Palette.SEA_DEEP, Vector3(0, PI / 2, 0))
+	k.box(Vector3(0.96, 0.05, 0.06), Vector3(0, top + 0.4, 0), Palette.GOLD if level > 1 else Palette.WOOD_DARK)
+	for x: float in [-0.48, 0.48]:  # carved beasts at both ends of the ridge
+		k.cone(0.03, 0.0, 0.18, Vector3(x, top + 0.47, 0), Palette.GOLD if level > 1 else Palette.WOOD_DARK, 5, Vector3(0, 0, -signf(x) * 0.6))
+	k.box(Vector3(0.16, 0.24, 0.03), Vector3(0, 0.22, 0.25), Palette.WOOD_DARK)
+	for x: float in [-0.24, 0.24]:
+		k.box(Vector3(0.09, 0.11, 0.02), Vector3(x, 0.08 + tall * 0.6, 0.25), Palette.GOLD)
+		k.box(Vector3(0.09, 0.11, 0.02), Vector3(x, 0.08 + tall * 0.6, -0.25), Palette.GOLD)
+	if level > 2:
+		for x: float in [-0.36, 0.36]:
+			k.cone(0.12, 0.1, 0.95, Vector3(x, 0.47, -0.24), Palette.STONE, 8)
+			k.cone(0.16, 0.0, 0.26, Vector3(x, 1.07, -0.24), Palette.SEA_DEEP, 8)
+			k.ball(0.03, Vector3(x, 1.22, -0.24), Palette.GOLD)
+
+
+## A hole in a heap of rock, with a cart of what comes out of it.
+static func _mine(k: MeshKit, level: int) -> void:
+	var shine: Color = Palette.CRYSTAL if level > 2 else Palette.GOLD
+	k.ball(0.34, Vector3(-0.08, 0.1, -0.04), Palette.STONE_DARK, Vector3(1.1, 1.0 + level * 0.12, 1.0), 7)
+	k.ball(0.22, Vector3(-0.24, 0.12, 0.16), Palette.STONE, Vector3(1.0, 0.9, 1.0), 6)
+	k.ball(0.2, Vector3(-0.16, 0.14, -0.26), Palette.STONE, Vector3(1.0, 1.1, 1.0), 6)
+	k.box(Vector3(0.05, 0.3, 0.05), Vector3(0.24, 0.15, 0.13), Palette.WOOD)
+	k.box(Vector3(0.05, 0.3, 0.05), Vector3(0.24, 0.15, -0.13), Palette.WOOD)
+	k.box(Vector3(0.07, 0.05, 0.36), Vector3(0.24, 0.32, 0), Palette.WOOD_DARK)
+	k.box(Vector3(0.05, 0.26, 0.22), Vector3(0.215, 0.14, 0), Palette.INK)
+	for i in 4 + level * 3:
+		var a := i * 2.4
+		k.ball(0.03 + (i % 3) * 0.012, Vector3(-0.1 + cos(a) * 0.29, 0.2 + (i % 4) * 0.07, sin(a) * 0.29), shine, Vector3.ONE, 5)
+	k.box(Vector3(0.2, 0.1, 0.15), Vector3(0.4, 0.1, 0), Palette.WOOD)
+	k.ball(0.08, Vector3(0.4, 0.17, 0), shine, Vector3(1.1, 0.7, 0.8), 6)
+	for x: float in [0.34, 0.46]:
+		for z: float in [-0.085, 0.085]:
+			k.cone(0.035, 0.035, 0.02, Vector3(x, 0.04, z), Palette.INK, 8, Vector3(PI / 2, 0, 0))
+
+
+static func _farm(k: MeshKit, level: int) -> void:
+	k.box(Vector3(0.9, 0.04, 0.42), Vector3(0, 0.02, 0.22), Palette.WOOD)
+	for row in 3:
+		for i in 5 + level:
+			var x := -0.4 + 0.8 * i / (4.0 + level)
+			k.cone(0.035, 0.012, 0.12 + level * 0.03, Vector3(x, 0.1, 0.09 + row * 0.13), Palette.GOLD if (row + level) % 2 else Palette.LEAF_LIGHT, 5)
+	k.box(Vector3(0.36, 0.26, 0.28), Vector3(-0.2, 0.13, -0.22), Color("b5533f"))
+	k.roof(Vector3(0.34, 0.2, 0.42), Vector3(-0.2, 0.36, -0.22), Palette.THATCH, Vector3(0, PI / 2, 0))
+	k.box(Vector3(0.12, 0.17, 0.02), Vector3(-0.2, 0.09, -0.075), Palette.PAPER)
+	if level == 2:
+		k.cone(0.1, 0.1, 0.36, Vector3(0.2, 0.18, -0.24), Palette.STONE, 8)
+		k.cone(0.13, 0.0, 0.14, Vector3(0.2, 0.43, -0.24), Palette.THATCH, 8)
+	elif level > 2:
+		k.cone(0.15, 0.1, 0.62, Vector3(0.22, 0.31, -0.22), Palette.PAPER, 8)
+		k.cone(0.14, 0.0, 0.18, Vector3(0.22, 0.71, -0.22), Palette.SEA_DEEP, 8)
+		for i in 4:
+			var a := i * PI / 2 + 0.4
+			k.box(Vector3(0.34, 0.09, 0.015), Vector3(0.22 + cos(a) * 0.19, 0.58 + sin(a) * 0.19, -0.08), Palette.THATCH.lightened(0.3), Vector3(0, 0, a))
+		k.ball(0.035, Vector3(0.22, 0.58, -0.075), Palette.WOOD_DARK)
+
+
+static func _cottage(k: MeshKit) -> void:
+	k.box(Vector3(0.44, 0.24, 0.36), Vector3(0, 0.12, 0), Palette.PAPER)
+	for x: float in [-0.21, 0.21]:
+		k.box(Vector3(0.035, 0.26, 0.38), Vector3(x, 0.13, 0), Palette.WOOD)
+	k.roof(Vector3(0.5, 0.28, 0.56), Vector3(0, 0.38, 0), Palette.SEA, Vector3(0, PI / 2, 0))
+	k.box(Vector3(0.1, 0.16, 0.02), Vector3(0.06, 0.08, 0.19), Palette.WOOD_DARK)
+	k.box(Vector3(0.08, 0.08, 0.02), Vector3(-0.1, 0.15, 0.19), Palette.GOLD)
+	k.box(Vector3(0.08, 0.22, 0.08), Vector3(-0.13, 0.48, -0.08), Palette.STONE)
+	for i in 5:
+		k.ball(0.035, Vector3(0.3, 0.03, -0.16 + i * 0.09), Palette.PLAYERS[4] if i % 2 else Palette.GOLD, Vector3.ONE, 5)
 
 
 ## The fog-folk: hooded, faceless, with one pale glow behind the mask.

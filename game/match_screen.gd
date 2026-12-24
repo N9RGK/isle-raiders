@@ -3,6 +3,8 @@ extends Node
 ## Wires one match together: session <-> world view and HUD. Holds what the player has picked.
 
 signal finished(why: String)
+## A campaign battle is over. Whoever listens fills said with what the player wins, one line each.
+signal trip_over(trip: Dictionary, facts: Dictionary, said: Array[String])
 
 var session := GameSession.new()
 var world := WorldView.new()
@@ -17,6 +19,7 @@ var _phase := ""
 var _first_order := true
 var _hover_at := Vector2.ZERO
 var _hover_wait := 0.0
+var _reported := false
 var _quiet := 0.0  # seconds since the host last sent anything
 
 
@@ -30,7 +33,9 @@ func _ready() -> void:
 	session.snapshot.connect(func(_state: Dictionary) -> void: _quiet = 0.0)
 	session.events.connect(_on_events)
 	session.notice.connect(func(text: String) -> void: hud.toast(text.left(1).to_upper() + text.substr(1)))
-	session.ended.connect(func(why: String) -> void: finished.emit(why))
+	session.ended.connect(func(why: String) -> void:
+		if not _reported:  # after an expedition, everyone sails home in their own time
+			finished.emit(why))
 	session.room_ready.connect(hud.show_room)
 	hud.squad_picked.connect(_pick_squad)
 	hud.tool_picked.connect(_pick_tool)
@@ -52,6 +57,7 @@ func _ready() -> void:
 		session.command({"c": "color", "color": index}))
 	hud.kick.connect(session.kick)
 	hud.pause.connect(func() -> void: session.command({"c": "pause"}))
+	hud.sail_home.connect(func() -> void: finished.emit(""))
 	hud.leave.connect(func() -> void: finished.emit(""))
 	world.squad_tapped.connect(_pick_squad)
 	world.tile_tapped.connect(_on_tile)
@@ -82,13 +88,21 @@ func _on_meta(meta: Dictionary) -> void:
 	hud.show_meta(meta, _selected)
 	if hud.panel.visible:
 		_open_panel(hud.panel.tile)
+	if not meta.trip.is_empty() and _phase == "" and meta.phase == "prep":
+		hud.banner(str(meta.trip.title))
+		hud.toast(str(meta.trip.story), 7.0)
+	if meta.trip.get("kind", "") == "attack" and _phase == "" and _selected < 0 and _tool == "":
+		hud.hint("Tap a squad, then tap where it should stand")
 	if int(_me().get("house", -1)) >= 0 and _phase == "prep" and _selected < 0 and _tool == "":
 		hud.hint("Tap a squad, then tap where it should stand")
 	if meta.stay + meta.sail > 0 and _phase == "won" and not hud._end.visible:
 		hud.finish(true, int(meta.wave), int(meta.houses_lost) == 0, meta.players)  # a friend is already voting
 	if meta.phase != _phase:
 		_phase = meta.phase
-		if _phase == "won" or _phase == "lost":
+		if (_phase == "won" or _phase == "lost") and not meta.trip.is_empty():
+			_close_panel()
+			_end_trip()
+		elif _phase == "won" or _phase == "lost":
 			_close_panel()
 			if _phase == "won":  # let the fireworks have a moment first
 				hud.banner("Perfect! Not one house lost!" if int(meta.houses_lost) == 0 else "The island is safe!")
@@ -99,6 +113,20 @@ func _on_meta(meta: Dictionary) -> void:
 				hud.finish(false, int(meta.wave), false, meta.players)
 			hud.hint("")
 	_refresh_marks()
+
+
+## Rewards are handed out the moment the battle ends, so nobody loses them if the host hurries off.
+func _end_trip() -> void:
+	if _reported:
+		return
+	_reported = true
+	var won := _phase == "won"
+	var said: Array[String] = []
+	trip_over.emit(_meta.trip, {"won": won, "mine": session.hosting, "alone": _meta.players.size() == 1, "hearts": int(_me().get("hearts", 0))}, said)
+	hud.hint("")
+	if won:
+		hud.banner("Perfect! Not one house lost!" if int(_meta.houses_lost) == 0 and _meta.trip.kind == "trip" else "Victory!")
+	get_tree().create_timer(4.0 if won else 1.5).timeout.connect(func() -> void: hud.finish_trip(won, _meta.trip, said))
 
 
 func _on_events(list: Array) -> void:

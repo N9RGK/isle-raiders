@@ -17,6 +17,7 @@ signal claim(tile: int)
 signal train(squad_id: int)
 signal dismount(squad_id: int)
 signal leave
+signal sail_home
 signal color(index: int)
 signal pause
 signal kick(id: int)
@@ -53,6 +54,8 @@ var _end := PanelContainer.new()
 var _end_title := UiKit.label("", 44)
 var _end_text := UiKit.label("", 22)
 var _end_again: Button
+var _end_home: Button
+var _end_leave: Button
 var _my_id := 0
 var _hosting := false
 var _cards := {}
@@ -268,7 +271,11 @@ func _make_end() -> void:
 	stack.add_child(_end_votes)
 	stack.add_child(_end_more)
 	stack.add_child(_end_again)
-	stack.add_child(UiKit.button("Leave", func() -> void: leave.emit()))
+	_end_home = UiKit.button("Sail home", func() -> void: sail_home.emit(), true)
+	_end_home.visible = false
+	stack.add_child(_end_home)
+	_end_leave = UiKit.button("Leave", func() -> void: leave.emit())
+	stack.add_child(_end_leave)
 	_end.add_child(stack)
 	_end.visible = false
 	_center(_end, Control.PRESET_FULL_RECT, 0, 0)
@@ -415,7 +422,7 @@ func _show_votes(meta: Dictionary) -> void:
 				mine = "  (your vote)"
 		return "   %d of %d%s" % [votes, int(meta.enough), mine] if many and (votes > 0 or mine != "") else ""
 	_end_votes.text = "Everyone votes. %d votes decide." % int(meta.enough) if many else ""
-	_end_votes.visible = many
+	_end_votes.visible = many and meta.trip.is_empty()
 	_end_more.text = "Keep going" + str(tally.call("stay", int(meta.stay)))
 	_end_again.text = "Sail to a new island" + str(tally.call("sail", int(meta.sail)))
 	_sail.visible = meta.endless and not _end.visible
@@ -446,7 +453,7 @@ func _show_reinforce(meta: Dictionary, selected: int) -> void:
 			_reinforce.disabled = purse < each
 			_reinforce.text = "%s\n+%d for %d" % ["Bring back" if int(s.count) == 0 else "Reinforce", mini(missing, maxi(1, purse / each)), mini(missing, maxi(1, purse / each)) * each]
 		if int(s.count) == 0 and int(s.owner) != _my_id and names.has(int(s.owner)) and not over:
-			fallen.append([int(s.id), "Rescue %s's %s  %d" % [names[int(s.owner)], {"guard": "guards", "archer": "archers"}.get(s.kind, "dragon"), int(s.max) * each], purse >= each])
+			fallen.append([int(s.id), "Rescue %s's %s  %d" % [names[int(s.owner)], str(GameData.all().units[s.kind].name).to_lower(), int(s.max) * each], purse >= each])
 	if str(fallen) == _rescue_shown:
 		return
 	_rescue_shown = str(fallen)
@@ -480,8 +487,7 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 			made.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 			made.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			made.custom_minimum_size = Vector2(98, 112)
-			made.tooltip_text = ("Guards\nFight up close. Their shields stop half of all witch hexes." if s.kind == "guard"
-				else "Dragon rider\nPick it, then tap where it should FOOM." if s.kind == "dragon" else "Archers\nShoot from far off, and farther from high ground. Keep them behind guards.") \
+			made.tooltip_text = "%s\n%s" % [GameData.all().units[s.kind].name, UiKit._wrap(GameData.all().units[s.kind].blurb)] \
 				+ "\nStand them beside a house to refill the squad."
 			made.add_theme_constant_override("icon_max_width", 72)
 			made.add_theme_font_size_override("font_size", 20)
@@ -493,7 +499,7 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 		if s.kind == "dragon":
 			card.text = "Fallen" if int(s.count) == 0 else ("Dragon  %d" % int(s.wait) if int(s.wait) > 0 else "FOOM ready")
 		else:
-			card.text = "%s  %d" % ["Guards" if s.kind == "guard" else "Archers", int(s.count)] if int(s.count) > 0 else "Fallen"
+			card.text = "%s  %d" % [GameData.all().units[s.kind].name, int(s.count)] if int(s.count) > 0 else "Fallen"
 		var look := UiKit.color_card(Palette.player(tint), id == selected)
 		for state: String in ["normal", "hover", "pressed"]:
 			card.add_theme_stylebox_override(state, look)
@@ -530,9 +536,9 @@ func hint(text: String) -> void:
 
 
 ## A hint for a couple of seconds.
-func toast(text: String) -> void:
+func toast(text: String, seconds := 2.4) -> void:
 	_hint.text = text
-	_hint_until = Time.get_ticks_msec() / 1000.0 + 2.4
+	_hint_until = Time.get_ticks_msec() / 1000.0 + seconds
 
 
 func banner(text: String) -> void:
@@ -558,6 +564,18 @@ func finish(won: bool, wave: int, perfect: bool, players: Array) -> void:
 			note = "own house lost, half score" if p.house_lost and alone else note.trim_suffix(", bonus score!") + ", but a friend's fell: half score"
 		_end_text.text += "\n%s   %d   %s" % [str(p.name), int(p.score), note]
 	_end_more.visible = won
+	_end.visible = true
+
+
+## The end of an expedition: what you bring home.
+func finish_trip(won: bool, trip: Dictionary, said: Array[String]) -> void:
+	_end_title.text = ("The last battle is won!" if trip.get("last", false) else "You saved %s!" % str(trip.title) if trip.kind == "trip" else "The hall stands!") if won \
+		else ("The raiders took it" if trip.kind == "trip" else "The hall fell")
+	_end_text.text = "\n".join(said)
+	for b: Button in [_end_more, _end_again, _end_leave]:
+		b.visible = false
+	_end_votes.visible = false
+	_end_home.visible = true
 	_end.visible = true
 
 

@@ -1,0 +1,453 @@
+class_name CoreCampaign
+extends RefCounted
+## One player's campaign: their home island, what they earned, and what they keep forever. No battles happen here; this only
+## says how a battle should start (trip_setup, attack_setup, perks) and what comes of it (finish).
+## See docs/CAMPAIGN.md. Numbers are in data/campaign.json. Saving to disk is game/save.gd's job.
+
+const FACT := 2654435761  # spreads the campaign's seed over its islands
+
+var data: Dictionary  # everything from data/
+var book: Dictionary  # data/campaign.json
+var home := {}  # this campaign: ends when it is won and a keepsake is chosen
+var forever := {"version": 1, "keepsakes": []}  # outlives every campaign: [{id, season}]
+
+
+func _init(p_data: Dictionary) -> void:
+	data = p_data
+	book = data.campaign
+
+
+func begun() -> bool:
+	return not home.is_empty()
+
+
+# ---------------------------------------------------------------- starting, and the home island
+
+## A fresh island, with whatever your keepsakes give you.
+func start(seed_value: int) -> void:
+	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0,
+		"units": {}, "picks": book.start_units.duplicate(), "buildings": [], "won": false, "offer": []}
+	for kind: String in book.start_units:
+		home.units[kind] = 1
+	home.buildings.append({"kind": "keep1", "tile": _middle_spot()})
+	for k: Dictionary in forever.keepsakes:
+		match str(k.id):
+			"spear_banner": _learn("spear")
+			"golden_pick": _gift("mine")
+			"magic_seeds": _gift("farm")
+			"lucky_heart": home.hearts += 1
+			"treasure_chest": home.gold += int(book.chest_gold)
+
+
+func island() -> CoreIsland:
+	return CoreIsland.generate(int(book.home_size), int(home.seed))
+
+
+## A battle that never starts: it shows the home island and knows where things may be built.
+func home_sim() -> CoreSim:
+	return CoreSim.new(data, int(home.seed), {"trip": {"kind": "home"}, "island": island(), "buildings": home.buildings})
+
+
+## The best open ground near the middle, so the hall has room around it.
+func _middle_spot() -> int:
+	var isle := island()
+	var best := -1
+	var best_score := -9999
+	for t in isle.level.size():
+		if isle.level[t] == 0 or isle.ramp[t] >= 0:
+			continue
+		var score := 0
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				var x := t % isle.size + dx
+				var y := t / isle.size + dy
+				if isle.inside(x, y) and isle.level[y * isle.size + x] == isle.level[t] and isle.ramp[y * isle.size + x] < 0:
+					score += 3
+		score -= absi(t % isle.size - isle.size / 2) + absi(t / isle.size - isle.size / 2)
+		if score > best_score:
+			best_score = score
+			best = t
+	return best
+
+
+## A keepsake's building: put near the hall, or one level better if it is there already.
+func _gift(main: String) -> void:
+	for b: Dictionary in home.buildings:
+		if main_of(b.kind) == main:
+			b.kind = main + str(mini(level_of(main) + 1, book.main[main].size()))
+			return
+	var sim := home_sim()
+	var hall := int(home.buildings[0].tile)
+	var best := -1
+	for t in sim.island.level.size():
+		if sim.why_not_build(t) == "" and (best < 0 or _apart(t, hall) < _apart(best, hall)) and _apart(t, hall) > 1:
+			best = t
+	if best >= 0:
+		home.buildings.append({"kind": main + "1", "tile": best})
+	sim.dispose()
+
+
+func _apart(a: int, b: int) -> int:
+	var n := int(book.home_size)
+	return absi(a % n - b % n) + absi(a / n - b / n)
+
+
+func _learn(unit: String) -> void:
+	home.units[unit] = int(home.units.get(unit, 0)) + 1
+
+
+# ---------------------------------------------------------------- building at home
+
+## "mine2" is the main building "mine"; a cottage or tower is not a main building and gives "".
+func main_of(kind: String) -> String:
+	var name := kind.left(-1)
+	return name if book.main.has(name) else ""
+
+
+func level_of(main: String) -> int:
+	for b: Dictionary in home.buildings:
+		if main_of(b.kind) == main:
+			return int(str(b.kind).right(1))
+	return 0
+
+
+func at(tile: int) -> Dictionary:
+	for b: Dictionary in home.buildings:
+		if int(b.tile) == tile:
+			return b
+	return {}
+
+
+## What can be placed: {kind: gold}. A main building leaves the list once you have it.
+func shop() -> Dictionary:
+	var out := {}
+	for main: String in book.main:
+		if main != "keep" and level_of(main) == 0:
+			out[main + "1"] = int(book.main[main][0].gold)
+	for kind: String in book.everyday:
+		out[kind] = int(book.everyday[kind])
+	return out
+
+
+func build(sim: CoreSim, kind: String, tile: int) -> String:
+	var price := int(shop().get(kind, -1))
+	if price < 0:
+		return "you can't build that"
+	var why := sim.why_not_build(tile, kind)
+	if why != "":
+		return why
+	if home.gold < price:
+		return "not enough gold"
+	home.gold -= price
+	home.buildings.append({"kind": kind, "tile": tile})
+	return ""
+
+
+## The next level of a main building: {kind, gold, hearts}, or {} when there is none.
+func next_level(kind: String) -> Dictionary:
+	var main := main_of(kind)
+	if main == "" or level_of(main) >= book.main[main].size():
+		return {}
+	var step: Dictionary = book.main[main][level_of(main)]
+	return {"kind": main + str(level_of(main) + 1), "gold": int(step.get("gold", 0)), "hearts": int(step.get("hearts", 0))}
+
+
+func why_not_upgrade(tile: int) -> String:
+	var b := at(tile)
+	var next := next_level(b.kind) if not b.is_empty() else {}
+	if next.is_empty():
+		return "nothing better to make of it"
+	if main_of(b.kind) != "keep" and level_of(main_of(b.kind)) >= level_of("keep"):
+		return "your hall must be better first"
+	if home.gold < next.gold:
+		return "not enough gold"
+	if home.hearts < next.hearts:
+		return "needs a Star Heart"
+	return ""
+
+
+## Everything but the hall. The hall is upgraded by winning a fight: see attack_setup.
+func upgrade(tile: int) -> String:
+	var why := why_not_upgrade(tile)
+	if why != "":
+		return why
+	var b := at(tile)
+	if main_of(b.kind) == "keep":
+		return "raiders will come: sound the horn first"
+	_pay_for_level(b)
+	return ""
+
+
+func _pay_for_level(b: Dictionary) -> void:
+	var next := next_level(b.kind)
+	home.gold -= next.gold
+	home.hearts -= next.hearts
+	b.kind = next.kind
+
+
+## What taking a building down gives back: most of the gold, and every Star Heart.
+func worth(kind: String) -> Dictionary:
+	var gold := 0
+	var hearts := 0
+	var main := main_of(kind)
+	if main == "":
+		gold = int(book.everyday.get(kind, 0))
+	else:
+		for i in int(kind.right(1)):
+			gold += int(book.main[main][i].get("gold", 0))
+			hearts += int(book.main[main][i].get("hearts", 0))
+	return {"gold": floori(gold * float(book.give_back)), "hearts": hearts}
+
+
+func take_down(tile: int) -> String:
+	var b := at(tile)
+	if b.is_empty() or main_of(b.kind) == "keep":
+		return "the hall stays" if not b.is_empty() else "nothing there"
+	var back := worth(b.kind)
+	home.gold += back.gold
+	home.hearts += back.hearts
+	home.buildings.erase(b)
+	return ""
+
+
+func move(sim: CoreSim, from: int, to: int) -> String:
+	var b := at(from)
+	if b.is_empty():
+		return "nothing there"
+	var why := sim.why_not_build(to, b.kind)
+	if why != "":
+		return why
+	if home.gold < int(book.move_gold):
+		return "not enough gold"
+	home.gold -= int(book.move_gold)
+	b.tile = to
+	return ""
+
+
+## The two kinds of squad you lead. Tapping one goes on to the next kind you know.
+func next_pick(slot: int) -> void:
+	var known: Array = data.units.keys().filter(func(k: String) -> bool: return home.units.has(k))
+	home.picks[slot] = known[(known.find(home.picks[slot]) + 1) % known.size()]
+
+
+# ---------------------------------------------------------------- battles: how they start
+
+## What you bring to any campaign battle, yours or a friend's.
+func perks() -> Dictionary:
+	var out := {"picks": home.picks.duplicate(), "supplies": 0, "soldiers": 0, "veterans": {}}
+	if level_of("mine") > 0:
+		out.supplies = int(book.main.mine[level_of("mine") - 1].supplies)
+	if level_of("farm") > 0:
+		out.soldiers = int(book.main.farm[level_of("farm") - 1].soldiers)
+	for kind: String in home.units:
+		if int(home.units[kind]) > 1:  # learning the same unit twice makes veterans, never a wasted find
+			out.veterans[kind] = (int(home.units[kind]) - 1) * int(book.veterans)
+	return out
+
+
+func last_trip_next() -> bool:
+	return int(home.trips) >= int(book.trips) - 1
+
+
+## The horn's choices.
+func choices() -> Array:
+	return ["last"] if last_trip_next() else ["normal", "scary"]
+
+
+## Where the next horn leads. The first island is always the village; after that the campaign's own mix.
+func next_island(choice: String) -> String:
+	if choice == "last":
+		return "last"
+	if int(home.trips) < 3 and not home.units.has("spear"):
+		return "village"
+	var names: Array = book.islands.keys()
+	return names[_roll(3 if choice == "scary" else 1) % names.size()]
+
+
+func _roll(salt: int) -> int:
+	return CoreRng.new((int(home.seed) * 31 + int(home.trips) * FACT + salt * 977) & 0x7FFFFFFF).next_u32()
+
+
+## Everything CoreSim needs for an expedition. Raiders depend on the choice and the number of players, never on upgrades.
+func trip_setup(choice: String) -> Dictionary:
+	var where := next_island(choice)
+	var isle: Dictionary = book.last if where == "last" else book.islands[where]
+	var out := {"seed": _roll(7) % 900000 + 1, "waves": book.trip_waves[choice], "scale": book.trip_scale[choice],
+		"trip": {"kind": "trip", "island": where, "title": isle.title, "story": isle.story, "danger": choice, "last": where == "last"}}
+	if isle.has("supplies"):
+		out.supplies = int(isle.supplies)
+	if isle.has("villagers"):
+		out.villagers = isle.villagers
+	return out
+
+
+## Upgrading the hall brings raiders to the home island. Nothing is paid until the fight is won.
+func attack_setup() -> Dictionary:
+	return {"seed": _roll(11) % 900000 + 1, "waves": book.attack_waves[level_of("keep") - 1], "island": island(), "buildings": home.buildings.duplicate(true),
+		"trip": {"kind": "attack", "island": "home", "title": "Defend the hall", "story": "Raiders want your new hall. Don't let it fall.", "danger": "normal", "last": false}}
+
+
+# ---------------------------------------------------------------- battles: what comes of them
+
+## trip: meta.trip of the battle. facts: {won, mine (my own horn), alone, hearts (Star Hearts still in my pocket)}.
+## Changes the campaign and returns what happened, one line each, to show the player.
+func finish(trip: Dictionary, facts: Dictionary) -> Array[String]:
+	var said: Array[String] = []
+	var won: bool = facts.get("won", false)
+	var before := int(home.gold)
+	var found := clampi(int(facts.get("hearts", 0)), 0, 2)
+	if str(trip.get("kind")) == "attack":
+		if not facts.get("mine", false):
+			home.gold += int(book.gold.helped)
+			said.append("Thank you for helping!")
+		elif won:
+			_pay_for_level(at(int(home.buildings[0].tile)))
+			before = int(home.gold)
+			home.gold += int(book.gold.held) + (int(book.gold.alone) if facts.get("alone", false) else 0)
+			said.append("Your hall is now a %s!" % str(data.buildings[home.buildings[0].kind].name).to_lower())
+		else:
+			said.append("The hall stays as it was. Try again when you're ready.")
+	else:
+		var danger := str(trip.get("danger", "normal"))
+		if not book.trip_waves.has(danger):
+			danger = "normal"
+		var isle: Dictionary = book.islands.get(str(trip.get("island")), {})
+		var last: bool = trip.get("last", false)
+		if won:
+			home.gold += int(book.gold[danger]) + int(isle.get("gold", 0))
+			found += int(book.hearts[danger]) + int(isle.get("hearts", 0))
+			var unit := str(isle.get("unit", ""))
+			if unit != "":
+				var known: bool = home.units.has(unit)
+				_learn(unit)
+				var people := str(data.units[unit].name).to_lower()
+				said.append(("Your %s are veterans now: one more in each squad" if known else "You learned to lead %s!") % people)
+				if not known:
+					home.picks[1] = unit if home.picks[1] == home.picks[0] else home.picks[1]
+		else:
+			home.gold += int(book.gold.lost)
+			said.append("A small prize for trying")
+		if last and last_trip_next():
+			if won:
+				home.trips = int(book.trips)
+				home.won = true
+				home.offer = _make_offer()
+		else:  # win or lose, a trip is a trip. Only the last battle can be tried again.
+			home.trips = mini(int(home.trips) + 1, int(book.trips) - 1)
+		var cottages: int = home.buildings.filter(func(b: Dictionary) -> bool: return b.kind == "cottage").size()
+		home.gold += cottages * int(book.cottage_gold)
+	home.hearts += found
+	home.hearts_won += found
+	if home.gold > before:
+		said.append("+%d gold" % (int(home.gold) - before))
+	if found > 0:
+		said.append("+%d Star Heart%s" % [found, "" if found == 1 else "s"])
+	return said
+
+
+# ---------------------------------------------------------------- the end, and what you keep
+
+func _earned(needs: String) -> bool:
+	var parts := needs.split(":")
+	match parts[0]:
+		"unit": return home.units.has(parts[1])
+		"main": return level_of(parts[1]) > 0
+		"hearts": return int(home.hearts_won) > 0
+	return true
+
+
+## Two or three of the things you earned. Keepsakes you don't have yet come first; a second one still helps.
+func _make_offer() -> Array:
+	var fresh: Array = []
+	var again: Array = []
+	for id: String in book.keepsakes:
+		if _earned(str(book.keepsakes[id].needs)):
+			(again if forever.keepsakes.any(func(k: Dictionary) -> bool: return k.id == id) else fresh).append(id)
+	var rng := CoreRng.new(_roll(23))
+	for pile: Array in [fresh, again]:
+		for i in range(pile.size() - 1, 0, -1):
+			var j := rng.below(i + 1)
+			var swap: Variant = pile[i]
+			pile[i] = pile[j]
+			pile[j] = swap
+	return (fresh + again).slice(0, 3)
+
+
+## Keep one thing forever and begin again on a new island.
+func keep_forever(id: String, seed_value: int) -> String:
+	if not home.get("won", false) or not id in home.offer:
+		return "that's not on offer"
+	forever.keepsakes.append({"id": id, "season": int(book.season)})
+	start(seed_value)
+	return ""
+
+
+## Stay on this island and keep sailing. The next last battle brings a new choice.
+func keep_going() -> void:
+	home.won = false
+	home.offer = []
+	home.trips = int(book.trips) - 1
+
+
+# ---------------------------------------------------------------- saving
+
+func to_dict() -> Dictionary:
+	return {"home": home, "forever": forever}
+
+
+## Takes a saved campaign, from disk or a backup code. Returns false and changes nothing if it is not a good one.
+## Anything this version doesn't know is dropped, never the whole save.
+func from_dict(d: Dictionary) -> bool:
+	if not d.get("home") is Dictionary or not d.get("forever") is Dictionary or not d.forever.get("keepsakes") is Array:
+		return false
+	var h: Dictionary = d.home
+	var keeps: Array = []
+	for k: Variant in d.forever.keepsakes:
+		if k is Dictionary and k.get("id") is String:
+			keeps.append({"id": k.id, "season": _number(k.get("season"), 1)})  # unknown ones stay: a newer version may know them
+	if h.is_empty():
+		home = {}
+		forever = {"version": 1, "keepsakes": keeps}
+		return true
+	if not h.get("buildings") is Array or not h.get("units") is Dictionary or _number(h.get("seed"), 0) <= 0:
+		return false
+	var fresh := {"version": int(book.save_version), "seed": _number(h.seed, 1), "trips": clampi(_number(h.get("trips"), 0), 0, int(book.trips)),
+		"gold": maxi(0, _number(h.get("gold"), 0)), "hearts": maxi(0, _number(h.get("hearts"), 0)), "hearts_won": maxi(0, _number(h.get("hearts_won"), 0)),
+		"units": {}, "picks": book.start_units.duplicate(), "buildings": [], "won": h.get("won") == true, "offer": []}
+	for kind: String in book.start_units:
+		fresh.units[kind] = 1
+	for kind: Variant in h.units:
+		if kind is String and data.units.get(kind, {}).has("name"):
+			fresh.units[kind] = maxi(1, _number(h.units[kind], 1))
+	if h.get("picks") is Array and h.picks.size() == 2 and h.picks.all(func(k: Variant) -> bool: return fresh.units.has(k)):
+		fresh.picks = h.picks.duplicate()
+	var used := {}
+	var mains := {}
+	for b: Variant in h.buildings:
+		if not b is Dictionary or not data.buildings.has(b.get("kind")):
+			continue
+		var tile := _number(b.get("tile"), -1)
+		var main := main_of(b.kind)
+		if tile < 0 or tile >= int(book.home_size) * int(book.home_size) or used.has(tile) or (main != "" and mains.has(main)):
+			continue
+		if main == "" and not book.everyday.has(b.kind):
+			continue
+		used[tile] = true
+		mains[main] = true
+		if main == "keep":
+			fresh.buildings.push_front({"kind": b.kind, "tile": tile})  # the hall is always first
+		else:
+			fresh.buildings.append({"kind": b.kind, "tile": tile})
+	if not mains.has("keep"):
+		return false
+	home = fresh
+	forever = {"version": 1, "keepsakes": keeps}
+	if h.get("offer") is Array:
+		home.offer = h.offer.filter(func(id: Variant) -> bool: return book.keepsakes.has(id))
+	if home.won and home.offer.is_empty():
+		home.offer = _make_offer()
+	return true
+
+
+func _number(v: Variant, otherwise: int) -> int:
+	return int(v) if (v is int or v is float) and is_finite(float(v)) and absf(float(v)) < 1e9 else otherwise

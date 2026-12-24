@@ -46,5 +46,15 @@
             "blurb":"Your squads walk right through. It shuts when raiders come, and they have to break it down.","upgrades":["great_gatehouse"]},
   "great_gatehouse": {"name":"Great gatehouse","family":"wall","tier":3,"tiers":3,"gate":true,"cost":6,"hp":760,"rat_damage":0.15,"spikes":4,
             "attack":"arrow","shots":2,"range":3.0,"damage":10,"cooldown":1.2,"muzzle":1.0,
-            "blurb":"A gate with two towers and an archer in each.","upgrades":[]}
+            "blurb":"A gate with two towers and an archer in each.","upgrades":[]},
+  "keep1": {"name": "Main hall", "family": "house", "tier": 1, "tiers": 3, "buildable": false, "home": true, "hp": 300, "rat_damage": 0.5, "spikes": 0, "pay": 2, "blurb": "The heart of your island. Your other buildings can only be as good as your hall.", "upgrades": []},
+  "keep2": {"name": "Tall hall", "family": "house", "tier": 2, "tiers": 3, "buildable": false, "home": true, "hp": 480, "rat_damage": 0.3, "spikes": 2, "pay": 3, "blurb": "The heart of your island, bigger and stronger.", "upgrades": []},
+  "keep3": {"name": "Royal hall", "family": "house", "tier": 3, "tiers": 3, "buildable": false, "home": true, "hp": 760, "rat_damage": 0.15, "spikes": 5, "pay": 4, "blurb": "The grandest hall there is.", "upgrades": []},
+  "mine1": {"name": "Gold mine", "family": "mine", "tier": 1, "tiers": 3, "buildable": false, "home": true, "hp": 180, "rat_damage": 0.7, "spikes": 0, "blurb": "You start every battle with 3 more supplies.", "upgrades": []},
+  "mine2": {"name": "Deep mine", "family": "mine", "tier": 2, "tiers": 3, "buildable": false, "home": true, "hp": 260, "rat_damage": 0.7, "spikes": 0, "blurb": "You start every battle with 6 more supplies.", "upgrades": []},
+  "mine3": {"name": "Crystal mine", "family": "mine", "tier": 3, "tiers": 3, "buildable": false, "home": true, "hp": 340, "rat_damage": 0.7, "spikes": 0, "blurb": "You start every battle with 10 more supplies.", "upgrades": []},
+  "farm1": {"name": "Farm", "family": "farm", "tier": 1, "tiers": 3, "buildable": false, "home": true, "hp": 150, "rat_damage": 1.0, "spikes": 0, "blurb": "Well fed: one more soldier in each of your squads.", "upgrades": []},
+  "farm2": {"name": "Big farm", "family": "farm", "tier": 2, "tiers": 3, "buildable": false, "home": true, "hp": 210, "rat_damage": 1.0, "spikes": 0, "blurb": "Two more soldiers in each of your squads.", "upgrades": []},
+  "farm3": {"name": "Windmill farm", "family": "farm", "tier": 3, "tiers": 3, "buildable": false, "home": true, "hp": 270, "rat_damage": 1.0, "spikes": 0, "blurb": "Three more soldiers in each of your squads.", "upgrades": []},
+  "cottage": {"name": "Cottage", "family": "cottage", "tier": 1, "tiers": 1, "buildable": false, "home": true, "hp": 120, "rat_damage": 1.0, "spikes": 0, "blurb": "Friendly neighbors. Each cottage gives you 2 gold after every expedition.", "upgrades": []}
 }

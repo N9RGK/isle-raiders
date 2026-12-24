@@ -29,6 +29,8 @@ static func theme() -> Theme:
 	_theme.set_font_size("font_size", "TooltipLabel", 19)
 	_theme.set_stylebox("normal", "LineEdit", _box(Color.WHITE, 10, 12, 8))
 	_theme.set_stylebox("focus", "LineEdit", focus)
+	_theme.set_stylebox("read_only", "LineEdit", _box(Color.WHITE, 10, 12, 8))
+	_theme.set_color("font_uneditable_color", "LineEdit", Palette.INK)
 	_theme.set_color("font_color", "LineEdit", Palette.INK)
 	_theme.set_color("font_placeholder_color", "LineEdit", Color(Palette.INK, 0.55))
 	_theme.set_color("caret_color", "LineEdit", Palette.INK)

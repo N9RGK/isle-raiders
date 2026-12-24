@@ -11,3 +11,4 @@ var goal_x := -1.0  # where a dragon is diving to, or -1
 var goal_y := -1.0
 var nudge := 0.0  # moves a squad over a little when two share a tile
 var members: Array[CoreUnit] = []
+var villagers := false  # locals who fight beside you on an expedition: anyone may lead them, they never join a player

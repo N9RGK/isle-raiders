@@ -93,7 +93,7 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 	for c in _offers.get_children():
 		_offers.remove_child(c)
 		c.queue_free()
-	if spec.family == "house":
+	if spec.family == "house" and not spec.get("home", false):
 		var own := int(me.get("house", -1))
 		if own == tile:
 			_about.text = "Your house! Save it for half again as many points. %s " % ("Lose it and you keep only half." if alone else "If it falls, your friends lose half of theirs.") + _about.text
@@ -111,7 +111,7 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 		for s: Dictionary in squads:
 			if s.kind != "dragon":
 				var id := int(s.id)
-				_small_offer("%s: ride a dragon!" % ("Guards" if s.kind == "guard" else "Archers"), "%d supplies" % price, supplies >= price,
+				_small_offer("%s: ride a dragon!" % GameData.all().units[s.kind].name, "%d supplies" % price, supplies >= price,
 					"This squad becomes a dragon and its rider.\nPick it, then tap where it should FOOM.", func() -> void: train_picked.emit(id))
 	var choices := open_upgrades(building.kind, int(me.get("hearts", 0)))
 	for kind: String in choices:
@@ -121,7 +121,7 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 			func() -> void: upgrade_picked.emit(kind))
 	if spec.family == "forge":
 		_show_gear(me, supplies)
-	if spec.family != "house":
+	if spec.family != "house" and not spec.get("home", false):
 		var back := int(building.sell)
 		if _sure:
 			_small_offer("Yes, sell it", "+%d supplies%s" % [back, " for " + builder if builder != "" else ""], true, "It will be gone.", func() -> void: sell_picked.emit())
@@ -130,7 +130,7 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 			_small_offer("Sell", "+%d supplies%s" % [back, " for " + builder if builder != "" else ""], true, "Half of what it cost goes back to whoever built it, less if it is damaged.", func() -> void:
 				_sure = true
 				show_for(same, me, squads))
-	if spec.family != "forge" and spec.upgrades.is_empty() and not spec.has("trains"):
+	if spec.family != "forge" and not spec.get("home", false) and spec.upgrades.is_empty() and not spec.has("trains"):
 		_about.text += " Fully upgraded."
 
 

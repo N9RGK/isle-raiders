@@ -45,6 +45,9 @@ func _init() -> void:
 	_test_gates()
 	_test_secret_upgrades()
 	_test_walled_in_house()
+	_test_campaign()
+	_test_campaign_battles()
+	_test_saves()
 	_test_core_is_portable()
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -895,6 +898,153 @@ func _test_squad_caps() -> void:
 				ok(s.members.size() == 5, "full squads")
 			ok(sim.units.size() == sim.squads.size() * 5, "no stray soldiers")
 			sim.dispose()
+
+
+func _campaign(seed_value := 5) -> CoreCampaign:
+	var c := CoreCampaign.new(GameData.all())
+	c.start(seed_value)
+	return c
+
+
+## The first open tile for something at home.
+func _home_spot(c: CoreCampaign, kind: String) -> int:
+	var sim := c.home_sim()
+	var spot := -1
+	for t in sim.island.level.size():
+		if spot < 0 and sim.why_not_build(t, kind) == "":
+			spot = t
+	sim.dispose()
+	return spot
+
+
+func _home_build(c: CoreCampaign, kind: String) -> int:
+	var spot := _home_spot(c, kind)
+	var sim := c.home_sim()
+	var why := c.build(sim, kind, spot)
+	sim.dispose()
+	return spot if why == "" else -1
+
+
+func _test_campaign() -> void:
+	for n in 60:  # every island must have a sound place for the hall, and room for everything
+		var c := _campaign(n * 977 + 1)
+		var hall := int(c.home.buildings[0].tile)
+		var isle := c.island()
+		ok(isle.level[hall] > 0 and isle.ramp[hall] < 0, "hall on solid ground")
+		c.home.gold = 999
+		var all_in := true
+		for kind: String in ["mine1", "farm1", "cottage", "cottage", "cottage", "tower", "wall", "gatehouse"]:
+			all_in = all_in and _home_build(c, kind) >= 0
+		ok(all_in, "room for everything on island %d" % n)
+	var c := _campaign()
+	ok(c.home.gold == 30 and c.level_of("keep") == 1 and c.choices() == ["normal", "scary"], "a campaign begins")
+	var mine := _home_build(c, "mine1")
+	ok(mine >= 0 and c.home.gold == 10 and c.perks().supplies == 3, "the mine helps in battle")
+	ok(not c.shop().has("mine1") and c.shop().has("cottage"), "one of each main building, any number of others")
+	ok(_home_build(c, "farm1") < 0, "gold runs out")
+	c.home.gold = 200
+	ok(c.upgrade(mine) == "your hall must be better first", "nothing outgrows the hall")
+	ok(c.upgrade(int(c.home.buildings[0].tile)) != "", "the hall takes more than gold")
+	c.home.buildings[0].kind = "keep2"
+	ok(c.upgrade(mine) == "needs a Star Heart", "a Star Heart opens the next level")
+	c.home.hearts = 1
+	ok(c.upgrade(mine) == "" and c.home.hearts == 0 and c.home.gold == 165 and c.perks().supplies == 6, "mine upgraded")
+	ok(c.take_down(mine) == "" and c.home.hearts == 1 and c.home.gold == 165 + 44, "Star Hearts always come back, and most of the gold")
+	ok(c.take_down(int(c.home.buildings[0].tile)) != "", "the hall can't be taken down")
+	var sim := c.home_sim()
+	var hall := int(c.home.buildings[0].tile)
+	var to := _home_spot(c, "keep2")
+	ok(c.move(sim, hall, to) == "" and int(c.home.buildings[0].tile) == to and c.home.gold == 204, "even the hall can move")
+	sim.dispose()
+	# Trips
+	ok(c.next_island("normal") == "village", "the village comes first")
+	var said := c.finish(c.trip_setup("normal").trip, {"won": true, "mine": true})
+	ok(c.home.units.has("spear") and c.home.trips == 1 and c.home.gold == 234 and c.home.hearts == 2, "the village teaches spearmen: %s" % [said])
+	c.next_pick(1)
+	ok(c.home.picks[1] == "spear", "pick your squads")
+	c.finish({"kind": "trip", "island": "village", "danger": "scary"}, {"won": true, "mine": false})
+	ok(c.perks().veterans.get("spear", 0) == 1, "a second village makes veterans")
+	c.finish({"kind": "trip", "island": "cove", "danger": "normal"}, {"won": false})
+	ok(c.home.trips == 3 and c.home.gold == 294, "losing counts, and pays a little")
+	for i in 9:
+		c.finish({"kind": "trip", "island": "cove", "danger": "normal"}, {"won": true})
+	ok(c.home.trips == 9 and c.choices() == ["last"], "helping friends never skips your own last battle")
+	c.finish(c.trip_setup("last").trip, {"won": false})
+	ok(not c.home.won and c.choices() == ["last"], "the last battle can be tried again")
+	c.finish(c.trip_setup("last").trip, {"won": true})
+	ok(c.home.won and c.home.offer.size() == 3, "three to choose from: %s" % [c.home.offer])
+	ok(c.keep_forever("nonsense", 9) != "" and c.home.won, "only what is on offer")
+	var pick: String = c.home.offer[0]
+	ok(c.keep_forever(pick, 9) == "" and c.home.trips == 0 and c.home.seed == 9 and c.forever.keepsakes.size() == 1, "keep one, start fresh")
+	c.forever.keepsakes = [{"id": "spear_banner", "season": 1}, {"id": "golden_pick", "season": 1}, {"id": "golden_pick", "season": 1}, {"id": "magic_seeds", "season": 1}, {"id": "lucky_heart", "season": 1}, {"id": "treasure_chest", "season": 1}]
+	c.start(12)
+	ok(c.home.units.has("spear") and c.level_of("mine") == 2 and c.level_of("farm") == 1 and c.home.hearts == 1 and c.home.gold == 60, "keepsakes all come along, and two are better than one")
+	# The attack on the hall
+	c.home.gold = 100
+	c.finish(c.attack_setup().trip, {"won": false, "mine": true})
+	ok(c.level_of("keep") == 1 and c.home.gold == 100 and c.home.hearts == 1, "a lost hall fight costs nothing")
+	c.finish(c.attack_setup().trip, {"won": true, "mine": true, "alone": true})
+	ok(c.level_of("keep") == 2 and c.home.gold == 80 and c.home.hearts == 0, "a won one builds it")
+	c.finish(c.attack_setup().trip, {"won": true, "mine": false})
+	ok(c.level_of("keep") == 2 and c.home.gold == 95, "helpers go home with gold")
+
+
+func _test_campaign_battles() -> void:
+	var c := _campaign()
+	c.home.gold = 500
+	_home_build(c, "mine1")
+	_home_build(c, "farm1")
+	_home_build(c, "tower")
+	var setup := c.trip_setup("normal")
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	ok(sim.waves.size() == 5 and sim.squads.size() == 1 and sim.squads[0].villagers and sim.squads[0].kind == "spear", "spearmen wait at the village")
+	sim.add_player(0, "Ann", -1, c.perks())
+	ok(sim.players[0].supplies == 15 and sim.squads_of(0).size() == 2 and sim.squads_of(0)[0].members.size() == 6, "home helps out here")
+	ok(sim.squads[0].owner == -1, "villagers stay villagers")
+	ok(sim.apply(0, {"c": "move", "squad": sim.squads[0].id, "tile": sim._free_tile_near(sim.squads[0].tile)}) == "", "but anyone may lead them")
+	sim.add_player(1, "Cheat", -1, {"picks": ["dragon", "raider"], "supplies": 9999, "soldiers": 99, "veterans": {"guard": 50, 5: 5}})
+	ok(sim.players[1].supplies == 32 and sim.players[1].perks.picks == ["guard", "archer"] and sim.squads_of(1)[0].members.size() == 12, "nobody brings more than there is")
+	sim.phase = CoreSim.WON
+	ok(sim.apply(0, {"c": "vote", "for": "stay"}) != "", "expeditions end by sailing home")
+	sim.dispose()
+	setup.supplies = 6
+	sim = CoreSim.new(GameData.all(), 3, setup)
+	sim.add_player(0, "Ann", -1, c.perks())
+	ok(sim.players[0].supplies == 21, "a generous island")
+	sim.dispose()
+	setup = c.attack_setup()
+	sim = CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, c.perks())
+	ok(sim.buildings.size() == 4 and sim.houses_standing() == 1 and sim.waves.size() == 3, "the whole home island is there")
+	ok(sim.apply(0, {"c": "claim", "tile": int(c.home.buildings[0].tile)}) != "" and sim.apply(0, {"c": "sell", "tile": int(c.home.buildings[1].tile)}) != "", "home is not for sale")
+	sim._start_wave()
+	sim._hurt_building(sim.buildings[int(c.home.buildings[0].tile)], 9999.0)
+	sim.step()
+	ok(sim.phase == CoreSim.LOST and c.home.buildings.size() == 4 and c.level_of("keep") == 1, "losing the hall ends the fight, not the island")
+	sim.dispose()
+	sim = _sim(3)
+	sim.add_player(4, "Ed", -1, c.perks())
+	ok(sim.players[4].supplies == 12 and sim.squads_of(4)[0].members.size() == 5, "quickplay is the same for everyone")
+	sim.dispose()
+
+
+func _test_saves() -> void:
+	var c := _campaign(77)
+	c.home.gold = 300
+	_home_build(c, "mine1")
+	_home_build(c, "cottage")
+	c.finish(c.trip_setup("scary").trip, {"won": true})
+	c.forever.keepsakes.append({"id": "from_the_future", "season": 3})
+	var text := JSON.stringify(c.to_dict())
+	var d := CoreCampaign.new(GameData.all())
+	ok(d.from_dict(JSON.parse_string(text)) and JSON.stringify(d.to_dict()) == text, "a save comes back exactly the same")
+	for junk: Variant in [{}, {"home": 5, "forever": {}}, {"home": {"seed": 3}, "forever": {"keepsakes": []}}, {"home": {"seed": "x", "buildings": [], "units": {}}, "forever": {"keepsakes": []}},
+			{"home": {"seed": 3, "buildings": [{"kind": "mine1", "tile": 40}], "units": {}}, "forever": {"keepsakes": []}}]:
+		ok(not d.from_dict(junk) and JSON.stringify(d.to_dict()) == text, "a bad save changes nothing")
+	var odd: Dictionary = JSON.parse_string(text)
+	odd.home.buildings.append_array([{"kind": "castle_in_the_sky", "tile": 50}, {"kind": "mine3", "tile": 51}, {"kind": "tower", "tile": 99999}, 7, {"kind": "star_tower", "tile": 60}])
+	odd.home.gold = -50
+	ok(d.from_dict(odd) and d.home.buildings.size() == c.home.buildings.size() and d.home.gold == 0, "odd parts are dropped, the rest is kept")
 
 
 ## The core must stay free of engine features, so it can move to another engine.
