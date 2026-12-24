@@ -108,8 +108,6 @@ static func good_for(kind: String) -> Array[String]:
 		"mine": out.append("chest")
 		"farm": out.append("pic_friends")
 		"house": out.append_array(["pic_shield", "pic_heart"] if not spec.get("home", false) else ["pic_shield"])
-	if spec.get("trains", "") == "dragon":
-		out.append("dragon")
 	return out
 
 
@@ -269,7 +267,9 @@ static func portrait(parent: Node, kind: String, tint := Palette.PLAYERS[0]) -> 
 		mat.shader = load("res://view/units.gdshader")
 		mat.set_shader_parameter("tint", tint)
 		node.material_override = mat
-		tall = {"dragon": 1.5, "boat": 1.7}.get(kind, 0.5)
+		tall = {"dragon": 1.5, "boat": 1.7, "mother": 3.6, "egg": 0.3}.get(kind.get_slice(":", 0), 0.5)
+		if kind == "mother":
+			node.position.y = 1.4
 		if kind == "dragon":
 			node.position.y = 0.55
 	view.add_child(node)

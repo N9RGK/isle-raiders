@@ -7,7 +7,7 @@ static var _all := {}
 
 static func all() -> Dictionary:
 	if _all.is_empty():
-		for key: String in ["rules", "units", "buildings", "waves", "gear", "campaign", "training", "maps"]:
+		for key: String in ["rules", "units", "buildings", "waves", "gear", "campaign", "training", "maps", "looks"]:
 			_all[key] = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % key))
 			assert(_all[key] != null, "data/%s.json is not valid JSON" % key)
 	return _all

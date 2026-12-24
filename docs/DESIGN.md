@@ -61,8 +61,8 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
   Leaving and rejoining gives back exactly what you had. `_test_late_joiners` tries every mix.
 - Four house levels, and anything can be repaired at any time.
 - A bonus each wave when no house falls, fireworks at the end, and "Keep going" for endless waves.
-- **Dragon, placeholder:** a mage tower can become a dragon nest, where a squad retrains as a dragon rider. Pick it, tap a spot,
-  FOOM. Later this must be earned through the dragon chain (`CAMPAIGN.md`).
+- **Dragons are earned** (0.12, Dan 2026-12-24): nobody has one of any kind before beating the dragon quest. After that it is chosen **at home**, at the nest: one squad
+  rides it for the whole trip. No nests and no dragon training in battle, and only the player who picked a rider has one. Towers with dragons come later.
 
 ## Risk, homes and score (0.5)
 

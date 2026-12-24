@@ -11,6 +11,7 @@ var size: int
 var seed_value: int
 var level := PackedInt32Array()
 var ramp := PackedInt32Array()
+var look := ""  # which set of colors, plants and rocks it is drawn with: data/looks.json. "" is the usual green
 ## Boats land here: [tile, direction out to sea]
 var landings: Array = []
 
@@ -40,12 +41,16 @@ static func from_dict(d: Dictionary) -> CoreIsland:
 		isle.level.append(int(v))
 	for v: Variant in d.ramp:
 		isle.ramp.append(int(v))
+	isle.look = str(d.get("look", ""))
 	isle._find_landings()
 	return isle
 
 
 func to_dict() -> Dictionary:
-	return {"size": size, "seed": seed_value, "level": Array(level), "ramp": Array(ramp)}
+	var out := {"size": size, "seed": seed_value, "level": Array(level), "ramp": Array(ramp)}
+	if look != "":
+		out.look = look
+	return out
 
 
 func inside(x: int, y: int) -> bool:

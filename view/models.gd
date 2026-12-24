@@ -5,7 +5,7 @@ extends RefCounted
 static var _cache := {}
 
 ## Buildings with a little wall of their own, and how far out it stands. Walls next to them join on.
-const WALLED := {"crossbow_tower": 0.35, "crossbow_castle": 0.42, "crystal_tower": 0.35, "star_tower": 0.42, "dragon_nest": 0.35, "hall": 0.42, "stronghold": 0.44}
+const WALLED := {"crossbow_tower": 0.35, "crossbow_castle": 0.42, "crystal_tower": 0.35, "star_tower": 0.42, "hall": 0.42, "stronghold": 0.44}
 
 ## Floating stones: [place, size]. Beams start from these.
 const GEMS := {
@@ -62,7 +62,6 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"crossbow": _crossbow(k, Vector3.ZERO, 0.0, 1.8)
 			"small_crossbow": _crossbow(k, Vector3.ZERO, 0.0, 1.3)
 			"dragon": _dragon(k)
-			"baby_dragon": _baby_dragon(k)
 			"dragon_nest": _dragon_nest(k)
 			"stronghold": _stronghold(k)
 			"sentry": _sentry(k)
@@ -83,6 +82,30 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"chest": _chest(k)
 			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends", "pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map", "pic_heart", "pic_bow", "pic_staff", "pic_up": _picture(k, parts[0])
 			"boat": _boat(k)
+			"hunter": _hunter(k)
+			"thief": _thief(k)
+			"netter": _netter(k)
+			"trapper": _big_hunter(k, 1.0, "club")
+			"harpooner": _big_hunter(k, 1.4, "harpoon")
+			"snatcher": _big_hunter(k, 1.25, "sack")
+			"net_master": _big_hunter(k, 1.5, "net")
+			"hunter_king": _big_hunter(k, 2.05, "king")
+			"mother": _mother(k)
+			"egg": _egg(k, Vector3.ZERO, 1.0, int(parts[1]) if parts.size() > 1 else 0)
+			"egg_clutch": _straw(k, 0.36, 9)
+			"great_nest": _great_nest(k)
+			"net": _net(k)
+			"ribs": _ribs(k)
+			"skull": _skull(k)
+			"spine": _spine(k)
+			"bone": _bone(k)
+			"spire": _spire(k)
+			"burned_tree": _burned_tree(k)
+			"rock_dark": _rock_dark(k)
+			"ruin": _ruin(k)
+			"tent": _tent(k)
+			"totem": _totem(k)
+			"pine": _pine(k)
 			"tree": _tree(k)
 			"bush": _bush(k)
 			"rock": _rock(k)
@@ -468,31 +491,325 @@ static func _dragon(k: MeshKit) -> void:
 	k.from(Vector3.ZERO)
 
 
-static func _baby_dragon(k: MeshKit) -> void:
-	k.part(0).ball(0.11, Vector3(0, 0.1, 0), Palette.EMBER, Vector3(1.3, 1, 1), 8)
-	k.cone(0.06, 0.045, 0.14, Vector3(0.12, 0.2, 0), Palette.EMBER, 7, Vector3(0, 0, -0.4))
-	k.ball(0.075, Vector3(0.17, 0.3, 0), Palette.EMBER, Vector3(1.2, 1, 1), 8)
-	k.cone(0.045, 0.025, 0.08, Vector3(0.27, 0.285, 0), Palette.GOLD, 6, Vector3(0, 0, -PI / 2))
-	for z: float in [0.04, -0.04]:
-		k.ball(0.02, Vector3(0.22, 0.33, z * 1.4), Palette.INK, Vector3.ONE, 6)
-		k.cone(0.014, 0.0, 0.08, Vector3(0.13, 0.39, z), Palette.THATCH, 5, Vector3(0, 0, 0.5))
-		k.quad(Vector3(0.02, 0.16, z * 2), Vector3(-0.02, 0.3, z * 5), Vector3(-0.14, 0.2, z * 5), Vector3(-0.1, 0.14, z * 2), Palette.GOLD)
-	k.cone(0.05, 0.0, 0.2, Vector3(-0.2, 0.08, 0), Palette.EMBER, 6, Vector3(0, 0, PI / 2))
+const FUR := Color("a98262")
+const FUR_DARK := Color("75564c")
+const BONE := Color("efe6d2")
+const BONE_LOW := Color("c9b79c")
+const CHAR := Color("3a3238")
+const HIDE := Color("c04a3a")
+const HIDE_DARK := Color("9a3d42")
+const EGGS: Array[Color] = [Color("e8734a"), Color("8b6fd0"), Color("4fb0a8"), Color("f0c050")]
 
 
-static func _dragon_nest(k: MeshKit) -> void:
-	_stakes(k, 0.36, 12, 0.24)
-	_wall(k, 0.35, 0.16, 0.05)
-	k.cone(0.27, 0.19, 0.78, Vector3(0, 0.4, 0), Palette.FOE.lightened(0.25), 7)
+## Dragon hunters: furs, a bone mask with little horns, nothing like the raiders' pointed hoods.
+static func _hunter_body(k: MeshKit, cloak: Color) -> void:
+	k.part(1, 0.1).box(Vector3(0.055, 0.1, 0.055), Vector3(0, 0.05, 0.042), FUR_DARK)
+	k.part(2, 0.1).box(Vector3(0.055, 0.1, 0.055), Vector3(0, 0.05, -0.042), FUR_DARK)
+	k.part(0).cone(0.115, 0.075, 0.2, Vector3(0, 0.19, 0), cloak, 8)
+	k.cone(0.125, 0.1, 0.06, Vector3(-0.005, 0.285, 0), FUR.lightened(0.25), 9)  # a thick collar
+	k.ball(0.07, Vector3(0.0, 0.365, 0), FUR_DARK, Vector3(1, 1, 1), 8)
+	k.ball(0.055, Vector3(0.028, 0.36, 0), BONE, Vector3(0.8, 1.05, 0.95), 8)
+	for z: float in [0.024, -0.024]:
+		k.box(Vector3(0.014, 0.022, 0.018), Vector3(0.07, 0.368, z), Palette.INK)
+		k.cone(0.016, 0.0, 0.09, Vector3(-0.005, 0.445, z * 2.4), BONE, 5, Vector3(signf(z) * 0.5, 0, 0.2))
+
+
+static func _hunter(k: MeshKit) -> void:
+	_hunter_body(k, HIDE_DARK)
+	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.105), FUR)
+	k.cone(0.011, 0.011, 0.46, Vector3(0.09, 0.19, 0.105), Palette.WOOD, 5, Vector3(0, 0, -PI / 2 + 0.15))
+	k.cone(0.028, 0.0, 0.1, Vector3(0.36, 0.23, 0.105), BONE, 4, Vector3(0, 0, -PI / 2 + 0.15))
+
+
+## Small, quick, with an empty sack.
+static func _thief(k: MeshKit) -> void:
+	_hunter_body(k, Color("7d9558"))
+	k.part(4, 0.25).ball(0.07, Vector3(-0.11, 0.2, 0), Palette.THATCH.darkened(0.15), Vector3(0.9, 1.2, 1.1), 7)
+	k.part(3, 0.25).box(Vector3(0.03, 0.1, 0.03), Vector3(0.03, 0.21, 0.1), FUR)
+
+
+static func _netter(k: MeshKit) -> void:
+	_hunter_body(k, Color("5d8596"))
+	k.part(3, 0.25).box(Vector3(0.035, 0.12, 0.035), Vector3(0.03, 0.24, 0.11), FUR)
+	for i in 3:  # a rolled net, ready to throw
+		k.cone(0.075 - i * 0.018, 0.075 - i * 0.018, 0.022, Vector3(0.06, 0.3 + i * 0.022, 0.12), Palette.THATCH.lightened(0.2 * (i % 2)), 9)
+	k.part(4, 0.25).cone(0.012, 0.012, 0.4, Vector3(0.05, 0.22, -0.12), Palette.WOOD, 5, Vector3(0, 0, -0.3))
+
+
+## with: club, harpoon, sack, net, or king (all of it, in dragon bone).
+static func _big_hunter(k: MeshKit, s: float, with: String) -> void:
+	var cloak: Color = {"club": FUR, "harpoon": Color("5d8596"), "sack": Color("7d9558"), "net": HIDE_DARK, "king": HIDE}[with]
+	for side: float in [1.0, -1.0]:
+		k.part(1 if side > 0 else 2, 0.22 * s).box(Vector3(0.13, 0.22, 0.12) * s, Vector3(0, 0.11, 0.09 * side) * s, FUR_DARK)
+	k.part(0).ball(0.22 * s, Vector3(0, 0.42, 0) * s, cloak, Vector3(0.95, 1.05, 1.15), 10)
+	k.cone(0.215 * s, 0.17 * s, 0.13 * s, Vector3(0, 0.27, 0) * s, FUR_DARK, 9)
+	k.cone(0.25 * s, 0.18 * s, 0.1 * s, Vector3(-0.01, 0.57, 0) * s, FUR.lightened(0.25), 10)
+	k.ball(0.13 * s, Vector3(0.02, 0.7, 0) * s, FUR_DARK, Vector3.ONE, 9)
+	k.ball(0.115 * s, Vector3(0.065, 0.69, 0) * s, BONE, Vector3(0.8, 1.05, 0.95), 9)
+	for z: float in [0.045, -0.045]:
+		k.box(Vector3(0.024, 0.036, 0.034) * s, Vector3(0.15, 0.705, z) * s, Palette.INK)
+		k.cone(0.03 * s, 0.0, (0.16 if with == "club" else 0.26) * s, Vector3(0.0, 0.86, z * 2.5) * s, BONE, 6, Vector3(signf(z) * 0.6, 0, 0.15))
+	k.part(4, 0.52 * s).cone(0.06 * s, 0.075 * s, 0.32 * s, Vector3(0.03, 0.37, -0.27) * s, cloak.darkened(0.15), 7)
+	k.part(3, 0.52 * s).cone(0.06 * s, 0.075 * s, 0.32 * s, Vector3(0.03, 0.37, 0.27) * s, cloak.darkened(0.15), 7)
+	match with:
+		"club":
+			k.cone(0.035 * s, 0.07 * s, 0.55 * s, Vector3(0.27, 0.27, 0.27) * s, BONE, 7, Vector3(0, 0, -PI / 2 + 0.25))
+			for z: float in [0.05, -0.05]:
+				k.ball(0.06 * s, Vector3(0.53, 0.34, 0.27 + z) * s, BONE, Vector3.ONE, 7)
+		"harpoon":
+			k.cone(0.022 * s, 0.022 * s, 1.0 * s, Vector3(0.2, 0.3, 0.27) * s, Palette.WOOD, 6, Vector3(0, 0, -PI / 2 + 0.2))
+			k.cone(0.06 * s, 0.0, 0.2 * s, Vector3(0.78, 0.42, 0.27) * s, Palette.STEEL, 4, Vector3(0, 0, -PI / 2 + 0.2))
+			k.part(0)
+			for i in 3:  # spare ones on the back
+				k.cone(0.016 * s, 0.016 * s, 0.8 * s, Vector3(-0.2, 0.6, (i - 1) * 0.08) * s, Palette.WOOD, 5, Vector3((i - 1) * 0.25, 0, 0.25))
+				k.cone(0.04 * s, 0.0, 0.12 * s, Vector3(-0.31, 1.03, (i - 1) * 0.19) * s, Palette.STEEL, 4)
+		"sack", "net", "king":
+			if with != "net":
+				k.part(0).cone(0.13 * s, 0.2 * s, 0.32 * s, Vector3(-0.25, 0.5, 0) * s, Palette.THATCH, 10)  # the basket
+				k.cone(0.215 * s, 0.215 * s, 0.05 * s, Vector3(-0.25, 0.66, 0) * s, Palette.WOOD, 10)
+				for i in 4:
+					var a := i * TAU / 4.0 + 0.4
+					_egg(k, Vector3(-0.25 + cos(a) * 0.09, 0.68, sin(a) * 0.09) * s, 0.8 * s, i)
+			if with == "net":
+				k.part(3, 0.52 * s)
+				for i in 4:
+					k.cone((0.16 - i * 0.03) * s, (0.16 - i * 0.03) * s, 0.04 * s, Vector3(0.12, 0.2 + i * 0.035, 0.3) * s, Palette.THATCH.lightened(0.2 * (i % 2)), 11)
+				k.part(0)
+				for i in 5:  # a cape of netting
+					k.box(Vector3(0.02, 0.5, 0.02) * s, Vector3(-0.22, 0.4, (i - 2) * 0.09) * s, Palette.THATCH.lightened(0.2), Vector3(0, 0, -0.2))
+					k.box(Vector3(0.02, 0.02, 0.42) * s, Vector3(-0.17 - i * 0.022, 0.6 - i * 0.1, 0) * s, Palette.THATCH.lightened(0.2))
+			if with == "king":
+				k.part(0)
+				for i in 3:  # ribs for armor
+					for side: float in [1.0, -1.0]:
+						k.cone(0.03 * s, 0.015 * s, 0.26 * s, Vector3(0.16, 0.34 + i * 0.09, 0.09 * side) * s, BONE, 6, Vector3(1.2 * side, 0.7 * side, 0))
+				k.ball(0.11 * s, Vector3(0.0, 0.6, 0.24) * s, BONE, Vector3(1.2, 0.8, 1), 8)
+				k.ball(0.11 * s, Vector3(0.0, 0.6, -0.24) * s, BONE, Vector3(1.2, 0.8, 1), 8)
+				for i in 5:
+					var a := (i - 2) * 0.55
+					k.cone(0.025 * s, 0.0, 0.2 * s, Vector3(-0.02 + cos(a) * 0.02, 0.9, sin(a) * 0.12) * s, BONE, 5, Vector3(sin(a) * 0.5, 0, 0.1))
+				k.part(3, 0.52 * s).cone(0.03 * s, 0.03 * s, 0.75 * s, Vector3(0.25, 0.28, 0.27) * s, FUR_DARK, 6, Vector3(0, 0, -PI / 2 + 0.25))
+				for side: float in [1.0, -1.0]:  # an axe of two dragon teeth
+					k.cone(0.09 * s, 0.0, 0.3 * s, Vector3(0.55, 0.36 + 0.14 * side, 0.27) * s, BONE, 5, Vector3(0, 0, 0.25 if side > 0 else PI + 0.25))
+
+
+static func _egg(k: MeshKit, at: Vector3, s: float, which: int) -> void:
+	var c: Color = EGGS[which % EGGS.size()]
+	k.ball(0.085 * s, at + Vector3(0, 0.09, 0) * s, c, Vector3(1, 1.32, 1), 10)
 	for i in 5:
-		var a := TAU * i / 5.0
-		k.cone(0.05, 0.0, 0.42, Vector3(cos(a) * 0.23, 0.72, sin(a) * 0.23), Palette.CHALK, 5, Vector3(sin(a) * 0.3, 0, cos(a) * -0.3))
-	k.cone(0.2, 0.33, 0.12, Vector3(0, 0.82, 0), Palette.WOOD_DARK, 9)
-	for i in 14:
 		var a := i * 2.4
-		k.box(Vector3(0.3, 0.035, 0.035), Vector3(cos(a) * 0.25, 0.87 + (i % 3) * 0.025, sin(a) * 0.25), Palette.WOOD if i % 2 else Palette.THATCH, Vector3(0, -a + 1.4, 0.12))
-	for p: Vector3 in [Vector3(-0.13, 0.94, 0.13), Vector3(-0.15, 0.94, -0.1)]:
-		k.ball(0.07, p, Palette.PLAYERS[1], Vector3(0.85, 1.25, 0.85), 8)
+		k.ball(0.022 * s, at + Vector3(cos(a) * 0.072, 0.06 + i * 0.022, sin(a) * 0.072) * s, c.lightened(0.45), Vector3.ONE, 5)
+
+
+## A ring of straw and sticks. The eggs themselves are its crew, so they can go missing one by one.
+static func _straw(k: MeshKit, out: float, sticks: int) -> void:
+	k.cone(out * 0.95, out * 0.8, 0.07, Vector3(0, 0.035, 0), Palette.THATCH.darkened(0.2), 14)
+	for ring in 3:
+		for i in sticks + 4:
+			var a := (i + ring * 0.37) * TAU / (sticks + 4)
+			k.box(Vector3(out * 0.72, 0.045, 0.05), Vector3(cos(a) * out, 0.06 + ring * 0.055, sin(a) * out), [Palette.THATCH, Palette.WOOD, Palette.THATCH.lightened(0.2)][(i + ring) % 3], Vector3(0.1 * (i % 3 - 1), -a + PI / 2.0 + 0.25 * (ring - 1), 0.1 * (i % 2)))
+
+
+## The nest at home, big enough for a dragon to land in, with a bowl of straw on a rocky perch.
+static func _dragon_nest(k: MeshKit) -> void:
+	k.cone(0.44, 0.3, 0.4, Vector3(0, 0.2, 0), Palette.STONE_DARK, 8)
+	for i in 5:
+		var a := TAU * i / 5.0 + 0.3
+		k.cone(0.07, 0.0, 0.42, Vector3(cos(a) * 0.36, 0.42, sin(a) * 0.36), Palette.STONE, 5, Vector3(sin(a) * 0.3, 0, cos(a) * -0.3))
+	k.from(Vector3(0, 0.38, 0))
+	_straw(k, 0.3, 8)
+	k.ball(0.07, Vector3(0.1, 0.12, 0.05), BONE, Vector3(1, 0.5, 1), 8)  # the shell it came out of
+	k.ball(0.05, Vector3(-0.08, 0.12, -0.1), BONE, Vector3(1, 0.5, 1), 7)
+	k.from(Vector3.ZERO)
+
+
+## The mother's nest: bones and burned logs round twelve eggs.
+static func _great_nest(k: MeshKit) -> void:
+	k.cone(0.5, 0.44, 0.1, Vector3(0, 0.05, 0), CHAR, 14)
+	for i in 16:
+		var a := i * TAU / 16.0
+		k.box(Vector3(0.36, 0.08, 0.08), Vector3(cos(a) * 0.44, 0.12 + (i % 3) * 0.05, sin(a) * 0.44), CHAR.lightened(0.06 * (i % 3)), Vector3(0.1 * (i % 3 - 1), -a + PI / 2.0 + 0.2, 0.08 * (i % 2)))
+	for i in 9:  # big ribs standing round it, leaning in
+		var a := (i + 0.5) * TAU / 9.0
+		var foot := Vector3(cos(a) * 0.5, 0.0, sin(a) * 0.5)
+		k.cone(0.045, 0.034, 0.36, foot + Vector3(cos(a) * 0.03, 0.18, sin(a) * 0.03), BONE, 6, Vector3(sin(a) * 0.18, 0, -cos(a) * 0.18))
+		k.cone(0.034, 0.0, 0.34, foot + Vector3(-cos(a) * 0.03, 0.48, -sin(a) * 0.03), BONE, 6, Vector3(-sin(a) * 0.5, 0, cos(a) * 0.5))
+	for i in 3:
+		k.box(Vector3(0.012, 0.012, 0.012), Vector3.ZERO, BONE)
+
+
+## Over a trapped soldier.
+static func _net(k: MeshKit) -> void:
+	for i in 6:
+		var a := i * PI / 6.0
+		for part in 8:
+			var b := part * PI / 8.0
+			var c := (part + 1) * PI / 8.0
+			var p := Vector3(cos(a) * cos(b) * 0.19, 0.02 + sin(b) * 0.44, sin(a) * cos(b) * 0.19)
+			var q := Vector3(cos(a) * cos(c) * 0.19, 0.02 + sin(c) * 0.44, sin(a) * cos(c) * 0.19)
+			k.cone(0.009, 0.009, p.distance_to(q), (p + q) / 2.0, Palette.PAPER, 4, Basis(Quaternion(Vector3.UP, (q - p).normalized())).get_euler())
+	for ring in 3:
+		var y := 0.1 + ring * 0.12
+		var r := 0.19 * cos(asin(minf(0.98, (y - 0.02) / 0.44)))
+		for i in 10:
+			var a := i * TAU / 10.0
+			k.box(Vector3(0.012, 0.012, r * 0.65), Vector3(cos(a) * r, y, sin(a) * r), Palette.PAPER, Vector3(0, -a, 0))
+
+
+## The mother dragon. Three times a ridden one: long neck, crown of horns, scarred wings.
+static func _mother(k: MeshKit) -> void:
+	var belly := Color("e8a860")
+	var spike := Color("54424f")
+	var skin := HIDE
+	k.part(0).ball(0.42, Vector3(0, 0, 0), skin, Vector3(1.75, 0.92, 1.0), 14)
+	k.ball(0.37, Vector3(0.04, -0.12, 0), belly, Vector3(1.75, 0.8, 0.82), 12)
+	for i in 6:  # neck, curving up and forward
+		var t := i / 5.0
+		k.ball(0.25 - t * 0.09, Vector3(0.6 + t * 0.62, 0.12 + sin(t * 1.7) * 0.42, 0), skin, Vector3(1.15, 1, 0.95), 10)
+		k.ball(0.2 - t * 0.07, Vector3(0.64 + t * 0.62, 0.04 + sin(t * 1.7) * 0.42, 0), belly, Vector3(1.1, 1, 0.8), 8)
+	k.ball(0.2, Vector3(1.4, 0.58, 0), skin, Vector3(1.3, 0.85, 1.0), 11)
+	k.cone(0.15, 0.09, 0.34, Vector3(1.66, 0.52, 0), skin, 9, Vector3(0, 0, -PI / 2 - 0.12))
+	k.cone(0.11, 0.06, 0.28, Vector3(1.6, 0.41, 0), belly, 8, Vector3(0, 0, -PI / 2 - 0.3))  # jaw
+	for side: float in [1.0, -1.0]:
+		k.ball(0.045, Vector3(1.5, 0.67, 0.13 * side), Palette.GOLD, Vector3.ONE, 8)
+		k.ball(0.022, Vector3(1.532, 0.675, 0.15 * side), Palette.INK, Vector3(0.7, 1.4, 0.7), 6)
+		k.cone(0.05, 0.02, 0.12, Vector3(1.46, 0.75, 0.13 * side), skin.darkened(0.2), 5, Vector3(0, 0, 0.9))  # brows
+		for h in 3:
+			k.cone(0.055 - h * 0.012, 0.0, 0.46 - h * 0.12, Vector3(1.2 - h * 0.05, 0.8 - h * 0.12, (0.09 + h * 0.06) * side), spike, 6, Vector3(0.25 * side + h * 0.25 * side, 0, 1.0))
+		k.cone(0.025, 0.0, 0.08, Vector3(1.78, 0.42, 0.05 * side), Palette.PAPER, 4)
+		for leg: float in [0.42, -0.42]:
+			k.cone(0.12, 0.07, 0.36, Vector3(leg, -0.36, 0.26 * side), skin.darkened(0.12), 8, Vector3(0, 0, 0.25))
+			for toe in 3:
+				k.cone(0.03, 0.0, 0.13, Vector3(leg + 0.1, -0.54, (0.2 + toe * 0.06) * side), spike, 5, Vector3(0, 0, -PI / 2 + 0.2))
+	for i in 9:  # tail
+		var t := i / 8.0
+		k.ball(0.27 - t * 0.21, Vector3(-0.72 - t * 1.35, 0.02 + sin(t * 2.6) * 0.14, sin(t * 3.0) * 0.16), skin, Vector3(1.35, 0.9, 0.95), 9)
+	k.cone(0.17, 0.0, 0.34, Vector3(-2.22, 0.08, 0.02), spike, 4, Vector3(0, 0, PI / 2))
+	for i in 13:  # spikes down the back
+		var x := 1.05 - i * 0.24
+		k.cone(0.06, 0.0, 0.24 - absf(i - 5) * 0.012, Vector3(x, (0.72 if i == 0 else (0.56 if i == 1 else 0.42 - maxf(0.0, i - 6) * 0.045)), 0), spike, 5, Vector3(0, 0, 0.35))
+	for side: float in [1.0, -1.0]:
+		k.part(5 if side > 0 else 6, 0.2)
+		var root_a := Vector3(0.45, 0.2, 0.26 * side)
+		var root_b := Vector3(-0.5, 0.18, 0.26 * side)
+		var elbow := Vector3(0.62, 0.42, 1.15 * side)
+		var tips: Array[Vector3] = [Vector3(0.25, 0.24, 2.45 * side), Vector3(-0.42, 0.18, 2.0 * side), Vector3(-0.8, 0.14, 1.35 * side), Vector3(-0.85, 0.14, 0.7 * side)]
+		var last := elbow
+		for tip in tips:
+			for face: Array in [[elbow, last, tip, elbow], [elbow, tip, last, elbow]]:
+				if last != elbow:
+					k.quad(face[0], face[1], face[2], face[2], HIDE_DARK.lightened(0.18), HIDE_DARK)
+			k.cone(0.04, 0.012, elbow.distance_to(tip), (elbow + tip) / 2.0, skin.darkened(0.1), 5, Basis(Quaternion(Vector3.UP, (tip - elbow).normalized())).get_euler())
+			last = tip
+		for face: Array in [[root_a, elbow, last, root_b], [root_b, last, elbow, root_a]]:
+			k.quad(face[0], face[1], face[2], face[3], HIDE_DARK.lightened(0.18), HIDE_DARK)
+		k.cone(0.09, 0.06, root_a.distance_to(elbow), (root_a + elbow) / 2.0, skin, 7, Basis(Quaternion(Vector3.UP, (elbow - root_a).normalized())).get_euler())
+		k.cone(0.05, 0.0, 0.2, elbow + Vector3(0.08, 0.1, 0), spike, 5, Vector3(0, 0, -0.6))
+
+
+# ---------------------------------------------------------------- a dragon graveyard
+
+## Ribs to walk under: a tile wide and taller than a soldier.
+static func _ribs(k: MeshKit) -> void:
+	for i in 5:
+		var x := (i - 2) * 0.36
+		var big := 1.0 - absf(i - 1.6) * 0.13
+		for side: float in [1.0, -1.0]:
+			var from := Vector3(x, 1.12 * big, 0)
+			for part in 5:
+				var a := (part + 1) / 5.0 * 1.75
+				var to := Vector3(x + part * 0.02, 1.12 * big * cos(a * 0.92) + 0.02, sin(a) * 0.72 * big * side)
+				k.cone(0.06 - part * 0.009, 0.052 - part * 0.009, from.distance_to(to) + 0.03, (from + to) / 2.0, BONE if part < 3 else BONE_LOW, 6, Basis(Quaternion(Vector3.UP, (to - from).normalized())).get_euler())
+				from = to
+		k.ball(0.11, Vector3(x, 1.14 * big, 0), BONE, Vector3(1.3, 0.9, 1), 8)
+		k.cone(0.05, 0.0, 0.2, Vector3(x, 1.28 * big, 0), BONE, 5)
+
+
+## As big as a house, half sunk in the ash.
+static func _skull(k: MeshKit) -> void:
+	k.ball(0.42, Vector3(-0.2, 0.34, 0), BONE, Vector3(1.15, 0.85, 1.0), 12)
+	k.box(Vector3(0.62, 0.26, 0.44), Vector3(0.36, 0.28, 0), BONE)
+	k.cone(0.24, 0.17, 0.3, Vector3(0.72, 0.27, 0), BONE, 8, Vector3(0, 0, -PI / 2))
+	k.box(Vector3(0.75, 0.1, 0.36), Vector3(0.38, 0.05, 0), BONE_LOW)
+	for side: float in [1.0, -1.0]:
+		k.ball(0.13, Vector3(0.08, 0.42, 0.29 * side), Palette.INK, Vector3(1.1, 1, 0.7), 9)
+		k.ball(0.045, Vector3(0.1, 0.42, 0.35 * side), Palette.EMBER, Vector3.ONE, 6)
+		k.ball(0.045, Vector3(0.8, 0.36, 0.09 * side), Palette.INK, Vector3.ONE, 6)
+		k.cone(0.11, 0.0, 0.7, Vector3(-0.55, 0.7, 0.28 * side), BONE_LOW, 7, Vector3(0.35 * side, 0, 0.95))
+		for i in 5:
+			k.cone(0.045, 0.0, 0.16, Vector3(0.18 + i * 0.13, 0.13, 0.2 * side), Palette.PAPER, 5, Vector3(PI, 0, 0))
+
+
+static func _spine(k: MeshKit) -> void:
+	for i in 9:
+		var t := i / 8.0
+		var at := Vector3((t - 0.5) * 1.7, 0.1 + sin(t * PI) * 0.12, sin(t * 4.0) * 0.16)
+		var big := 0.13 - absf(t - 0.35) * 0.09
+		k.ball(big, at, BONE if i % 2 else BONE_LOW, Vector3(0.85, 1, 1.15), 7)
+		k.cone(big * 0.55, 0.0, big * 2.4, at + Vector3(0, big * 1.4, 0), BONE, 5, Vector3(0, 0, 0.3))
+
+
+static func _bone(k: MeshKit) -> void:
+	k.cone(0.028, 0.028, 0.3, Vector3(0, 0.035, 0), BONE, 6, Vector3(0, 0, PI / 2 - 0.1))
+	for x: float in [0.15, -0.15]:
+		for z: float in [0.028, -0.028]:
+			k.ball(0.036, Vector3(x, 0.04 + x * 0.1, z), BONE, Vector3.ONE, 6)
+
+
+## A black tooth of rock standing in the sea.
+static func _spire(k: MeshKit) -> void:
+	k.cone(0.5, 0.05, 2.3, Vector3(0, 0.9, 0), Color("3b323c"), 6, Vector3(0.08, 0.4, 0.1))
+	k.cone(0.34, 0.0, 1.3, Vector3(0.42, 0.45, 0.12), Color("4a4049"), 5, Vector3(0.1, 0, -0.18))
+	k.cone(0.3, 0.0, 0.9, Vector3(-0.3, 0.3, -0.28), Color("2f2831"), 5, Vector3(-0.15, 0, 0.2))
+
+
+static func _burned_tree(k: MeshKit) -> void:
+	k.cone(0.05, 0.025, 0.55, Vector3(0, 0.27, 0), CHAR, 6, Vector3(0.05, 0, 0.08))
+	k.cone(0.022, 0.0, 0.26, Vector3(0.09, 0.42, 0.02), CHAR, 5, Vector3(0, 0, -0.95))
+	k.cone(0.02, 0.0, 0.22, Vector3(-0.09, 0.36, 0.03), CHAR.lightened(0.06), 5, Vector3(0.3, 0, 0.9))
+	k.cone(0.018, 0.0, 0.2, Vector3(-0.02, 0.5, -0.07), CHAR, 5, Vector3(-0.8, 0, 0))
+	k.cone(0.085, 0.045, 0.07, Vector3(0, 0.03, 0), CHAR.darkened(0.2), 7)
+
+
+static func _rock_dark(k: MeshKit) -> void:
+	k.ball(0.14, Vector3(0, 0.05, 0), Color("443a45"), Vector3(1.2, 0.8, 1), 5)
+	k.cone(0.07, 0.0, 0.26, Vector3(0.08, 0.13, 0.05), Color("564a55"), 5, Vector3(0.1, 0, -0.2))
+
+
+## What is left of a house: two black walls and fallen beams.
+static func _ruin(k: MeshKit) -> void:
+	k.box(Vector3(0.05, 0.26, 0.42), Vector3(-0.2, 0.13, 0), CHAR.lightened(0.12))
+	k.box(Vector3(0.36, 0.17, 0.05), Vector3(0, 0.085, -0.2), CHAR.lightened(0.18))
+	k.box(Vector3(0.05, 0.14, 0.12), Vector3(-0.2, 0.3, -0.12), CHAR)
+	k.box(Vector3(0.56, 0.05, 0.05), Vector3(0.03, 0.12, 0.05), CHAR, Vector3(0, 0.5, 0.4))
+	k.box(Vector3(0.44, 0.045, 0.045), Vector3(0.1, 0.05, 0.14), Palette.WOOD_DARK, Vector3(0, -0.4, 0.08))
+	k.ball(0.1, Vector3(0.08, 0.02, -0.04), CHAR.darkened(0.2), Vector3(1.5, 0.5, 1.2), 6)
+	k.ball(0.022, Vector3(0.12, 0.075, 0.0), Palette.EMBER, Vector3.ONE, 5)
+	k.ball(0.018, Vector3(0.02, 0.07, -0.06), Palette.EMBER, Vector3.ONE, 5)
+
+
+static func _tent(k: MeshKit) -> void:
+	k.cone(0.3, 0.02, 0.48, Vector3(0, 0.24, 0), FUR.lightened(0.2), 6)
+	k.cone(0.305, 0.24, 0.1, Vector3(0, 0.05, 0), HIDE_DARK, 6)
+	k.box(Vector3(0.03, 0.24, 0.14), Vector3(0.24, 0.12, 0), Palette.INK, Vector3(0, 0, 0.5))
+	for i in 3:
+		k.cone(0.012, 0.01, 0.2, Vector3(cos(i * 2.1) * 0.03, 0.53, sin(i * 2.1) * 0.03), Palette.WOOD_DARK, 4, Vector3(sin(i * 2.1) * 0.4, 0, -cos(i * 2.1) * 0.4))
+
+
+static func _totem(k: MeshKit) -> void:
+	k.cone(0.03, 0.025, 0.6, Vector3(0, 0.3, 0), Palette.WOOD_DARK, 6)
+	k.ball(0.09, Vector3(0.02, 0.62, 0), BONE, Vector3(1.2, 0.9, 1), 8)
+	k.cone(0.05, 0.035, 0.1, Vector3(0.12, 0.59, 0), BONE, 6, Vector3(0, 0, -PI / 2))
+	for z: float in [0.05, -0.05]:
+		k.ball(0.022, Vector3(0.075, 0.645, z), Palette.INK, Vector3.ONE, 5)
+		k.cone(0.02, 0.0, 0.18, Vector3(-0.04, 0.72, z * 1.6), BONE_LOW, 5, Vector3(signf(z) * 0.7, 0, 0.5))
+	k.box(Vector3(0.02, 0.2, 0.12), Vector3(0.03, 0.42, 0), HIDE)
+
+
+static func _pine(k: MeshKit) -> void:
+	k.cone(0.035, 0.03, 0.16, Vector3(0, 0.08, 0), Palette.WOOD_DARK, 5)
+	for i in 3:
+		k.cone(0.2 - i * 0.05, 0.0, 0.28, Vector3(0, 0.26 + i * 0.15, 0), Palette.LEAF.darkened(0.22 - i * 0.05), 7)
 
 
 static func _stronghold(k: MeshKit) -> void:
@@ -801,7 +1118,8 @@ static func _sentry(k: MeshKit) -> void:
 ## Who stands on a building, and where: [model, place].
 static func crew(kind: String, arms: int) -> Array:
 	match kind:
-		"dragon_nest": return [["baby_dragon", Vector3(0, 0.86, 0)]]
+		"egg_clutch": return range(4).map(func(i: int) -> Array: return ["egg:%d" % i, Vector3(cos(i * PI / 2.0 + 0.4) * 0.14, 0.05, sin(i * PI / 2.0 + 0.4) * 0.14)])
+		"great_nest": return range(12).map(func(i: int) -> Array: return ["egg:%d" % (i % 4), Vector3(cos(i * 2.4) * 0.09 * sqrt(i + 0.6), 0.08 + (0.04 if i < 4 else 0.0), sin(i * 2.4) * 0.09 * sqrt(i + 0.6))])
 		"stronghold": return [["sentry", Vector3(-0.2, 0.92, 0)], ["sentry", Vector3(0.2, 0.92, 0)]]
 		"crossbow_tower": return [["crossbow", Vector3(0, 1.3, 0)]]
 		"crossbow_castle":

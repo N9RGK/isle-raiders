@@ -36,6 +36,8 @@ retries loading.
 
 **Done, 0.11.1:** building upgrades as big picture cards.
 
+**Done, 0.12.0:** the dragon quest: hunters with nets, egg thieves, the crags with their own look, the mother dragon, an egg, a nest at home and a squad that rides.
+
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
 
 1. **One update at a time.** Dan says "go", and only that update is built.
@@ -48,11 +50,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 
 ## The seven updates (design in `CAMPAIGN.md`; order set by Dan, 2026-12-24)
 
-1. **The dragon series.** First, so dragons can be used in everything after it (Dan, 2026-12-24). **No dragons of any kind until a player has beaten this quest:** the
-   nest leaves the mage tower's upgrades until then. Three islands at once (10, 10 and 12 rounds), hunters and egg thieves, the crags, **the mother dragon as the final boss**, the
-   nest at home with one more level, spearmen who climb on. Nests already at home go away until their
-   owner beats the quest (Dan, 2026-12-24): they turn back into the mage tower they grew from, gold returned *(suggested)*. "Make sure the Dragon Quest is pretty cool to make it a
-   good earn." *Proposed islands and bosses are in `CAMPAIGN.md`, "Dragon chain". Do not build before Dan says yes.*
+1. **The dragon series.** *Built in 0.12.0.* Three islands, the mother dragon, your own dragon at home.
 2. **Siege.** Siege engineer's island with the catapult ship as boss, siege workshop, catapult crews, trebuchet towers.
 3. **Your own boat.** Rescue the shipwright, a sailing ship with more squads, circling and landing, the boat as first tower, the rowboat if it sinks.
 4. **Mages and sheep.** Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decide first: do
@@ -69,9 +67,11 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 stretch; training ground, birds, island name, more house levels, taking down the ramps an island came with; clearer picked squad, clearer fire arrows from
 towers, alliance list top right; squad faces and names; map sizes; a page older than the server offers to reload.
 
-**New ideas:** a second dragon quest, back on a dragon graveyard island, for an upgrade for your dragon (reuses the crags' look).
+**New ideas:** the main hall at home should become a cooler keep with every upgrade (Dan: "I got complaints that it is bland"); towers with dragons, one more nest level, spearmen who run to the nest and climb on (Dan: "an upgrade for later"); a second dragon quest, back on a dragon graveyard island, for an upgrade for your dragon (reuses the crags' look).
 
 **Later, no order yet:** the other big upgrades and scary islands, each as a series; heroes; treasures, sets and seasons; themes; games.julicher.net.
+
+**Designing new quests:** `QUEST_PROMPT.md` is a prompt to paste into any AI; it hands back a plan to build from. Keep its list of what exists up to date.
 
 Alongside: the art upgrade, seasons, and **the site's networking library** (step 2 of `docs/porting.md` in julicher-games): games
 would survive the host leaving. It needs players keyed by a lasting id, a full saved state of `CoreSim` (today `CoreCodec` packs only

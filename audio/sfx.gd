@@ -20,6 +20,7 @@ func _ready() -> void:
 	_make("whoosh", 0.35, func(t: float) -> float: return _noise() * minf(1.0, t * 18.0) * exp(-t * 11.0) * 0.6)
 	_make("hex", 0.3, func(t: float) -> float: return sin(t * 1900.0 + sin(t * 95.0) * 7.0) * exp(-t * 11.0) * 0.35)
 	_make("roar", 1.1, func(t: float) -> float: return (sin(t * (520.0 - t * 260.0) + sin(t * 190.0) * 4.0) * 0.5 * exp(-t * 3.0) + _noise() * 0.75 * minf(1.0, t * 9.0) * exp(-t * 3.6)) * minf(1.0, t * 30.0))
+	_make("great_roar", 2.2, func(t: float) -> float: return (sin(t * (300.0 - t * 70.0) + sin(t * 118.0) * 5.0) * 0.7 + sin(t * (151.0 - t * 30.0)) * 0.5 + _noise() * 0.5 * exp(-t * 1.4)) * minf(1.0, t * 7.0) * minf(1.0, (2.2 - t) * 1.6) * 0.85)
 	_make("tap", 0.07, func(t: float) -> float: return sin(t * 3300.0) * exp(-t * 70.0) * 0.4)
 	_make("horn", 1.3, func(t: float) -> float:
 		var f := 740.0 if t < 0.35 else 987.0
@@ -87,6 +88,13 @@ func on_events(list: Array) -> void:
 			"foom": play("roar", -3.0) if float(e.r) > 1.0 else play("whoosh", -9.0, 0.1)
 			"downed": play("fall", -4.0)
 			"hatched": play("roar", -7.0)
+			"roar", "mother": play("great_roar", -1.0, 0.5)
+			"mother_lands": play("boom", -2.0)
+			"calmed": play("win", -5.0)
+			"net": play("whoosh", -6.0)
+			"unnet", "egg_back": play("build", -6.0)
+			"egg_taken": play("hex", -8.0)
+			"egg_gone": play("lose", -10.0)
 			"sunk": play("fall", -6.0)
 			"repaired", "sold", "claimed": play("build", -9.0)
 			"sheltered": play("build", -9.0)

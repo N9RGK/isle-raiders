@@ -89,6 +89,20 @@ func _ready() -> void:
 			_arrive()
 			hud.banner("A new island!")
 			sfx.play("win", -6.0))
+	hud.dragon_named.connect(func(called: String) -> void:
+		campaign.name_dragon(called)
+		_done("win")
+		if campaign.rider() == 0:
+			hud.ask_rider(campaign))
+	hud.rider_picked.connect(func(sid: int) -> void:
+		var why := campaign.ride(sid)
+		if why != "":
+			hud.toast(why)
+			return
+		_close_panel()
+		_done("horn")
+		if sid > 0:
+			hud.banner("%s takes to the sky!" % campaign.home.dragon.name))
 	hud.keep_going.connect(func() -> void:
 		campaign.keep_going()
 		_done("tap"))
@@ -123,6 +137,13 @@ func _arrive() -> void:
 	_refresh()
 	if campaign.home.won:
 		hud.show_offer(campaign)
+	elif int(campaign.home.get("nests_gone", 0)) > 0:
+		campaign.home.erase("nests_gone")
+		changed.emit()
+		hud.toast("Your dragon nest is a mage tower again, and you got the gold back. Win the dragon quest to get a dragon of your own!", 9.0)
+	elif campaign.home.egg:
+		hud.banner("Your egg is home!")
+		hud.hint("Tap Your egg, then tap where its nest should go")
 	elif int(campaign.home.trips) == 0 and campaign.home.buildings.size() == 1:
 		hud.hint("This is your island. Build a gold mine or a farm, then sound the horn")
 
@@ -134,7 +155,7 @@ func _refresh() -> void:
 	_sim = campaign.home_sim()
 	_sim.add_player(0, Menu.player_name(), Menu.saved_color(), campaign.perks())
 	var berth := campaign.muster(_sim, _posts)
-	world.show_my_boat(berth, maxi(0, Menu.saved_color()))
+	world.show_my_boat(berth, maxi(0, Menu.saved_color()), campaign.home.egg)
 	world.show_meta(_sim.meta())
 	world.show_gifts(campaign.home.buildings)
 	world.show_snapshot(CoreCodec.unpack(CoreCodec.pack(_sim)))
@@ -227,11 +248,15 @@ func _on_tile(tile: int) -> void:
 			_say(why, "")
 			return
 		world.effects.puff(world.terrain.tile_top(tile), Palette.CHALK, 9, 0.17)
-		if campaign.shop().get(kind, 9999) > int(campaign.home.gold) or campaign.main_of(kind) != "":
+		if int(campaign.shop().get(kind, 9999)) > int(campaign.home.gold) or campaign.main_of(kind) != "" or kind == "dragon_nest":
 			_pick_tool("")
 		if kind == "slope":
 			world.show_island(campaign.island(), 0)
 		_done("build")
+		if kind == "dragon_nest":
+			sfx.play("roar", -4.0)
+			world.effects.puff(world.terrain.tile_top(tile) + Vector3(0, 0.8, 0), Palette.EMBER, 20, 0.22)
+			hud.ask_name(campaign, true)
 	elif not campaign.at(tile).is_empty():
 		sfx.play("tap", -8.0)
 		hud.hint("")

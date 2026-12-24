@@ -31,6 +31,9 @@ any, in `CoreSim._step_foe`. Add new units at the end of the file: a unit's posi
 **Adding a boss from known parts** needs only data: `boss` (its name), `size` (how much bigger than its mesh), `sweep` (its blow catches everyone this near),
 `calls` (`{kind, every, count, most}`), `lasts` (thick skin: takes at least this many seconds to beat, however strong the team), `ranged`, `arrow_block`, `big` (height of its health bar), and `boat_room` 1. Then name it in some battle's `bosses`.
 
+**Adding a look for an island:** an entry in `data/looks.json` (colors, what grows, big things on land and in the sea, spikes, cracks, drift) and meshes of those
+names in `view/models.gd`; `CoreIsland.look` says which one. **Adding a quest:** `quests` in `data/campaign.json`, played through `CoreCampaign.quest_setup`.
+
 **Adding a building or upgrade:** an entry in `data/buildings.json`, listed in the `upgrades` of the one before it, and a
 mesh of the same name in `view/models.gd`. The panel, tooltips and rules pick it up. **Adding gear:** `data/gear.json`, plus
 one line in `core/sim.gd` where it takes effect.

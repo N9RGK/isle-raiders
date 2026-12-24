@@ -61,14 +61,18 @@ func _run() -> void:
 	guest._on_tile(spot)
 	guest.hud.upgrade.emit(spot, "mage_tower")
 	await _until("mage tower", func() -> bool: return guest._building_at(spot).kind == "mage_tower")
-	guest.hud.upgrade.emit(spot, "dragon_nest")
-	await _until("dragon nest", func() -> bool: return guest._building_at(spot).kind == "dragon_nest")
 	sim.buildings[spot].hp = 100.0
 	guest.hud.repair.emit(spot)
 	await _until("repaired", func() -> bool: return seen.has("repaired"))
 	var mine: int = sim.squads_of(me)[1].id
-	guest.hud.train.emit(mine)
-	await _until("dragon hatched", func() -> bool: return seen.has("hatched"))
+	var flyer := sim.squad_by_id(mine)  # as if they had picked a rider at home
+	sim.units = sim.units.filter(func(u: CoreUnit) -> bool: return u.squad != flyer)
+	flyer.members.clear()
+	flyer.kind = "dragon"
+	flyer.tile = -1
+	sim._add_member(flyer, 6.0, 6.0)
+	sim.meta_version += 1
+	await _until("the guest has a dragon", func() -> bool: return guest._meta.squads.any(func(s: Dictionary) -> bool: return int(s.id) == mine and s.kind == "dragon"))
 	guest._close_panel()
 	guest._pick_squad(mine)
 	await create_timer(1.5).timeout

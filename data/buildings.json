@@ -23,10 +23,7 @@
             "blurb":"Legendary. Four crossbows firing at once from a tiny castle.","upgrades":[]},
   "mage_tower": {"name":"Mage tower","family":"tower","tier":2,"tiers":4,"cost":6,"hp":300,"rat_damage":0.5,"spikes":2,
             "attack":"fire","shots":1,"splash":0.6,"range":2.7,"damage":13,"cooldown":1.35,"muzzle":1.45,
-            "blurb":"Mage fire that burns a whole crowd. Great against rats.","upgrades":["crystal_tower","dragon_nest"]},
-  "dragon_nest": {"name":"Dragon nest","family":"tower","tier":3,"tiers":4,"cost":12,"hp":640,"rat_damage":0.2,"spikes":4,"trains":"dragon",
-            "attack":"fire","shots":1,"splash":0.6,"range":2.6,"damage":17,"cooldown":1.4,"muzzle":1.0,
-            "blurb":"A baby dragon spits fire from the nest. Train a squad to ride a grown one! Witches can hit it when it swoops.","upgrades":[]},
+            "blurb":"Mage fire that burns a whole crowd. Great against rats.","upgrades":["crystal_tower"]},
   "crystal_tower": {"name":"Crystal tower","family":"tower","tier":3,"tiers":4,"cost":10,"hp":520,"rat_damage":0.2,"spikes":4,
             "attack":"beam","shots":1,"range":3.0,"damage":9,"cooldown":0.2,"muzzle":1.6,
             "blurb":"A floating crystal that burns one enemy at a time. A low wall keeps rats off.","upgrades":["star_tower"]},
@@ -58,5 +55,11 @@
   "farm3": {"name": "Windmill farm", "family": "farm", "tier": 3, "tiers": 3, "buildable": false, "home": true, "hp": 270, "rat_damage": 1.0, "spikes": 0, "blurb": "Three more soldiers in each of your squads.", "upgrades": []},
   "cottage": {"name": "Cottage", "family": "cottage", "tier": 1, "tiers": 1, "buildable": false, "home": true, "hp": 120, "rat_damage": 1.0, "spikes": 0, "blurb": "Friendly neighbors. Each cottage gives you 2 gold after every expedition.", "upgrades": []},
   "healer": {"name":"Healer's hut","family":"healer","tier":1,"tiers":1,"buildable":false,"home":true,"hp":160,"rat_damage":0.8,"spikes":0,
-            "blurb":"Hurt squads get better twice as fast.","upgrades":[]}
+            "blurb":"Hurt squads get better twice as fast.","upgrades":[]},
+  "dragon_nest": {"name":"Dragon nest","family":"nest","tier":1,"tiers":1,"buildable":false,"home":true,"hp":400,"rat_damage":0.4,"spikes":0,
+            "blurb":"Your dragon lives here. Pick a squad to ride it on your next trip.","upgrades":[]},
+  "egg_clutch": {"name":"Dragon eggs","family":"house","tier":1,"tiers":1,"buildable":false,"home":true,"hp":400,"rat_damage":1.0,"spikes":0,"pay":1,"eggs":4,
+            "blurb":"Thieves want these! Beat a thief and the egg rolls back.","upgrades":[]},
+  "great_nest": {"name":"The great nest","family":"house","tier":1,"tiers":1,"buildable":false,"home":true,"hp":1200,"rat_damage":1.0,"spikes":0,"pay":7,"eggs":12,
+            "blurb":"Twelve dragon eggs. Don't let the hunters carry them all off!","upgrades":[]}
 }

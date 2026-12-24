@@ -18,7 +18,7 @@ static func pack(sim: CoreSim) -> PackedByteArray:
 		b.put_u16(clampi(roundi(u.x * POS), 0, 65535))
 		b.put_u16(clampi(roundi(u.y * POS), 0, 65535))
 		b.put_u8(clampi(ceili(u.hp / u.max_hp * 255.0), 0, 255))
-		b.put_u8((1 if u.moving else 0) | (2 if u.fighting else 0) | (4 if u.slot == 0 and u.squad != null and u.squad.leader != "" else 0))
+		b.put_u8((1 if u.moving else 0) | (2 if u.fighting else 0) | (4 if u.slot == 0 and u.squad != null and u.squad.leader != "" else 0) | (8 if not u.loot.is_empty() else 0) | (16 if u.down else 0) | (32 if u.squad != null and u.squad.netted > 0.0 else 0))
 		b.put_u16(roundi(fposmod(u.facing, TAU) / TAU * 65535.0))
 	b.put_u8(sim.boats.size())
 	for o in sim.boats:

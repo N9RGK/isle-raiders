@@ -1,0 +1,14 @@
+{
+  "": {"grass": ["8fae62", "a5bb6c", "bcc77d"], "sand": "ecd3a2", "wet": "d2ba8f", "cliff": "f4e4cb", "cliff_low": "d2a98f", "path": "d9bd8c", "sea": "2f8088", "deep": "27646f", "foam": "fbeee0", "sky": "ecc4b0",
+       "shade": "b9a9d6", "shade_power": 0.42, "sun": "fff0d6", "sun_power": 0.72,
+       "beach": {"rock": 0.18}, "inland": {"tree": 0.3, "bush": 0.3}, "tall": {}, "around": {}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
+  "burned": {"grass": ["8a8a5c", "9a9460", "aea072"], "sand": "d8c09a", "wet": "b39f80", "cliff": "e3d0b8", "cliff_low": "a88a78", "path": "a08c70", "sea": "3d7278", "deep": "2f5560", "foam": "f0e2d2", "sky": "d9a78c",
+       "shade": "b39ab8", "shade_power": 0.42, "sun": "ffdcb4", "sun_power": 0.7,
+       "beach": {"rock": 0.16}, "inland": {"burned_tree": 0.24, "tree": 0.08, "ruin": 0.1, "bush": 0.12}, "tall": {}, "around": {}, "spikes": 0.0, "cracks": 0.03, "drift": "smoke"},
+  "camp": {"grass": ["6f8f5e", "829c66", "99ab74"], "sand": "d9c6a0", "wet": "b8a583", "cliff": "d8cdbf", "cliff_low": "9c8c86", "path": "b59a72", "sea": "2b6f80", "deep": "235665", "foam": "f3ebdf", "sky": "cfc0c4",
+       "shade": "a6a4d0", "shade_power": 0.44, "sun": "fff0dc", "sun_power": 0.68,
+       "beach": {"rock": 0.2, "bone": 0.08}, "inland": {"pine": 0.3, "tent": 0.09, "totem": 0.06, "bush": 0.14}, "tall": {}, "around": {}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
+  "crags": {"grass": ["3f383d", "494146", "554b4f"], "sand": "6d6163", "wet": "4b4148", "cliff": "544955", "cliff_low": "241e29", "path": "7a6660", "sea": "1f3440", "deep": "14222d", "foam": "8f8789", "sky": "6e3f3c",
+       "shade": "9a82ac", "shade_power": 0.5, "sun": "ffc79c", "sun_power": 0.66,
+       "beach": {"rock_dark": 0.2, "bone": 0.14}, "inland": {"burned_tree": 0.2, "bone": 0.12, "rock_dark": 0.12}, "tall": {"ribs": 3, "skull": 2, "spine": 3}, "around": {"skull": 3, "ribs": 3, "spire": 10}, "spikes": 0.75, "cracks": 0.4, "drift": "ash"}
+}

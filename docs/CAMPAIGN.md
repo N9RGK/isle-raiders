@@ -210,7 +210,7 @@ Crags, skulls, bones, scorched rock > mother dragon circles and roars early as a
 only arrows and mage towers can hurt her; under-upgraded players are meant to lose > an egg each > build a nest at home
 (in peace) > the dragon comes to every battle and **uses no squad slot** (changed 2026-12-23). In battle it circles; the player picks where it FOOMS next.
 
-### The three islands (Dan, 2026-12-24: ten was "too much", "Let's do 3 islands"; details waiting for his yes)
+### The three islands (Dan, 2026-12-24: ten was "too much", "Let's do 3 islands"; built in 0.12)
 
 Story: something burns islands; hunters are after it; they turn out to be egg thieves; the mother takes you for one too. Beaten, she lands, sees the eggs are safe
 and gives one to each player. She never dies. **Only hunters and dragons to fight:** no rats or witches here.
@@ -228,9 +228,15 @@ Islands 1 and 2 have a smaller hunter boss around round 5.
   sea with a red glow and drifting ash; a nest of bones and burned logs with glowing eggs. Squads, enemies and fire warnings stay bright enough to read *(suggested)*.
   Build it as a theme in `data/`, so later islands can have their own and later quests can reuse this one: Dan wants "some kind of dragon
   upgrade thing you seek out later".
+- **How hard:** `fierce` in `data/campaign.json` makes each hunter tougher and harder hitting. More hunters (`scale`) do not make it harder, since they pay more supplies, and they
+  are hordes. Aim: an average player alone wins the crags about two times in three. In round 12 hunters storm the nest while she fights, because she never harms it.
 - **The mother:** shadow first; burns a strip at a time and the ground glows before; only arrows and magic reach her in the air; every squad can charge when she lands to
   rest; wilder as she tires.
 - **The prize:** the egg rides home on the boat, hatches in the nest in the owner's color, gets a name, grows up over the next few battles.
+- **At the nest you pick which squad rides** (Dan, 2026-12-24). That squad is the dragon for the whole trip, and every trip until you pick another. It keeps its own
+  leader and level. This replaces "uses no squad slot". A beaten one rests like any squad.
+- Taking the nest down gives the egg back. The dragon keeps its name and size. A new keepsake, the dragon egg, starts the next campaign with one.
+- Friends at different points of the story each see their own next island at the horn; whoever helps win one is as far along as the rest.
 - Its own choice at the horn. Winning opens the next island; losing means trying the same one again. Whoever helps win the crags gets an egg.
 - Until a player has beaten it, the nest is shown nowhere, not even locked.
 

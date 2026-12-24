@@ -21,6 +21,9 @@ class Look:
 	var dying := 0.0
 	var tilt := 0.0
 	var leads := false  # a squad's leader stands a head taller
+	var carries := false  # an egg
+	var down := false  # a dragon on the ground
+	var netted := false
 
 const ROOM := 400
 
@@ -28,9 +31,12 @@ var terrain: Terrain
 var looks := {}
 var dying: Array[Look] = []
 var squad_colors: Array[int] = []  # palette index by squad number
+var squad_sizes: Array[float] = []  # a young dragon is smaller
+var _extras := {}  # what units wear on top: nets and stolen eggs
 var _groups := {}
 var _flies: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("flying", false))
 var _sizes: Array = GameData.all().units.values().map(func(s: Dictionary) -> float: return float(s.get("size", 1.0)))
+var _mother: int = GameData.all().units.keys().find("mother")
 var _aims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("ranged", false))
 
 
@@ -42,7 +48,7 @@ func apply(units: Array) -> void:
 		if look == null:
 			look = Look.new()
 			look.id = u.id
-			look.at = Vector3(u.x, terrain.ground(u.x, u.y) + (1.0 if _flies[u.kind] else 0.0), u.y)
+			look.at = Vector3(u.x, terrain.ground(u.x, u.y) + (_height(u.kind) if _flies[u.kind] else 0.0), u.y)
 			look.facing = u.facing
 			look.phase = u.id * 1.7
 			look.hp = u.hp
@@ -54,6 +60,9 @@ func apply(units: Array) -> void:
 		look.moving = u.flags & 1
 		look.fighting = u.flags & 2
 		look.leads = u.flags & 4
+		look.carries = u.flags & 8
+		look.down = u.flags & 16
+		look.netted = u.flags & 32
 		if u.hp < look.hp - 0.001:
 			look.flash = 1.0
 		look.hp = u.hp
@@ -123,13 +132,15 @@ func _process(delta: float) -> void:
 	if terrain == null:
 		return
 	var smooth := 1.0 - exp(-delta * 13.0)
+	for what: String in _extras:
+		_extras[what].multimesh.visible_instance_count = 0
 	var used := {}
 	for look: Look in looks.values():
 		var before := look.at
 		var x := lerpf(look.at.x, look.goal.x, smooth)
 		var z := lerpf(look.at.z, look.goal.y, smooth)
 		if _flies[look.kind]:  # high up while circling, low for a swoop
-			look.at = Vector3(x, lerpf(look.at.y, 2.1 if look.fighting else 3.5, 1.0 - exp(-delta * 2.6)), z)
+			look.at = Vector3(x, lerpf(look.at.y, terrain.ground(x, z) + 0.55 if look.down else (2.1 if look.fighting else _height(look.kind)), 1.0 - exp(-delta * 2.6)), z)
 		else:
 			look.at = Vector3(x, lerpf(look.at.y, terrain.ground(x, z), minf(1.0, smooth * 1.6)), z)
 		look.facing = lerp_angle(look.facing, look.want_facing, smooth * 0.8)
@@ -146,6 +157,10 @@ func _process(delta: float) -> void:
 				look.act = 0.0
 				look.acting = false
 		_put(look, used, Basis(Vector3.UP, -look.facing), 0.0)
+		if look.carries:
+			_wear("egg:0", Transform3D(Basis(Vector3.UP, -look.facing), look.at + Vector3(0, 0.42 * _sizes[look.kind], 0)))
+		if look.netted:
+			_wear("net", Transform3D(Basis(Vector3.UP, look.id * 1.3), look.at))
 	for look: Look in dying.duplicate():
 		look.dying += delta * 1.5
 		if look.dying >= 1.0:
@@ -158,6 +173,29 @@ func _process(delta: float) -> void:
 		_groups[key].multimesh.visible_instance_count = used.get(key, 0)
 
 
+func _height(kind: int) -> float:
+	return 4.4 if kind == _mother else 3.5
+
+
+func _wear(what: String, at: Transform3D) -> void:
+	if not _extras.has(what):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = Models.get_mesh(what)
+		mm.instance_count = 80
+		mm.visible_instance_count = 0
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = MeshKit.matte()
+		node.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(60, 12, 60))
+		add_child(node)
+		_extras[what] = node
+	var all: MultiMesh = _extras[what].multimesh
+	if all.visible_instance_count < all.instance_count:
+		all.visible_instance_count += 1
+		all.set_instance_transform(all.visible_instance_count - 1, at)
+
+
 func _put(look: Look, used: Dictionary, turn: Basis, lift: float) -> void:
 	var color := squad_colors[look.squad] if look.squad < squad_colors.size() else -1
 	var node := _group(look.kind, color)
@@ -166,5 +204,5 @@ func _put(look: Look, used: Dictionary, turn: Basis, lift: float) -> void:
 	if i >= ROOM:
 		return
 	used[key] = i + 1
-	node.multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * _sizes[look.kind] * (1.28 if look.leads else 1.0)), look.at + Vector3(0, lift, 0)))
+	node.multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * _sizes[look.kind] * (squad_sizes[look.squad] if look.squad < squad_sizes.size() and _flies[look.kind] else (1.28 if look.leads else 1.0))), look.at + Vector3(0, lift, 0)))
 	node.multimesh.set_instance_custom_data(i, Color(fmod(look.phase, TAU * 2.0), look.walk, look.act, look.flash))

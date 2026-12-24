@@ -50,12 +50,14 @@ func _init() -> void:
 	_test_votes()
 	_test_corner_gate()
 	_test_corner_gaps()
-	_test_dismount()
 	_test_gates()
 	_test_secret_upgrades()
 	_test_walled_in_house()
 	_test_campaign()
 	_test_lasting_squads()
+	_test_dragon_quest()
+	_test_nets_and_eggs()
+	_test_mother()
 	_test_corner_steps()
 	_test_home_keeps()
 	_test_campaign_battles()
@@ -574,12 +576,17 @@ func _test_dragon() -> void:
 	var sim := _sim(5)
 	sim.players[0].supplies = 500
 	var mine := sim.squads_of(0)[0]
-	ok(sim.apply(0, {"c": "train", "squad": mine.id}) == "you need a dragon nest first", "no nest, no dragon")
+	var foot := sim.units.size()
+	mine.kind = "dragon"
+	mine.tile = -1
+	sim.units = sim.units.filter(func(u: CoreUnit) -> bool: return u.squad != mine)
+	mine.members.clear()
+	mine.grown = 4
+	sim._add_member(mine, 6.0, 6.0)
+	ok(foot == 10 and sim.units.size() == 6, "a squad rides as one dragon")
 	var t := _build_tower(sim)
 	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "mage_tower"})
-	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "dragon_nest"}) == "", "a mage tower becomes a dragon nest")
-	ok(sim.apply(0, {"c": "train", "squad": mine.id}) == "" and mine.kind == "dragon" and mine.members.size() == 1, "a squad becomes a dragon rider")
-	ok(sim.units.size() == 6, "the old soldiers are gone (%d)" % sim.units.size())
+	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "dragon_nest"}) != "" and sim.apply(0, {"c": "build", "kind": "dragon_nest", "tile": t + 1}) != "" and sim.apply(0, {"c": "train", "squad": mine.id}) != "", "no dragons to be had in battle")
 	sim.phase = CoreSim.FIGHT
 	sim.wave = 1
 	sim._pending_boats.append({"kind": "rat", "count": 1, "delay": 9999.0})
@@ -1037,21 +1044,6 @@ func _test_corner_gate() -> void:
 	ok(tried >= 3 and inside == tried, "soldiers walk through corner gates (%d of %d)" % [inside, tried])
 
 
-func _test_dismount() -> void:
-	var sim := _sim(5)
-	sim.players[0].supplies = 500
-	var t := _build_tower(sim)
-	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "mage_tower"})
-	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "dragon_nest"})
-	var mine := sim.squads_of(0)[0]
-	sim.apply(0, {"c": "train", "squad": mine.id})
-	ok(sim.apply(0, {"c": "dismount", "squad": mine.id}) == "" and mine.kind == "guard" and mine.members.size() == 5, "a dragon trades back into troops")
-	ok(not sim.units.any(func(u: CoreUnit) -> bool: return u.kind == "dragon") and sim.units.size() == 10, "and flies off")
-	for i in 40:
-		sim.step()
-	sim.dispose()
-
-
 func _test_votes() -> void:
 	var sim := _sim(5)
 	for p in [1, 2, 3]:
@@ -1176,7 +1168,14 @@ func _test_data() -> void:
 		for list: Array in stages:
 			for n: Variant in list:
 				ok(int(n) >= 1 and int(n) <= data.waves.size(), "campaign wave %d exists" % int(n))
-	for wave: Array in data.waves:
+	var quest_waves: Array = []
+	for isle: Dictionary in data.campaign.quests.dragon.islands:
+		quest_waves += isle.waves
+		ok(data.looks.has(isle.look), "%s has a look" % isle.title)
+		for list: Dictionary in [data.looks[isle.look].beach, data.looks[isle.look].inland, data.looks[isle.look].tall, data.looks[isle.look].around]:
+			for what: String in list:
+				ok(Models.get_mesh(what) != null, "%s has a model" % what)
+	for wave: Array in data.waves + quest_waves:
 		for group: Dictionary in wave:
 			ok(data.units.has(group.kind), "wave unit %s exists" % group.kind)
 
@@ -1290,6 +1289,191 @@ func _test_campaign() -> void:
 	ok(c.level_of("keep") == 2 and c.home.gold == 80 + 45 and c.home.hearts == 1, "helpers go home with gold")
 
 
+func _test_dragon_quest() -> void:
+	var c := _campaign()
+	var home_nest := _home_spot(c, "tower")
+	c.home.buildings.append({"kind": "dragon_nest", "tile": home_nest})
+	c.home.gold = 10
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.at(home_nest).kind == "mage_tower" and again.home.gold == 34 and again.home.nests_gone == 1, "nests from before the quest are mage towers again, gold back")
+	c = _campaign()
+	c.home.trips = 2
+	var p := Party.new()
+	p.campaign = c
+	p.members[0] = {"id": 0, "name": "Ann", "trips": 2, "quest": 0, "vote": ""}
+	p.members[1] = {"id": 1, "name": "Ben", "trips": 5, "quest": 2, "vote": ""}
+	p._make_choices()
+	ok(p.choices.map(func(o: Dictionary) -> String: return o.id) == ["normal", "scary", "dragon:1", "dragon:3"], "everyone can go on where they are: %s" % [p.choices.map(func(o: Dictionary) -> String: return o.id)])
+	p.free()
+	for stage in [1, 2, 3]:
+		var setup := c.trip_setup("dragon:%d" % stage)
+		var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+		sim.add_player(0, "Ann", -1, c.perks())
+		ok(sim.waves.size() == [10, 10, 12][stage - 1] and sim.island.look == setup.look and sim.houses_standing() == [4, 4, 1][stage - 1], "island %d: %d waves, %d homes" % [stage, sim.waves.size(), sim.houses_standing()])
+		ok(CoreIsland.from_dict(sim.island.to_dict()).look == setup.look, "friends see the same look")
+		sim.dispose()
+	ok(not c.shop().has("dragon_nest") and c.ride(1) != "", "no egg, no nest, no dragon")
+	var gold: int = c.home.gold
+	c.finish(c.trip_setup("dragon:1").trip, {"won": false})
+	ok(c.home.quest.dragon == 0 and c.home.trips == 2 and c.home.gold == gold + 10, "a lost island can be tried again and uses no trip")
+	c.finish(c.trip_setup("dragon:1").trip, {"won": true})
+	ok(c.home.quest.dragon == 1 and c.home.trips == 2 and c.perks().sky and not c.perks().cloaks, "sky bows")
+	c.finish(c.trip_setup("dragon:3").trip, {"won": true})
+	ok(c.home.quest.dragon == 3 and c.home.egg and c.perks().cloaks, "whoever helps at the crags gets an egg")
+	var spot := _home_build(c, "dragon_nest")
+	ok(spot >= 0 and not c.home.egg and c.home.dragon.grown == 0 and not c.shop().has("dragon_nest"), "it hatches in its nest")
+	c.name_dragon("  Waffle the Very Terrible  ")
+	ok(c.home.dragon.name == "Waffle the Ver", "it has a name")
+	ok(c.perks().squads.all(func(s: Dictionary) -> bool: return not s.has("dragon")), "nobody rides until you say who")
+	var ashore: int = c.home.squads.filter(func(s: Dictionary) -> bool: return not s.aboard)[0].sid
+	ok(c.ride(ashore) == "" and c.squad(ashore).aboard and c.rider() == ashore, "whoever rides comes along")
+	var trip := c.trip_setup("normal")
+	var sim := CoreSim.new(GameData.all(), 4, trip)
+	sim.add_player(0, "Ann", -1, c.perks())
+	sim.add_player(1, "Ben", -1, {})
+	ok(sim.squads.filter(func(s: CoreSquad) -> bool: return s.kind == "dragon").size() == 1 and sim.squads_of(0).size() == 2, "one squad is a dragon, and only for the one who has it")
+	var flyer: CoreSquad = sim.squads.filter(func(s: CoreSquad) -> bool: return s.kind == "dragon")[0]
+	ok(flyer.sid == ashore and sim.meta().squads.any(func(s: Dictionary) -> bool: return s.dragon == "Waffle the Ver" and s.size == 0.5), "young and small")
+	flyer.members[0].dead = true
+	sim.step()
+	ok(sim.apply(0, {"c": "reinforce", "squad": flyer.id}) == "" or sim.players[0].supplies < 9, "it can come back")
+	var fought: Array = sim.meta().squads.filter(func(s: Dictionary) -> bool: return s.sid > 0)
+	c.finish(trip.trip, {"won": true, "squads": JSON.parse_string(JSON.stringify(fought))})
+	ok(c.home.dragon.grown == 1, "every battle it grows")
+	sim.dispose()
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.home.dragon.name == c.home.dragon.name and again.has_nest() and int(again.home.quest.dragon) == 3, "all of it is saved")
+	c.take_down(spot)
+	ok(c.home.egg and c.rider() == 0 and _home_build(c, "dragon_nest") >= 0 and c.home.dragon.grown == 1, "taking the nest down loses nothing")
+	var home := c.home_sim()
+	c.muster(home)
+	for i in 60:
+		home.step()
+	home.dispose()
+	c.home.won = true
+	ok("dragon_egg" in c._make_offer(), "the egg can be kept forever")
+	c.home.offer = ["dragon_egg"]
+	c.keep_forever("dragon_egg", 77)
+	ok(c.home.egg and c.home.quest.dragon == 3 and c.home.dragon.is_empty(), "and the next island starts with one")
+
+
+func _quest(stage: int) -> CoreSim:
+	var c := _campaign()
+	var setup := c.trip_setup("dragon:%d" % stage)
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, c.perks())
+	sim._start_wave()
+	sim._pending_boats = [{"kind": "hunter", "count": 1, "delay": 9999.0, "tough": 1.0}]
+	return sim
+
+
+func _test_nets_and_eggs() -> void:
+	var sim := _quest(2)
+	var s := sim.squads_of(0)[0]
+	var other := sim.squads_of(0)[1]
+	for m in other.members:
+		m.x = 1.0 if s.members[0].x > 8.0 else 16.0
+	other.tile = -1 if false else sim.island.tile_at(sim.island.center_x(sim.island.landings[0][0]), sim.island.center_y(sim.island.landings[0][0]))
+	var hunter := sim._add_unit("netter", s.members[0].x + 1.5, s.members[0].y)
+	hunter.call_wait = 99.0
+	sim._throw_net(hunter)
+	ok(s.netted > 0.0 and other.netted <= 0.0, "a squad is netted")
+	hunter.dead = true
+	var was := Vector2(s.members[0].x, s.members[0].y)
+	s.tile = other.tile
+	for i in 10:
+		sim._rebuild_buckets()
+		sim._step_soldier(s.members[0])
+	ok(Vector2(s.members[0].x, s.members[0].y) == was, "and stuck")
+	other.members[0].x = s.members[0].x + 0.4
+	other.members[0].y = s.members[0].y
+	sim._step_nets()
+	ok(s.netted == 0.0, "a friend cuts them loose")
+	# Eggs
+	var nest: CoreBuilding = sim.buildings.values()[0]
+	var full := nest.hp
+	var thief := sim._add_unit("thief", sim.island.center_x(nest.tile), sim.island.center_y(nest.tile))
+	sim._bite(thief, nest)
+	ok(nest.hp == full * 0.75 and thief.loot == [nest.tile], "a thief takes one egg")
+	thief.hp = 0.1
+	sim._hurt(thief, 5.0)
+	sim._sweep_dead()
+	ok(nest.hp == full, "beat him and it rolls back")
+	thief = sim._add_unit("thief", sim.island.center_x(nest.tile), sim.island.center_y(nest.tile))
+	sim._bite(thief, nest)
+	thief.x = sim.island.center_x(sim.island.landings[2][0])
+	thief.y = sim.island.center_y(sim.island.landings[2][0])
+	sim._run_with_egg(thief)
+	sim._sweep_dead()
+	ok(sim.eggs_lost == 1 and nest.hp == full * 0.75 and not sim.units.has(thief), "at the boats it is gone")
+	sim.players[0].supplies = 99
+	ok(sim.apply(0, {"c": "repair", "tile": nest.tile}) != "" and sim.apply(0, {"c": "sell", "tile": nest.tile}) != "", "nobody can buy an egg back")
+	for b: CoreBuilding in sim.buildings.values():
+		b.hp = 0.0
+	sim.step()
+	ok(sim.phase == CoreSim.LOST, "no eggs left: lost")
+	sim.dispose()
+
+
+func _test_mother() -> void:
+	var sim := _quest(3)
+	ok(sim._boss_of(12) == "The mother dragon", "everyone is warned about her")
+	var plain: Dictionary = GameData.all().units.hunter
+	ok(sim.unit_specs.hunter.hp > plain.hp and sim.unit_specs.hunter.damage > plain.damage and sim.unit_specs.guard == GameData.all().units.guard, "hunters are fierce here, and only here")
+	sim._call_mother({"burns": 1}, 1.0)
+	var u := sim._mother
+	for i in 900:
+		for s in sim.squads:
+			for m in s.members:
+				m.hp = m.max_hp
+		sim.step()
+		if sim._mother == null:
+			break
+		sim._hurt(u, 500.0)
+	ok(sim._mother == null and u.hp == u.max_hp, "she flies over, burns, and leaves. Nobody can hurt her yet")
+	sim.take_events()
+	sim._call_mother({"burns": -1}, 0.4)
+	u = sim._mother
+	var seen := {}
+	var warned := 0.0
+	for i in 3000:
+		for s in sim.squads:
+			for m in s.members:
+				m.hp = m.max_hp
+		sim.step()
+		seen[u.mode] = true
+		for e: Dictionary in sim.take_events():
+			seen[e.e] = true
+			if e.e == "glow":
+				warned = maxf(warned, float(e.wait))
+		if u.down:
+			break
+	ok(seen.has("dive") and seen.has("burn") and seen.has("glow") and warned >= 2.5 and u.down, "ground glows, she burns it, then she rests: %s" % [seen.keys()])
+	u.wait = 9.0
+	var before := u.hp
+	for i in 120:
+		sim.step()
+	ok(u.hp < before, "on the ground anyone can reach her, and they charge by themselves (%d to %d)" % [before, u.hp])
+	var guard := sim.squads_of(0)[0].members[0] if not sim.squads_of(0)[0].members.is_empty() else null
+	if guard != null:
+		sim.players[0].perks.cloaks = true
+		ok(sim._fireproof(guard) < 0.5, "cloaks keep the fire off")
+	for i in 1500:
+		sim._rebuild_buckets()
+		u.hurt_room = 9999.0
+		sim._hurt(u, 400.0)
+		if u.home:
+			break
+	ok(u.home and not u.dead and sim.units.has(u), "she is never killed")
+	sim._pending_boats.clear()
+	sim.wave = 12
+	sim.units = sim.units.filter(func(o: CoreUnit) -> bool: return o.home)
+	for i in 200:
+		sim.step()
+	ok(sim.phase == CoreSim.WON and u.down, "she settles by her nest, and the battle is won")
+	CoreCodec.pack(sim)
+	sim.dispose()
+
+
 func _test_lasting_squads() -> void:
 	var c := _campaign()
 	ok(c.home.squads.size() == 3 and c.boat_squads().size() == 2 and c.boat_squads()[0].kind != c.boat_squads()[1].kind, "three squads, two on the boat, not alike")
@@ -1395,7 +1579,7 @@ func _test_home_keeps() -> void:
 	var hall := int(c.home.buildings[0].tile)
 	var free := _home_spot(c, "tower")
 	var before: int = c.home.buildings.size()
-	var built := [{"kind": "dragon_nest", "tile": free, "by": "Helen", "color": 3}, {"kind": "house", "tile": free + 1, "by": "x"}, {"kind": "tower", "tile": spot}, {"kind": "tower", "tile": -4}, {"kind": "keep3", "tile": hall}, "junk"]
+	var built := [{"kind": "crystal_tower", "tile": free, "by": "Helen", "color": 3}, {"kind": "house", "tile": free + 1, "by": "x"}, {"kind": "tower", "tile": spot}, {"kind": "tower", "tile": -4}, {"kind": "keep3", "tile": hall}, "junk"]
 	c.finish(c.attack_setup().trip, {"won": false, "mine": true, "built": built})
 	ok(c.home.buildings.size() == before + 1 and c.at(free).by == "Helen" and c.at(spot).kind == "crossbow_castle" and c.level_of("keep") == 1, "what friends build stays, win or lose, and nothing gets worse")
 	ok(c.worth_at(free).gold == 1, "gifts are not for selling")

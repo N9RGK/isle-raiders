@@ -20,6 +20,8 @@ signal join_found(code: String, into_battle: bool)
 signal friend_found
 signal keep(id: String)
 signal keep_going
+signal dragon_named(called: String)
+signal rider_picked(sid: int)
 signal restore(code: String)
 
 var _root := Control.new()
@@ -238,10 +240,10 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 	for kind: String in shop:
 		var price := int(shop[kind])
 		var spec: Dictionary = c.data.buildings.get(kind, {"name": "Slope", "blurb": "A way up a hill."})
-		var b := UiKit.button("%s  %d" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine").replace("Healer's hut", "Healer"), price], func() -> void: pass)
+		var b := UiKit.button("%s  %s" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine").replace("Healer's hut", "Healer").replace("Dragon nest", "Your egg"), str(price) if price > 0 else ""], func() -> void: pass)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(kind == tool)
-		b.icon = _portrait(kind if kind != "slope" else "pic_slope")
+		b.icon = _portrait({"slope": "pic_slope", "dragon_nest": "egg"}.get(kind, kind))
 		b.expand_icon = true
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -262,7 +264,7 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 func _squad_card(c: CoreCampaign, one: Dictionary, color: int) -> Button:
 	var spec: Dictionary = c.data.units[one.kind]
 	var b := UiKit.button("%s\nLevel %d" % [one.name, int(one.level)], show_roster)
-	b.icon = _portrait(one.kind, color)
+	b.icon = _portrait("dragon" if c.rider() == int(one.sid) else str(one.kind), color)
 	b.expand_icon = true
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -377,6 +379,10 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 		var more := UiKit.label("Raiders will come for it, so get ready." if why == "" else why.left(1).to_upper() + why.substr(1) + ".", 18)
 		more.autowrap_mode = TextServer.AUTOWRAP_WORD
 		stack.add_child(more)
+	if kind == "dragon_nest" and not c.home.dragon.is_empty():
+		stack.add_child(UiKit.label("%s lives here" % c.home.dragon.name, 21))
+		stack.add_child(UiKit.button("Who rides %s?" % c.home.dragon.name, func() -> void: ask_rider(c), true))
+		stack.add_child(UiKit.button("Change the name", func() -> void: ask_name(c)))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var shift := UiKit.button("Move\n%d gold" % int(c.book.move_gold), func() -> void: move.emit(tile))
@@ -447,7 +453,7 @@ func _ask_horn() -> void:
 	if _party == null:
 		var alone := Party.new()  # nobody else here, but the choices are the same
 		alone.campaign = c
-		alone.members[0] = {"id": 0, "name": Menu.player_name(), "trips": int(c.home.trips), "vote": ""}
+		alone.members[0] = {"id": 0, "name": Menu.player_name(), "trips": int(c.home.trips), "quest": int(c.home.quest.dragon), "vote": ""}
 		alone._make_choices()
 		_open_horn(alone.choices, "The island is a surprise.")
 		alone.free()
@@ -618,6 +624,41 @@ func show_offer(c: CoreCampaign) -> void:
 		keep_going.emit())
 
 
+## The egg has hatched: what is it called?
+func ask_name(c: CoreCampaign, fresh := false) -> void:
+	var stack := _open_card("It hatched!" if fresh else "A new name", "Your very own dragon. What is it called?" if fresh else "")
+	stack.add_child(UiKit.big_picture(_portrait("dragon", maxi(0, Menu.saved_color())), 190))
+	var line := LineEdit.new()
+	line.text = str(c.home.dragon.name)
+	line.max_length = 14
+	line.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.custom_minimum_size.y = 50
+	stack.add_child(line)
+	_choice(stack, "Another idea", func() -> void: line.text = str(c.book.dragon_names.pick_random()))
+	var done := func() -> void:
+		close_card()
+		dragon_named.emit(line.text)
+	line.text_submitted.connect(func(_text: String) -> void: done.call())
+	_choice(stack, "That's the one!", done, true)
+
+
+## Whoever rides stays a dragon for the whole trip, and every trip after, until someone else is picked.
+func ask_rider(c: CoreCampaign) -> void:
+	var stack := _open_card("Who rides %s?" % c.home.dragon.name, "That squad turns into your dragon for the whole trip.")
+	var row := _row(stack)
+	for s: Dictionary in c.home.squads:
+		if int(s.rest) > 0:
+			continue
+		row.add_child(UiKit.picture_card(_portrait(str(s.kind), maxi(0, Menu.saved_color())), str(s.name), ("Riding now. " if c.rider() == int(s.sid) else "") + "%s, level %d" % [c.data.units[s.kind].name, int(s.level)], func() -> void:
+			close_card()
+			rider_picked.emit(int(s.sid)), 196))
+		if row.get_child_count() == 4:
+			row = _row(stack)
+	_choice(stack, "Nobody for now", func() -> void:
+		close_card()
+		rider_picked.emit(0))
+
+
 func _show_treasures() -> void:
 	var c := _campaign
 	var stack := _open_card("Treasures")
@@ -625,6 +666,10 @@ func _show_treasures() -> void:
 	for kind: String in c.home.units:
 		known.append(str(c.data.units[kind].name))
 	var lines: Array[String] = ["You can lead: " + ", ".join(known), ""]
+	var far := int(c.home.quest.dragon)
+	if far > 0:
+		lines.append("Dragon quest: " + ", ".join(["sky bows", "dragon-scale cloaks", "a dragon egg"].slice(0, far)))
+		lines.append("")
 	if c.forever.keepsakes.is_empty():
 		lines.append("Win a whole campaign to keep something forever.")
 	else:

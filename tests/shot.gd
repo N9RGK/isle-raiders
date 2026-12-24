@@ -192,14 +192,16 @@ func _dragon(m: MatchScreen) -> void:
 	for t in sim.island.level.size():
 		if spot < 0 and sim.island.level[t] == 1 and sim.why_not_build(t) == "" and t % 13 > 6:
 			spot = t
-	sim._add_building("dragon_nest", spot)
 	sim.players[0].supplies = 90
 	var s := sim.squads_of(0)[1]
 	await _wait(0.8)
 	m._on_tile(spot)
 	await _wait(0.5)
 	await _save("15-nest-panel")
-	sim.apply(0, {"c": "train", "squad": s.id})
+	sim.units = sim.units.filter(func(u: CoreUnit) -> bool: return u.squad != s)  # as if picked as the rider at home
+	s.members.clear()
+	s.kind = "dragon"
+	sim._add_member(s, sim.island.center_x(spot), sim.island.center_y(spot))
 	m._close_panel()
 	m.world.rig.distance = 17.0
 	await _wait(3.0)

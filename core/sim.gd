@@ -53,6 +53,11 @@ var _wave_loot := 0  # supplies already paid out for them
 ## Empty in quickplay. In the campaign, what kind of battle this is: {kind: "trip" or "attack", island, title, story, danger, last}.
 var trip := {}
 var place := {}  # {name, maker} when someone made this island in the map maker
+var _homes := {}  # what stands in for houses here: {kind, count, middle}
+var _visits := {}  # wave -> {burns, beach}: the mother dragon flies over. burns -1: she has come to fight
+var _mother: CoreUnit = null
+var _glows: Array[Dictionary] = []  # ground that is about to burn, or is burning: {x, y, x2, y2, r, wait, t, damage}
+var eggs_lost := 0
 var _foe_scale := 1.0
 var _boss_power := 1.0
 var _gift := 0
@@ -69,7 +74,7 @@ var _sheep_field_until := 0
 
 ## data: {rules, units, buildings, waves}, parsed from the files in data/.
 ## setup, all optional, for the campaign (made by CoreCampaign): trip, island, size, buildings [{kind, tile}], villagers (a unit
-## kind), bosses ({wave: kind}), boss_power, villager_tile, place (see CoreMap.setup), waves (which ones, counted from 1), scale (more or fewer raiders), supplies (extra for everyone at the start).
+## kind), bosses ({wave: kind}), boss_power, villager_tile, place (see CoreMap.setup), waves (which ones, counted from 1, or whole ones), homes ({kind, count, middle}: eggs instead of houses), visits (see _visits), look (what the island looks like, data/looks.json), scale (more or fewer raiders), fierce (each raider tougher and harder hitting, so a hard island needs no hordes), supplies (extra for everyone at the start).
 func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	rules = data.rules
 	unit_specs = data.units
@@ -84,7 +89,9 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	_foe_scale = float(setup.get("scale", 1.0))
 	_gift = int(setup.get("supplies", 0))
 	if setup.has("waves"):
-		waves = setup.waves.map(func(n: Variant) -> Array: return data.waves[int(n) - 1])
+		waves = setup.waves.map(func(n: Variant) -> Array: return n if n is Array else data.waves[int(n) - 1])
+	_homes = setup.get("homes", {"kind": "house", "count": 0})
+	_visits = setup.get("visits", {})
 	# Bosses come after the rest of their wave has landed. {"5": "rat_king"}: in the fifth wave.
 	var bosses: Dictionary = setup.get("bosses", rules.quick_bosses if trip.is_empty() else {})
 	_boss_power = float(setup.get("boss_power", rules.quick_boss_power if trip.is_empty() else 1.0))
@@ -93,7 +100,10 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 		if int(n) <= waves.size():
 			var last_boat: float = waves[int(n) - 1].map(func(g: Dictionary) -> float: return float(g.delay)).max()
 			waves[int(n) - 1] = waves[int(n) - 1] + [{"kind": bosses[n], "count": 1, "delay": last_boat + 6.0}]
+	_make_fierce(float(setup.get("fierce", 1.0)))
 	island = setup.island if setup.has("island") else CoreIsland.generate(int(setup.get("size", rules.island_size)), seed_value)
+	if setup.has("look"):
+		island.look = str(setup.look)
 	nav = CoreNav.new(island)
 	rng = CoreRng.new(seed_value + 7919)
 	_buckets.resize(island.level.size())
@@ -109,6 +119,23 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	_rebuild_buckets()
 
 
+## Every kind of raider coming to this island hits harder and, bosses aside (see boss_power), takes more to beat.
+func _make_fierce(by: float) -> void:
+	if is_equal_approx(by, 1.0):
+		return
+	unit_specs = unit_specs.duplicate()
+	var coming := {}
+	for groups: Array in waves:
+		for g: Dictionary in groups:
+			coming[g.kind] = true
+	for kind: String in coming:
+		var spec: Dictionary = unit_specs[kind].duplicate()
+		spec.damage = float(spec.damage) * by
+		if not spec.has("boss"):
+			spec.hp = float(spec.hp) * by
+		unit_specs[kind] = spec
+
+
 ## Call when done with a game: units, squads and targets point at each other, which would leak.
 func dispose() -> void:
 	for u in units:
@@ -121,6 +148,7 @@ func dispose() -> void:
 		b.targets.clear()
 	_hits.clear()
 	_fires.clear()
+	_mother = null
 	units.clear()
 
 
@@ -170,9 +198,9 @@ func add_player(id: int, player_name: String, wish := -1, perks := {}) -> void:
 
 ## Perks arrive from other computers, so only known things within bounds count, and only in the campaign:
 ## squads (what is on the boat: [{sid, name, kind, level, deeds}]), picks (two unit kinds to hire from), supplies (extra to start with),
-## soldiers (extra in each squad).
+## soldiers (extra in each squad), sky and cloaks (gear from the dragon quest). A squad with a dragon {name, grown} rides it.
 func _fair_perks(perks: Dictionary) -> Dictionary:
-	var out := {"picks": rules.start_squads.duplicate(), "supplies": 0, "soldiers": 0, "squads": []}
+	var out := {"picks": rules.start_squads.duplicate(), "supplies": 0, "soldiers": 0, "squads": [], "sky": false, "cloaks": false}
 	if trip.is_empty():
 		return out
 	var picks: Array = perks.picks if perks.get("picks") is Array else []
@@ -186,6 +214,10 @@ func _fair_perks(perks: Dictionary) -> Dictionary:
 			if s is Dictionary and s.get("kind") is String and s.kind != "dragon" and unit_specs.get(s.kind, {}).has("name"):
 				out.squads.append({"sid": clampi(_whole(s.get("sid")), 1, 9999), "name": str(s.get("name", "")).left(14), "kind": s.kind,
 					"level": clampi(_whole(s.get("level")), 1, rules.rank_deeds.size() + 1), "deeds": clampi(_whole(s.get("deeds")), 0, 99999)})
+				if s.get("dragon") is Dictionary and not out.squads.any(func(o: Dictionary) -> bool: return o.has("dragon")):  # this one rides, all battle long
+					out.squads[-1].dragon = {"name": str(s.dragon.get("name", "")).left(14), "grown": clampi(_whole(s.dragon.get("grown")), 0, rules.dragon_grows.size() - 1)}
+	out.sky = perks.get("sky") == true
+	out.cloaks = perks.get("cloaks") == true
 	return out
 
 
@@ -213,7 +245,7 @@ func _trim_squads() -> void:
 		while own.size() > squad_cap():
 			var extra: CoreSquad = own.pop_back()
 			if extra.sid > 0:  # back on the boat, not gone
-				players[id].reserve.push_front({"sid": extra.sid, "name": extra.leader, "kind": extra.kind, "level": extra.level, "deeds": extra.deeds})
+				players[id].reserve.push_front(extra.who.merged({"level": extra.level, "deeds": extra.deeds}, true))
 			for u in extra.members:
 				u.squad = null
 			units = units.filter(func(u: CoreUnit) -> bool: return not extra.members.has(u))
@@ -233,7 +265,7 @@ func _cmd_recruit(player: int) -> String:
 	if not players[player].reserve.is_empty():  # your own squad, waiting on the boat, comes ashore for nothing
 		var who: Dictionary = players[player].reserve.pop_front()
 		_add_squad(player, who.kind, -1, who)
-		_events.append({"e": "recruit", "tile": squads[-1].tile})
+		_events.append({"e": "recruit", "tile": squads[-1].tile if squads[-1].tile >= 0 else _some_house()})
 		meta_version += 1
 		return ""
 	if players[player].supplies < int(rules.recruit_cost):
@@ -296,35 +328,6 @@ func _cmd_claim(player: int, tile: int) -> String:
 		return "it's already yours"
 	me.house = tile
 	_events.append({"e": "claimed", "tile": tile})
-	meta_version += 1
-	return ""
-
-
-## Trades a dragon back for a full squad of soldiers, whichever kind you have fewer of. No nest needed, no money back.
-func _cmd_dismount(player: int, squad_id: int) -> String:
-	if phase == WON or phase == LOST:
-		return "game over"
-	var s := squad_by_id(squad_id)
-	if s == null or s.owner != player or s.kind != "dragon":
-		return "that's not your dragon"
-	if s.members.is_empty():
-		return "your dragon has fallen"
-	var rider := s.members[0]
-	s.members.clear()
-	rider.squad = null
-	rider.dead = true
-	units.erase(rider)
-	var guards := squads_of(player).filter(func(o: CoreSquad) -> bool: return o.kind == "guard").size()
-	var archers := squads_of(player).filter(func(o: CoreSquad) -> bool: return o.kind == "archer").size()
-	s.kind = "guard" if guards <= archers else "archer"
-	s.goal_x = -1.0
-	s.goal_y = -1.0
-	s.wait = 0.0
-	s.tile = _free_tile_near(_some_house())
-	for i in squad_size(s):
-		_add_member(s, island.center_x(s.tile), island.center_y(s.tile))
-	_rebuild_buckets()
-	_events.append({"e": "recruit", "tile": s.tile})
 	meta_version += 1
 	return ""
 
@@ -439,10 +442,6 @@ func apply(player: int, cmd: Dictionary) -> String:
 			return _cmd_sheep(player, _whole(cmd.get("tile")))
 		"recruit":
 			return _cmd_recruit(player)
-		"train":
-			return _cmd_train(player, _whole(cmd.get("squad")))
-		"dismount":
-			return _cmd_dismount(player, _whole(cmd.get("squad")))
 		"sell":
 			return _cmd_sell(player, _whole(cmd.get("tile")))
 		"claim":
@@ -558,47 +557,13 @@ func _cmd_foom(squad: CoreSquad, tile: int) -> String:
 	return ""
 
 
-## Turns one of your squads into a dragon and its rider. Needs a dragon nest.
-func _cmd_train(player: int, squad_id: int) -> String:
-	if phase == WON or phase == LOST:
-		return "game over"
-	var s := squad_by_id(squad_id)
-	if s == null or s.owner != player:
-		return "not your squad"
-	if s.kind == "dragon":
-		return "already a dragon"
-	var nest := -1
-	for t: int in buildings:
-		if buildings[t].spec.get("trains", "") == "dragon":
-			nest = t
-	if nest < 0:
-		return "you need a dragon nest first"
-	if players[player].supplies < int(rules.dragon_cost):
-		return "not enough supplies"
-	players[player].supplies -= int(rules.dragon_cost)
-	for m in s.members:
-		m.squad = null
-	units = units.filter(func(u: CoreUnit) -> bool: return not s.members.has(u))
-	for m in s.members:
-		m.dead = true  # anything aiming at them stops
-	s.members.clear()
-	s.kind = "dragon"
-	s.tile = -1
-	s.wait = 1.0
-	_add_member(s, island.center_x(nest), island.center_y(nest))
-	_rebuild_buckets()
-	_events.append({"e": "hatched", "tile": nest})
-	meta_version += 1
-	return ""
-
-
 ## Mending in the middle of a fight costs more, so looking after the village between waves pays off.
 func repair_rate() -> float:
 	return float(rules.repair_hp_per_supply) * (float(rules.repair_in_fight) if phase == FIGHT else 1.0)
 
 
 func repair_cost(b: CoreBuilding) -> int:
-	return ceili((b.max_hp - b.hp) / repair_rate() - 0.05)
+	return 0 if b.spec.has("eggs") else ceili((b.max_hp - b.hp) / repair_rate() - 0.05)  # nobody can mend a stolen egg
 
 
 ## Mends as much as you can afford, at any time.
@@ -892,16 +857,21 @@ func _add_unit(kind: String, x: float, y: float) -> CoreUnit:
 
 func _add_squad(owner: int, kind: String, near := -1, who := {}) -> void:
 	var s := CoreSquad.new()
+	s.who = who
 	s.leader = who.get("name", "")
 	s.sid = int(who.get("sid", 0))
 	s.level = int(who.get("level", 1))
 	s.deeds = int(who.get("deeds", 0))
 	s.id = _new_id()
 	s.owner = owner
-	s.kind = kind
+	s.kind = "dragon" if who.has("dragon") else kind
 	var house: int = near if near >= 0 else (buildings.keys()[0] if not buildings.is_empty() else island.landings[0][0])
-	s.tile = _free_tile_near(house)
+	s.tile = -1 if s.kind == "dragon" else _free_tile_near(house)
 	squads.append(s)
+	if s.kind == "dragon":
+		s.grown = int(who.dragon.grown)
+		_add_member(s, island.center_x(house), island.center_y(house))
+		return
 	for i in squad_size(s):
 		_add_member(s, island.center_x(s.tile), island.center_y(s.tile))
 
@@ -1010,7 +980,19 @@ func _place_houses() -> void:
 	for l: Array in island.landings:
 		beach[l[0]] = true
 	var placed := 0
-	var wanted := int(rules.large_island_houses if island.size >= int(rules.large_island) else rules.houses)
+	if _homes.get("middle", false):  # one great nest, high up in the middle of it all
+		_rebuild_buckets()
+		var best := -1
+		var best_score := -999.0
+		for t in island.level.size():
+			if why_not_build(t) == "":
+				var off := sqrt((island.center_x(t) - island.size / 2.0) ** 2 + (island.center_y(t) - island.size / 2.0) ** 2)
+				if island.level[t] * 1.2 - off > best_score:
+					best_score = island.level[t] * 1.2 - off
+					best = t
+		_add_building(str(_homes.kind), best)
+		return
+	var wanted := int(_homes.count) if int(_homes.count) > 0 else int(rules.large_island_houses if island.size >= int(rules.large_island) else rules.houses)
 	for pass_index in 400:
 		if placed >= wanted:
 			return
@@ -1025,7 +1007,7 @@ func _place_houses() -> void:
 			var gap := absi(other % island.size - t % island.size) + absi(other / island.size - t / island.size)
 			crowded = crowded or gap < spacing
 		if not crowded:
-			_add_building("house", t)
+			_add_building(str(_homes.kind), t)
 			placed += 1
 
 
@@ -1040,7 +1022,7 @@ func why_not_build_quiet(tile: int) -> String:
 func houses_standing() -> int:
 	var n := 0
 	for b: CoreBuilding in buildings.values():
-		n += 1 if b.spec.family == "house" else 0
+		n += 1 if b.spec.family == "house" and (not b.spec.has("eggs") or b.hp > 0.5 or units.any(func(u: CoreUnit) -> bool: return b.tile in u.loot)) else 0
 	return n
 
 
@@ -1059,6 +1041,8 @@ func _start_wave() -> void:
 		scale *= float(rules.alone_on_a_trip)  # sailing alone is always allowed, so it must be possible
 	var beyond := maxi(0, wave - waves.size())  # after the last planned wave, the later ones come round again, bigger
 	scale *= 1.0 + beyond * float(rules.endless_growth)
+	if _visits.has(str(wave)) and beyond == 0:
+		_call_mother(_visits[str(wave)], pow(scale, float(rules.boss_growth)) * _boss_power)
 	for group: Dictionary in waves[wave - 1 if beyond == 0 else waves.size() - 4 + (beyond - 1) % 4]:
 		var spec: Dictionary = unit_specs[group.kind]
 		var room := int(spec.get("boat_room", 12))
@@ -1078,6 +1062,8 @@ func _start_wave() -> void:
 func _boss_of(n: int) -> String:
 	if n < 1 or n > waves.size():
 		return ""
+	if int(_visits.get(str(n), {}).get("burns", 0)) < 0:
+		return str(unit_specs.mother.boss)
 	for group: Dictionary in waves[n - 1]:
 		if unit_specs[group.kind].has("boss"):
 			return str(unit_specs[group.kind].boss)
@@ -1146,7 +1132,7 @@ func _step_waves() -> void:
 		_events.append({"e": "lost"})
 		return
 	if _pending_boats.is_empty() and not boats.any(func(b: Dictionary) -> bool: return not b.landed) \
-			and not units.any(func(u: CoreUnit) -> bool: return not u.home):
+			and not units.any(func(u: CoreUnit) -> bool: return not u.home and (u != _mother or u.angry)):
 		_end_wave()
 
 
@@ -1167,7 +1153,8 @@ func _end_wave() -> void:
 		p.supplies += pay
 		p.score += int(rules.wave_score) + saved * int(rules.saved_house_score)
 	for b: CoreBuilding in buildings.values():
-		b.hp = minf(b.max_hp, b.hp + b.max_hp * float(rules.repair_after_wave))
+		if not b.spec.has("eggs"):
+			b.hp = minf(b.max_hp, b.hp + b.max_hp * float(rules.repair_after_wave))
 	# An upgraded house sends a fresh soldier to every squad that needs one, wherever it stands. Fallen squads stay fallen.
 	if buildings.values().any(func(b: CoreBuilding) -> bool: return b.spec.family == "house" and int(b.spec.tier) > 1):
 		for s in squads:
@@ -1217,18 +1204,24 @@ func step() -> void:
 	_step_sharing()
 	for u in units:
 		if u.home:
-			if u.spec.get("flying", false):
+			if u == _mother:
+				_step_calm(u)
+			elif u.spec.get("flying", false):
 				_step_dragon(u)
 			elif u.squad == null:
 				_step_sheep(u)
 			else:
 				_step_soldier(u)
+		elif u == _mother:
+			_step_mother(u)
 		else:
 			_step_foe(u)
 	_push_apart()
 	_step_buildings()
 	_step_hits()
 	_step_fires()
+	_step_glows()
+	_step_nets()
 	_step_heal()
 	_step_relic()
 	_sweep_dead()
@@ -1266,10 +1259,10 @@ func _nearest(x: float, y: float, radius: float, want_home: bool, melee_from: in
 		for tx in range(maxi(0, floori(x - radius)), mini(island.size - 1, floori(x + radius)) + 1):
 			var t := ty * island.size + tx
 			var bucket: Array = _buckets[t]
-			if bucket.is_empty() or (melee_from >= 0 and not nav.is_near(melee_from, t)):
+			if bucket.is_empty() or (melee_from >= 0 and not nav.is_near(melee_from, t) and not (_mother != null and _mother.down and _mother in bucket)):
 				continue
 			for u: CoreUnit in bucket:
-				if u.home == want_home and not u.dead and not (u.spec.get("flying", false) and (melee_from >= 0 or not u.fighting)) and not (skip.size() > 0 and skip.has(u)):
+				if u.home == want_home and not u.dead and not (u.spec.get("flying", false) and not u.down and (melee_from >= 0 or not u.fighting)) and not (skip.size() > 0 and skip.has(u)):
 					var d := (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y)
 					if d < best_d:
 						best_d = d
@@ -1368,13 +1361,16 @@ func _step_fleeing(u: CoreUnit) -> bool:
 
 
 func _distance(u: CoreUnit, v: CoreUnit) -> float:
-	return sqrt((u.x - v.x) * (u.x - v.x) + (u.y - v.y) * (u.y - v.y))
+	return maxf(0.0, sqrt((u.x - v.x) * (u.x - v.x) + (u.y - v.y) * (u.y - v.y)) - float(v.spec.get("wide", 0.0)) - float(u.spec.get("wide", 0.0)))
 
 
 func _step_soldier(u: CoreUnit) -> void:
 	u.wait -= dt
 	u.moving = false
 	u.fighting = false
+	if u.squad.netted > 0.0:  # stuck until a friend walks over
+		u.target = null
+		return
 	if u.fleeing and _step_fleeing(u):
 		return
 	var post := u.squad.tile
@@ -1422,6 +1418,9 @@ func _step_chase(u: CoreUnit, post: int) -> bool:
 	if (tick + u.id) % 10 == 0:
 		u.chase = null
 		var best := float(rules.chase_reach) ** 2
+		if _mother != null and _mother.down and not _mother.home and (_mother.x - island.center_x(post)) ** 2 + (_mother.y - island.center_y(post)) ** 2 < float(rules.charge_reach) ** 2:
+			u.chase = _mother  # she has landed: everyone near enough charges
+			best = 0.0
 		for f in units:
 			if not f.home and not f.dead and f.spec.get("ranged", false):
 				var d := (f.x - island.center_x(post)) ** 2 + (f.y - island.center_y(post)) ** 2
@@ -1447,7 +1446,7 @@ func _shoot(u: CoreUnit) -> void:
 	var fiery := u.squad != null and trained("fire") > 0
 	_hits.append({"t": flight, "unit": u.target, "damage": float(u.spec.damage) * _gear_factor(u, "bows"), "by": u.squad,
 		"splash": float(cards.fire.reach) if fiery else 0.0})
-	_events.append({"e": "shot", "k": ("fire" if fiery else "arrow") if u.home else "hex", "x": u.x, "y": u.y, "h": 0.3, "to": u.target.id, "t": flight})
+	_events.append({"e": "shot", "k": ("fire" if fiery else "arrow") if u.home else str(u.spec.get("throws", "hex")), "x": u.x, "y": u.y, "h": 0.3, "to": u.target.id, "t": flight})
 
 
 func _swing(u: CoreUnit) -> void:
@@ -1457,6 +1456,8 @@ func _swing(u: CoreUnit) -> void:
 		u.wait = float(u.spec.cooldown) * (0.85 + rng.unit() * 0.3) / _gear_factor(u, "drums")
 		var damage := float(u.spec.damage) * _gear_factor(u, "blades")
 		_hurt(u.target, damage, u.squad)
+		if u.target == null:  # the mother dragon has just had enough
+			return
 		if u.spec.has("sweep"):  # a club that catches everyone near the one it was meant for
 			for f in units:
 				if f.home and f != u.target and not f.spec.get("flying", false) and _distance(f, u.target) <= float(u.spec.sweep):
@@ -1469,14 +1470,17 @@ func _swing(u: CoreUnit) -> void:
 
 
 func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:
-	if u.dead:
+	if u.dead or (u == _mother and not u.angry):  # nothing touches her while she only flies over
 		return
 	if u.squad != null:
-		damage *= 1.0 - card_power("shield")
+		damage *= (1.0 - card_power("shield")) * (float(rules.net_shelter) if u.squad.netted > 0.0 else 1.0)
 	if u.spec.has("lasts"):  # thick skin: however strong the team, a boss gets his moment
 		damage = minf(damage, u.hurt_room)
 		u.hurt_room -= damage
 	u.hp -= damage
+	if u.hp <= 0.0 and u == _mother:
+		_calm_mother()
+		return
 	if u.hp <= 0.0:
 		u.dead = true
 		if by != null and not u.home:
@@ -1508,13 +1512,18 @@ func _step_foe(u: CoreUnit) -> void:
 		_step_calls(u)
 	u.moving = false
 	u.fighting = false
+	if u.spec.has("nets"):
+		_throw_net(u)
+	if not u.loot.is_empty() and not u.spec.get("basket", false):
+		_run_with_egg(u)
+		return
 	var here := island.tile_at(u.x, u.y)
 	if u.spec.get("ranged", false):
 		if _foe_shoots(u):
 			return
 	elif u.target != null and (u.target.dead or _distance(u, u.target) > 1.5):
 		u.target = null
-	if not u.spec.get("ranged", false) and u.target == null and (tick + u.id) % 4 == 0:
+	if not u.spec.get("ranged", false) and u.target == null and (tick + u.id) % 4 == 0 and float(u.spec.aggro) > 0.0:
 		u.target = _nearest(u.x, u.y, float(u.spec.aggro), true, here)
 	if u.target != null:
 		if _distance(u, u.target) <= float(u.spec.range):
@@ -1527,7 +1536,7 @@ func _step_foe(u: CoreUnit) -> void:
 	var goals: Array = []
 	var any: bool = u.spec.goal == "any"
 	for t: int in buildings:
-		if any or buildings[t].spec.family == "house":
+		if any or (buildings[t].spec.family == "house" and (not buildings[t].spec.has("eggs") or buildings[t].hp > 0.5)):
 			goals.append(t)
 	if goals.is_empty():
 		return
@@ -1565,26 +1574,31 @@ func _foe_shoots(u: CoreUnit) -> bool:
 	for t: int in buildings:
 		var gx := island.center_x(t) - u.x
 		var gy := island.center_y(t) - u.y
-		if buildings[t].spec.family == "house" and gx * gx + gy * gy < reach * reach:
+		if buildings[t].spec.family == "house" and not buildings[t].spec.has("eggs") and gx * gx + gy * gy < reach * reach:
 			u.fighting = true
 			u.facing = atan2(gy, gx)
 			if u.wait <= 0.0:
 				u.wait = float(u.spec.cooldown) * (0.85 + rng.unit() * 0.3)
 				var flight := 0.18 + sqrt(gx * gx + gy * gy) * 0.26
 				_hits.append({"t": flight, "tile": t, "damage": float(u.spec.damage)})
-				_events.append({"e": "shot", "k": "hex", "x": u.x, "y": u.y, "h": 0.3, "tile": t, "t": flight})
+				_events.append({"e": "shot", "k": str(u.spec.get("throws", "hex")), "x": u.x, "y": u.y, "h": 0.3, "tile": t, "t": flight})
 			return true
 	return false
 
 
 ## Walls and spikes: better buildings shrug off rats, and anything that bites them gets hurt.
 func _bite(u: CoreUnit, b: CoreBuilding) -> void:
+	if b.spec.has("eggs"):
+		_take_egg(u, b)
+		return
 	_hurt_building(b, float(u.spec.damage) * (float(b.spec.rat_damage) if u.kind == "rat" else 1.0))
 	if float(b.spec.spikes) > 0.0 and not u.spec.get("ranged", false):
 		_hurt(u, float(b.spec.spikes))
 
 
 func _hurt_building(b: CoreBuilding, damage: float) -> void:
+	if b.spec.has("eggs"):
+		return  # eggs can only be carried off
 	b.hp -= damage
 	meta_version += 1
 	_events.append({"e": "knock", "tile": b.tile})
@@ -1618,7 +1632,7 @@ func _step_dragon(u: CoreUnit) -> void:
 			var small := float(u.spec.puff_radius)
 			for f in units:
 				if not f.home and (f.x - prey.x) ** 2 + (f.y - prey.y) ** 2 < small * small:
-					_hurt(f, float(u.spec.puff_damage) * _gear_factor(u, "magic"), s)
+					_hurt(f, float(u.spec.puff_damage) * _dragon_power(u), s)
 			_events.append({"e": "foom", "id": u.id, "x": prey.x, "y": prey.y, "r": small, "t": 0.0})
 	var middle := island.size / 2.0
 	var tx := s.goal_x
@@ -1649,6 +1663,10 @@ func _step_dragon(u: CoreUnit) -> void:
 		meta_version += 1
 
 
+func _dragon_power(u: CoreUnit) -> float:
+	return _gear_factor(u, "magic") * float(rules.dragon_grows[u.squad.grown].power)
+
+
 func _dive_at_crowd(s: CoreSquad, radius: float) -> void:
 	var foes := units.filter(func(f: CoreUnit) -> bool: return not f.home)
 	var most := 0
@@ -1665,7 +1683,7 @@ func _dive_at_crowd(s: CoreSquad, radius: float) -> void:
 
 func _foom(u: CoreUnit, x: float, y: float) -> void:
 	var r := float(u.spec.foom_radius)
-	var power := _gear_factor(u, "magic")
+	var power := _dragon_power(u)
 	for f in units:
 		if not f.home and (f.x - x) ** 2 + (f.y - y) ** 2 < r * r:
 			_hurt(f, float(u.spec.foom_damage) * power, u.squad)
@@ -1685,6 +1703,314 @@ func _step_fires() -> void:
 				if not f.home and (f.x - fire.x) ** 2 + (f.y - fire.y) ** 2 < fire.r * fire.r:
 					_hurt(f, fire.damage * dt * 5.0, fire.by)
 	_fires = _fires.filter(func(f: Dictionary) -> bool: return f.t > 0.0)
+
+
+# ---------------------------------------------------------------- hunters: nets and stolen eggs
+
+## A netted squad can neither move nor fight, but the net keeps off half of what hits it. A friend's squad (or another of your own) walking
+## up cuts it loose, all by itself. Nobody stays stuck for ever.
+func _throw_net(u: CoreUnit) -> void:
+	u.call_wait += dt
+	var nets: Dictionary = u.spec.nets
+	if u.call_wait < float(nets.every):
+		return
+	u.call_wait = float(nets.every) - 0.5  # nobody near enough: look again soon
+	var hit := 0
+	for s in squads:
+		if hit < int(nets.squads) and s.netted <= 0.0 and s.net_safe <= 0.0 and s.kind != "dragon" and not s.members.is_empty() and _distance(u, s.members[0]) < float(nets.reach):
+			s.netted = float(nets.seconds)
+			hit += 1
+			meta_version += 1
+			_events.append({"e": "net", "x": u.x, "y": u.y, "x2": s.members[0].x, "y2": s.members[0].y, "squad": s.id})
+	if hit > 0:
+		u.call_wait = 0.0
+
+
+func _step_nets() -> void:
+	for s in squads:
+		s.net_safe = maxf(0.0, s.net_safe - dt)
+		if s.netted <= 0.0:
+			continue
+		s.netted -= dt
+		var free := s.netted <= 0.0 or s.members.is_empty()
+		for other in squads:
+			if free or other == s or other.netted > 0.0 or other.kind == "dragon":
+				continue
+			for m in other.members:
+				if _distance(m, s.members[0]) < float(rules.net_help):
+					free = true
+					break
+		if free:
+			s.netted = 0.0
+			s.net_safe = float(rules.net_safe)
+			meta_version += 1
+			if not s.members.is_empty():
+				_events.append({"e": "unnet", "x": s.members[0].x, "y": s.members[0].y})
+
+
+func _egg_worth(b: CoreBuilding) -> float:
+	return b.max_hp / float(b.spec.eggs)
+
+
+## One egg off the nest. Most run for a boat with it; whoever has a basket keeps on taking them.
+func _take_egg(u: CoreUnit, b: CoreBuilding) -> void:
+	if b.hp <= 0.5:
+		return
+	b.hp = maxf(0.0, b.hp - _egg_worth(b))
+	u.loot.append(b.tile)
+	u.target = null
+	meta_version += 1
+	nav.forget("house")
+	_events.append({"e": "egg_taken", "id": u.id, "tile": b.tile})
+
+
+func _run_with_egg(u: CoreUnit) -> void:
+	var here := island.tile_at(u.x, u.y)
+	var out: Array = island.landings.map(func(l: Array) -> int: return l[0]).filter(func(t: int) -> bool: return not buildings.has(t))
+	if here in out:
+		eggs_lost += u.loot.size()
+		u.loot.clear()
+		u.dead = true
+		u.away = true
+		meta_version += 1
+		_events.append({"e": "egg_gone", "x": u.x, "y": u.y})
+		_events.append({"e": "gone", "id": u.id})
+		return
+	if out.is_empty() or _follow(u, nav.field_to("boats", out, false)) < 0:
+		var next := _follow(u, nav.field_to("any", buildings.keys(), false))  # walled in: break out
+		if next >= 0 and buildings.has(next) and u.wait <= 0.0:
+			u.wait = float(u.spec.cooldown)
+			_hurt_building(buildings[next], float(u.spec.damage))
+
+
+## The eggs roll back to where they came from.
+func _drop_eggs(u: CoreUnit) -> void:
+	for t: int in u.loot:
+		if buildings.has(t):
+			buildings[t].hp = minf(buildings[t].max_hp, buildings[t].hp + _egg_worth(buildings[t]))
+			_events.append({"e": "egg_back", "x": u.x, "y": u.y, "tile": t})
+	u.loot.clear()
+	nav.forget("house")
+	meta_version += 1
+
+
+# ---------------------------------------------------------------- the mother dragon
+
+## She flies over in some waves and burns a strip or two. In the last one she has come to fight.
+func _call_mother(visit: Dictionary, tough: float) -> void:
+	if _mother != null and not _mother.home:
+		units.erase(_mother)
+	var u := _add_unit("mother", 0.2, island.size / 2.0)
+	u.hp *= maxf(0.3, tough)
+	u.max_hp = u.hp
+	u.angry = int(visit.burns) < 0
+	u.burns = 99 if u.angry else int(visit.burns)
+	u.beach = visit.get("beach", false)
+	u.wait = float(u.spec.first_wait)
+	u.mode = "circle"
+	_mother = u
+	meta_version += 1
+	_events.append({"e": "mother", "angry": u.angry})
+
+
+## circle: round the island, waiting. dive: a strip of ground glows and she flies to one end of it. burn: along the strip, setting it alight.
+## land: she rests on the ground, and anyone can reach her. leave: off over the sea. The more she is hurt, the wilder she gets.
+func _step_mother(u: CoreUnit) -> void:
+	u.wait -= dt
+	u.moving = true
+	u.fighting = u.angry
+	var spec := u.spec
+	if spec.has("lasts"):
+		var a_second := u.max_hp / float(spec.lasts)
+		u.hurt_room = minf(a_second, u.hurt_room + a_second * dt)
+	var rage := 0 if u.hp > u.max_hp * 0.6 else (1 if u.hp > u.max_hp * 0.3 else 2)
+	var middle := island.size / 2.0
+	match u.mode:
+		"circle":
+			var a := atan2(u.y - middle, u.x - middle) + 0.3
+			_fly_to(u, middle + cos(a) * (middle - 2.2), middle + sin(a) * (middle - 2.2), float(spec.speed) * (1.0 + 0.2 * rage))
+			if u.wait <= 0.0:
+				if u.burns <= 0:
+					u.mode = "leave"
+					_events.append({"e": "roar", "x": u.x, "y": u.y})
+				elif u.angry and u.done >= int(spec.burns_before_rest):
+					_go_and_rest(u)
+				else:
+					_pick_strip(u, 1 if rage == 0 or not u.angry else 2)
+		"dive":
+			if _fly_to(u, u.strip.x, u.strip.y, float(spec.dive_speed)) and u.wait <= 0.0:
+				u.mode = "burn"
+				_events.append({"e": "roar", "x": u.x, "y": u.y})
+		"burn":
+			u.fighting = true
+			if _fly_to(u, u.strip.x2, u.strip.y2, float(spec.burn_speed)):
+				u.done += 1
+				u.burns -= 1
+				u.mode = "circle"
+				u.wait = float(spec.circle_seconds) * [1.0, 0.75, 0.5][rage]
+		"to_rest":
+			if _fly_to(u, u.strip.x, u.strip.y, float(spec.speed) * 1.4):
+				u.mode = "land"
+				u.down = true
+				u.wait = float(spec.rest_seconds)
+				u.call_wait = 1.0
+				u.done = 0
+				meta_version += 1
+				_events.append({"e": "mother_lands", "x": u.x, "y": u.y})
+		"land":
+			u.moving = false
+			u.call_wait -= dt
+			if u.call_wait <= 0.0:
+				var prey := _nearest(u.x, u.y, float(spec.range) + float(spec.wide), true)
+				if prey != null:
+					u.call_wait = float(spec.cooldown)
+					u.facing = atan2(prey.y - u.y, prey.x - u.x)
+					for f in units:
+						if f.home and _distance(u, f) <= float(spec.range) and not f.spec.get("flying", false):
+							_hurt(f, float(spec.damage))
+					_events.append({"e": "swing", "id": u.id, "at": prey.id})
+			if u.wait <= 0.0:
+				u.down = false
+				u.mode = "circle"
+				u.wait = 1.5
+				_events.append({"e": "roar", "x": u.x, "y": u.y})
+		"leave":
+			if _fly_to(u, 0.2, 0.2, float(spec.speed) * 1.5):
+				u.dead = true
+				u.away = true
+				_events.append({"e": "gone", "id": u.id})
+
+
+func _fly_to(u: CoreUnit, x: float, y: float, pace: float) -> bool:
+	var dx := x - u.x
+	var dy := y - u.y
+	var d := sqrt(dx * dx + dy * dy)
+	if d <= pace * dt + 0.02:
+		return true
+	u.x = clampf(u.x + dx / d * pace * dt, 0.1, island.size - 0.1)
+	u.y = clampf(u.y + dy / d * pace * dt, 0.1, island.size - 0.1)
+	u.facing = atan2(dy, dx)
+	return false
+
+
+## Ground to burn: through the biggest crowd of soldiers, or along a beach on her first visits. It glows first, so there is time to run.
+func _pick_strip(u: CoreUnit, strips: int) -> void:
+	var spec := u.spec
+	var wait := float(spec.warning)
+	for n in strips:
+		var at_x := island.size / 2.0
+		var at_y := island.size / 2.0
+		var turn := rng.unit() * PI
+		if u.beach:
+			var l: Array = island.landings[rng.below(island.landings.size())]
+			at_x = island.center_x(l[0])
+			at_y = island.center_y(l[0])
+			turn = atan2(CoreIsland.DX[l[1]], CoreIsland.DY[l[1]])  # along the water, not across it
+		else:
+			var most := -1
+			for s in squads:
+				if s.members.is_empty() or s.kind == "dragon":
+					continue
+				var crowd := rng.below(4)
+				for o in units:
+					crowd += 1 if o.home and _distance(o, s.members[0]) < 2.0 else 0
+				if crowd > most:
+					most = crowd
+					at_x = s.members[0].x
+					at_y = s.members[0].y
+		var half := float(spec.strip) / 2.0
+		var strip := {"x": clampf(at_x - cos(turn) * half, 0.2, island.size - 0.2), "y": clampf(at_y - sin(turn) * half, 0.2, island.size - 0.2),
+			"x2": clampf(at_x + cos(turn) * half, 0.2, island.size - 0.2), "y2": clampf(at_y + sin(turn) * half, 0.2, island.size - 0.2)}
+		if n == 0:
+			u.strip = strip
+		_glows.append({"x": strip.x, "y": strip.y, "x2": strip.x2, "y2": strip.y2, "r": float(spec.strip_wide), "wait": wait + n * 0.6, "t": float(spec.burn_seconds),
+			"damage": float(spec.burn_damage), "hit": float(spec.burn_hit), "building": float(spec.burn_building)})
+		_events.append({"e": "glow", "x": strip.x, "y": strip.y, "x2": strip.x2, "y2": strip.y2, "r": float(spec.strip_wide), "wait": wait + n * 0.6, "t": float(spec.burn_seconds)})
+	u.mode = "dive"
+	u.wait = wait
+
+
+## Tired, she comes down on open ground near a squad.
+func _go_and_rest(u: CoreUnit) -> void:
+	var best := -1
+	var best_score := 1e9
+	for t in island.level.size():
+		if not can_stand(t) or island.ramp[t] >= 0:
+			continue
+		var near := 9.0
+		for s in squads:
+			if s.tile >= 0 and not s.members.is_empty():
+				near = minf(near, sqrt((island.center_x(t) - island.center_x(s.tile)) ** 2 + (island.center_y(t) - island.center_y(s.tile)) ** 2))
+		var score := absf(near - 2.0) + rng.unit() * 0.5
+		if score < best_score:
+			best_score = score
+			best = t
+	u.strip = {"x": island.center_x(best), "y": island.center_y(best)} if best >= 0 else {"x": u.x, "y": u.y}
+	u.mode = "to_rest"
+
+
+func _distance_to_strip(g: Dictionary, x: float, y: float) -> float:
+	var wx: float = g.x2 - g.x
+	var wy: float = g.y2 - g.y
+	var long := wx * wx + wy * wy
+	var along := clampf(((x - g.x) * wx + (y - g.y) * wy) / long, 0.0, 1.0) if long > 0.0 else 0.0
+	return sqrt((g.x + wx * along - x) ** 2 + (g.y + wy * along - y) ** 2)
+
+
+## Fire hurts everybody, hunters too.
+func _step_glows() -> void:
+	for g in _glows:
+		if g.wait > 0.0:
+			g.wait -= dt
+			if g.wait <= 0.0:
+				for u in units:
+					if not u.spec.get("flying", false) and _distance_to_strip(g, u.x, u.y) < g.r:
+						_hurt(u, float(g.hit) * _fireproof(u))
+				for b: CoreBuilding in buildings.values():
+					if _distance_to_strip(g, island.center_x(b.tile), island.center_y(b.tile)) < g.r + 0.2:
+						_hurt_building(b, g.building)
+			continue
+		g.t -= dt
+		if tick % 5 == 0:
+			for u in units:
+				if not u.spec.get("flying", false) and _distance_to_strip(g, u.x, u.y) < g.r:
+					_hurt(u, float(g.damage) * dt * 5.0 * _fireproof(u))
+	_glows = _glows.filter(func(g: Dictionary) -> bool: return g.wait > 0.0 or g.t > 0.0)
+
+
+func _fireproof(u: CoreUnit) -> float:
+	return float(rules.cloak_fire) if u.squad != null and players.has(u.squad.owner) and players[u.squad.owner].perks.cloaks else 1.0
+
+
+## Nobody kills her. She comes down by her nest, sees that the eggs are safe, and stops fighting.
+func _calm_mother() -> void:
+	var u := _mother
+	u.hp = u.max_hp
+	u.home = true
+	u.angry = false
+	u.down = false
+	u.fighting = false
+	_glows.clear()
+	for f in units:
+		if f.target == u:
+			f.target = null
+		if f.chase == u:
+			f.chase = null
+	_pay_for_kill(u)
+	for s in squads:
+		if not s.members.is_empty():
+			_did_well(s, int(u.spec.deeds))
+	meta_version += 1
+	_events.append({"e": "calmed", "x": u.x, "y": u.y})
+
+
+func _step_calm(u: CoreUnit) -> void:
+	var nest := _some_house()
+	u.moving = not u.down
+	u.fighting = false
+	if not u.down and _fly_to(u, clampf(island.center_x(nest) + 1.3, 0.2, island.size - 0.2), clampf(island.center_y(nest) + 1.3, 0.2, island.size - 0.2), float(u.spec.speed)):
+		u.down = true
+		u.facing = atan2(-1.0, -1.0)
 
 
 func _step_sheep(u: CoreUnit) -> void:
@@ -1787,6 +2113,8 @@ func _step_buildings() -> void:
 				_hurt(u, damage)
 				_events.append({"e": "beam", "tile": b.tile, "n": i, "to": u.id, "t": b.wait + 0.05})
 			else:
+				if u.spec.get("flying", false) and tower_gear == "bows" and players.values().any(func(p: Dictionary) -> bool: return p.perks.sky):
+					damage *= float(rules.sky_power)
 				var flight := 0.2 + sqrt((u.x - x) ** 2 + (u.y - y) ** 2) * (0.07 if b.spec.attack == "bolt" else 0.13)
 				_hits.append({"t": flight, "unit": u, "damage": damage, "splash": float(cards.fire.reach) if fiery else float(b.spec.get("splash", 0.0))})
 				_events.append({"e": "shot", "k": "fire" if fiery else b.spec.attack, "x": x, "y": y, "h": float(b.spec.muzzle), "to": u.id, "t": flight})
@@ -1801,6 +2129,8 @@ func range_of(kind: String, tile: int) -> float:
 	var extra := 0.0
 	if _tower_gear(kind) == "bows":
 		extra = gear_level("bows") * float(gear_specs.bows.reach)
+	if building_specs[kind].get("attack", "") in ["arrow", "bolt"] and players.values().any(func(p: Dictionary) -> bool: return p.perks.sky):
+		extra += float(rules.sky_reach)
 	return float(building_specs[kind].range) + (island.level[tile] - 1) * float(rules.high_range_bonus) + extra
 
 
@@ -1869,8 +2199,10 @@ func _sweep_dead() -> void:
 			gone = true
 			u.target = null
 			u.chase = null
-			if not u.home and phase == FIGHT:
+			if not u.home and phase == FIGHT and not u.away:
 				_pay_for_kill(u)
+			if not u.loot.is_empty():
+				_drop_eggs(u)
 			if u.squad != null:
 				u.squad.members.erase(u)
 				meta_version += 1
@@ -1878,7 +2210,9 @@ func _sweep_dead() -> void:
 					u.squad.members[0].fleeing = true
 			if u.kind == "dragon":
 				_events.append({"e": "downed", "id": u.id, "x": u.x, "y": u.y, "owner": u.squad.owner if u.squad != null else -1})
-			if u.kind != "sheltered":
+			if u == _mother:
+				_mother = null
+			if u.kind != "sheltered" and not u.away:
 				_events.append({"e": "died", "id": u.id})
 	if gone:
 		units = units.filter(func(u: CoreUnit) -> bool: return not u.dead)
@@ -1889,7 +2223,7 @@ func _sweep_dead() -> void:
 func meta() -> Dictionary:
 	return {
 		"phase": phase, "trip": trip, "place": place, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "boss_next": _boss_of(wave + 1), "next_in": ceili(lull_left),
-		"squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
+		"mother": _mother != null and _mother.angry, "eggs_lost": eggs_lost, "squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
 		"early": early_bonus(), "endless": endless, "stay": votes_for("stay"), "sail": votes_for("sail"), "enough": players.size() / 2 + 1,
 		"players": players.values().map(func(p: Dictionary) -> Dictionary:
 			var out := p.duplicate(true)
@@ -1897,7 +2231,7 @@ func meta() -> Dictionary:
 			return out),
 		"squads": squads.map(func(s: CoreSquad) -> Dictionary: return {
 			"id": s.id, "owner": s.owner, "kind": s.kind, "tile": s.tile, "count": s.members.size(), "each": reinforce_cost(s), "wait": ceili(maxf(0.0, s.wait)),
-			"max": squad_size(s), "level": s.level, "villagers": s.villagers, "leader": s.leader, "sid": s.sid, "deeds": s.deeds, "beaten": s.beaten}),
+			"max": squad_size(s), "level": s.level, "villagers": s.villagers, "leader": s.leader, "netted": s.netted > 0.0, "dragon": str(s.who.get("dragon", {}).get("name", "")), "size": float(rules.dragon_grows[s.grown].size) if s.kind == "dragon" else 1.0, "sid": s.sid, "deeds": s.deeds, "beaten": s.beaten}),
 		"buildings": buildings.values().map(func(b: CoreBuilding) -> Dictionary: return {
 			"id": b.id, "kind": b.kind, "tile": b.tile, "hp": snappedf(maxf(0.0, b.hp / b.max_hp), 0.01), "repair": repair_cost(b), "owner": b.owner, "sell": sell_value(b),
 			"bonus": b.bonus.duplicate()}),

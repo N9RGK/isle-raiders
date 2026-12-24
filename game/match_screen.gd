@@ -48,8 +48,6 @@ func _ready() -> void:
 	hud.repair.connect(func(tile: int) -> void: session.command({"c": "repair", "tile": tile}))
 	hud.sell.connect(func(tile: int) -> void: session.command({"c": "sell", "tile": tile}))
 	hud.claim.connect(func(tile: int) -> void: session.command({"c": "claim", "tile": tile}))
-	hud.dismount.connect(func(id: int) -> void: session.command({"c": "dismount", "squad": id}))
-	hud.train.connect(func(id: int) -> void: session.command({"c": "train", "squad": id}))
 	hud.panel_closed.connect(_close_panel)
 	hud.reinforce.connect(func(id: int) -> void: session.command({"c": "reinforce", "squad": id}))
 	hud.color.connect(func(index: int) -> void:
@@ -134,7 +132,7 @@ func _end_trip() -> void:
 	trip_over.emit(_meta.trip, {"built": _built(), "squads": _meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == session.my_id and int(s.sid) > 0), "won": won, "mine": int(_meta.trip.get("owner", 0)) == session.my_id, "alone": _meta.players.size() == 1, "hearts": int(_me().get("hearts", 0))}, said)
 	hud.hint("")
 	if won:
-		hud.banner("Perfect! Not one house lost!" if int(_meta.houses_lost) == 0 and _meta.trip.kind != "attack" else "Victory!")
+		hud.banner("Perfect! Not one house lost!" if int(_meta.houses_lost) == 0 and _meta.trip.kind not in ["attack", "quest"] else "Victory!")
 	get_tree().create_timer(4.0 if won else 1.5).timeout.connect(func() -> void: hud.finish_trip(won, _meta.trip, said))
 
 
@@ -176,7 +174,7 @@ func _on_events(list: Array) -> void:
 					if int(p.id) == int(e.by):
 						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
 			"fell":
-				if GameData.all().buildings[e.kind].family == "house" and _meta.trip.get("kind", "") != "attack":
+				if GameData.all().buildings[e.kind].family == "house" and not GameData.all().buildings[e.kind].has("eggs") and _meta.trip.get("kind", "") != "attack":
 					hud.banner("A house fell!")
 			"sold":
 				if int(e.to) == session.my_id and int(e.by) != session.my_id:
@@ -188,11 +186,31 @@ func _on_events(list: Array) -> void:
 				for p: Dictionary in _meta.players:
 					if int(p.id) == int(e.by):
 						hud.toast(("%s! %s" % [what.name, what.blurb]) if _meta.players.size() == 1 else "%s picked %s for the whole team!" % ["You" if int(p.id) == session.my_id else str(p.name), str(what.name).to_lower()], 3.5)
-			"hatched": hud.banner("A dragon rider joins the fight!")
+			"mother":
+				if e.angry:
+					hud.banner("The mother dragon is here!")
+					hud.toast("She thinks you want her eggs! Run when the ground glows. Archers and towers can reach her", 8.0)
+				else:
+					hud.banner("Something huge flies over...")
+			"glow":
+				hud.toast("The ground is glowing. Get off it!", 2.4)
+			"mother_lands":
+				hud.banner("She has landed. Charge!")
+			"calmed":
+				hud.banner("She sees her eggs are safe")
+				hud.toast("The mother dragon stops fighting. You did it!", 8.0)
+			"net":
+				for s: Dictionary in _meta.squads:
+					if int(s.id) == int(e.squad) and int(s.owner) == session.my_id:
+						hud.toast("Your squad is caught in a net! Send another squad to free them", 5.0)
+			"egg_taken":
+				hud.toast("A thief has an egg! Stop it before it reaches the boats", 3.0)
+			"egg_gone":
+				hud.banner("They got away with an egg!")
 			"cleared":
-				hud.banner("%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
+				hud.banner(("The eggs are safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
 				if str(_meta.get("boss_next", "")) != "":
-					hud.toast("Something big is rowing this way: %s!" % str(_meta.boss_next).replace("The ", "the "), 8.0)
+					hud.toast("Next: the mother dragon herself. Get your archers and towers ready!" if str(_meta.boss_next) == "The mother dragon" else "Something big is rowing this way: %s!" % str(_meta.boss_next).replace("The ", "the "), 8.0)
 			"boss":
 				hud.banner("%s is here!" % str(GameData.all().units[e.kind].boss))
 

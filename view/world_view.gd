@@ -28,10 +28,15 @@ var _my_id := 0
 var placing := false  # while placing, taps go to the ground behind tall buildings
 var _selected := -1
 var _smoke_wait := 0.0
+var _env: Environment
+var _sun: DirectionalLight3D
+var _drift_wait := 0.0
+var _shadow: MeshInstance3D  # the mother dragon's, before you see her
 
 
 func _ready() -> void:
-	var env := Environment.new()
+	_env = Environment.new()
+	var env := _env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Palette.FOG
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -41,7 +46,8 @@ func _ready() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	var sun := DirectionalLight3D.new()
+	_sun = DirectionalLight3D.new()
+	var sun := _sun
 	sun.rotation = Vector3(-0.78, 0.6, 0)
 	sun.light_color = Color("fff0d6")
 	sun.light_energy = 0.72
@@ -87,6 +93,16 @@ func _ready() -> void:
 	add_child(_reach)
 
 
+## Sky and light to go with the ground.
+func _set_mood() -> void:
+	var tone := terrain.tone
+	_env.background_color = tone.sky
+	_env.ambient_light_color = tone.shade
+	_env.ambient_light_energy = float(terrain.look.shade_power)
+	_sun.light_color = tone.sun
+	_sun.light_energy = float(terrain.look.sun_power)
+
+
 func show_island(p_island: CoreIsland, my_id: int) -> void:
 	_my_id = my_id
 	island = p_island
@@ -114,6 +130,7 @@ func show_island(p_island: CoreIsland, my_id: int) -> void:
 	add_child(terrain)
 	terrain.setup(island)
 	units.terrain = terrain
+	_set_mood()
 	rig.frame_island(island.size)
 	effects.warm_up(Vector3(island.size / 2.0, 0.1, island.size / 2.0))
 	_make_marks()
@@ -150,8 +167,10 @@ func show_meta(p_meta: Dictionary) -> void:
 	for p: Dictionary in meta.players:
 		colors[int(p.id)] = int(p.color)
 	units.squad_colors.clear()
+	units.squad_sizes.clear()
 	for s: Dictionary in meta.squads:
 		units.squad_colors.append(colors.get(int(s.owner), -1))
+		units.squad_sizes.append(float(s.get("size", 1.0)))
 	var standing := {}
 	for b: Dictionary in meta.buildings:
 		standing[int(b.tile)] = true
@@ -193,14 +212,7 @@ func show_events(list: Array) -> void:
 					target = func() -> Vector3: return terrain.tile_top(int(e.tile)) + Vector3(0, 0.25, 0)
 				var flight := maxf(0.05, float(e.t))
 				var wait := _crew_shoots(island.tile_at(e.x, e.y), target.call()) if float(e.h) > 0.5 else 0.0
-				var perch := island.tile_at(e.x, e.y)
-				if float(e.h) > 0.5 and _buildings.has(perch) and _buildings[perch].kind == "dragon_nest":
-					# The little dragon in the nest spits it, from its own mouth.
-					var baby: Node3D = _buildings[perch].crew[0]
-					var mouth := baby.global_position + baby.global_basis.x.normalized() * 0.34 + Vector3(0, 0.3, 0)
-					effects.puff(mouth, Palette.GOLD, 4, 0.07)
-					effects.shot("fireball", mouth, target, flight)
-				elif wait > 0.0:  # the throw is seen first; the rock still lands on time
+				if wait > 0.0:  # the throw is seen first; the rock still lands on time
 					var kind := str(e.k)
 					get_tree().create_timer(wait).timeout.connect(func() -> void:
 						effects.shot(kind, from + Vector3(0, 0.25, 0), target, maxf(0.12, flight - wait)))
@@ -239,6 +251,47 @@ func show_events(list: Array) -> void:
 				effects.foom(units.where(int(e.id)) + Vector3(0, 0.2, 0), spot, float(e.r), float(e.t))
 				if float(e.r) > 1.0:
 					rig.shake(0.2)
+			"glow":
+				var path := PackedVector3Array()
+				var a := Vector2(e.x, e.y)
+				var b := Vector2(e.x2, e.y2)
+				for i in 8:
+					var p := a.lerp(b, i / 7.0)
+					if island.level[clampi(island.tile_at(p.x, p.y), 0, island.level.size() - 1)] > 0:
+						path.append(Vector3(p.x, terrain.ground(p.x, p.y), p.y))
+				effects.strip(path, float(e.r), float(e.wait), float(e.t))
+				var way := (b - a).normalized()
+				get_tree().create_timer(float(e.wait)).timeout.connect(func() -> void:
+					rig.shake(0.2)
+					effects.breath(func() -> Array:
+						for look: UnitsView.Look in units.looks.values():
+							if look.kind == units._mother and not look.down:
+								var mouth := look.at + Vector3(cos(look.facing) * 1.75, 0.45, sin(look.facing) * 1.75)
+								var spot := look.at + Vector3(cos(look.facing) * 2.3, 0, sin(look.facing) * 2.3)
+								return [mouth, Vector3(spot.x, terrain.ground(spot.x, spot.z), spot.z)]
+						return [], a.distance_to(b) / 4.2))
+			"roar":
+				rig.shake(0.22)
+			"mother_lands":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.2, e.y), Palette.CHALK, 22, 0.3)
+				rig.shake(0.25)
+			"calmed":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 1.6, e.y), Palette.GOLD, 26, 0.3)
+			"gone":
+				units.forget(int(e.id))
+			"net":
+				var net_from := Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y)
+				var net_to := Vector3(e.x2, terrain.ground(e.x2, e.y2), e.y2)
+				effects.shot("rock", net_from, func() -> Vector3: return net_to, 0.35)
+				effects.puff(net_to + Vector3(0, 0.3, 0), Palette.PAPER, 10, 0.12)
+			"unnet":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.3, e.y), Palette.PAPER, 12, 0.13)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y), e.y), "Free!")
+			"egg_taken":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.THATCH, 6, 0.1)
+			"egg_back":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.GOLD, 10, 0.12)
+				effects.words(terrain.tile_top(int(e.tile)), "Egg saved!")
 			"downed":
 				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), Palette.INK, 14, 0.24)
 				rig.shake(0.15)
@@ -360,6 +413,9 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 		_buildings[t] = {"node": node, "kind": kind, "arms": arms, "door": node.get_node_or_null("Door"), "bar": bar, "gems": node.get_node("Gems").get_children(), "crew": node.get_node("Crew").get_children(), "act": 1.0, "next": 0, "busy": {}, "hp": hp}
 	var b: Dictionary = _buildings[t]
 	b.hp = hp
+	if GameData.all().buildings[kind].has("eggs"):  # a stolen egg is really gone from the nest
+		for i in b.crew.size():
+			b.crew[i].visible = i < roundi(hp * b.crew.size())
 	b.bar.visible = hp < 0.995
 	b.bar.material_override.set_shader_parameter("fill", hp)
 	b.bar.material_override.set_shader_parameter("tone", Palette.LEAF_LIGHT if hp > 0.5 else (Palette.GOLD if hp > 0.25 else Palette.PLAYERS[0]))
@@ -409,7 +465,7 @@ static func _flag(color: int) -> MeshInstance3D:
 
 
 ## My own boat, pulled up at the beach of my island. berth: [tile, direction out to sea], or [] for none.
-func show_my_boat(berth: Array, color: int) -> void:
+func show_my_boat(berth: Array, color: int, egg := false) -> void:
 	if _my_boat != null:
 		_my_boat.queue_free()
 		_my_boat = null
@@ -423,6 +479,13 @@ func show_my_boat(berth: Array, color: int) -> void:
 	paint.set_shader_parameter("tint", Palette.player(color))
 	hull.material_override = paint
 	_my_boat.add_child(hull)
+	if egg:  # brought home from the crags, waiting for a nest
+		var cargo := MeshInstance3D.new()
+		cargo.mesh = Models.get_mesh("egg:0")
+		cargo.material_override = MeshKit.matte()
+		cargo.position = Vector3(0.1, 0.2, 0)
+		cargo.scale = Vector3.ONE * 2.6
+		_my_boat.add_child(cargo)
 	var out := Vector3(CoreIsland.DX[berth[1]], 0, CoreIsland.DY[berth[1]])
 	_my_boat.position = Vector3(island.center_x(berth[0]), 0.06, island.center_y(berth[0])) + out * 1.25
 	_my_boat.rotation.y = atan2(out.z, -out.x) + 0.18
@@ -612,10 +675,7 @@ func _process(delta: float) -> void:
 			var pose: float = b.act if b.kind == "tower" else sin(b.act * PI)
 			for n: int in b.busy:
 				var who: Node3D = b.crew[n]
-				if b.kind == "dragon_nest":  # lunges, then settles back among the eggs
-					var lunge := sin(minf(1.0, b.act * 1.6) * PI)
-					who.position = who.get_meta("rest") + who.basis.x.normalized() * lunge * 0.13 + Vector3(0, lunge * 0.05, 0)
-				elif who.get_meta("weapon"):  # kicks back hard, then slides forward again
+				if who.get_meta("weapon"):  # kicks back hard, then slides forward again
 					var kick := exp(-b.act * 5.0) * minf(1.0, b.act * 14.0) * 0.16
 					who.position = who.get_meta("rest") - who.basis.x.normalized() * kick
 				else:
@@ -629,10 +689,42 @@ func _process(delta: float) -> void:
 			effects.smoke(b.node.position + Vector3(randf_range(-0.2, 0.2), 0.7, randf_range(-0.2, 0.2)))
 	if _smoke_wait <= 0.0:
 		_smoke_wait = 0.3
+	if terrain != null and str(terrain.look.drift) != "":
+		_drift_wait -= delta
+		if _drift_wait <= 0.0:
+			_drift_wait = 0.09 if terrain.look.drift == "ash" else 0.5
+			effects.drift(str(terrain.look.drift), Vector3(island.size / 2.0, 0, island.size / 2.0), island.size)
+	_update_shadow()
 	_update_flags(now)
 	_update_big_bars()
 	for f: Node3D in _house_flags.values() + _gifts:
 		f.rotation.y = rig.yaw + sin(now * 2.4 + f.position.x) * 0.16
+
+
+## A huge dark shape on the ground under the mother dragon, wherever she flies.
+func _update_shadow() -> void:
+	var over := Vector3.INF
+	var turn := 0.0
+	for look: UnitsView.Look in units.looks.values():
+		if look.kind == units._mother and not look.down:
+			over = look.at
+			turn = look.facing
+	if over == Vector3.INF:
+		if _shadow != null:
+			_shadow.visible = false
+		return
+	if _shadow == null:
+		_shadow = MeshInstance3D.new()
+		_shadow.mesh = Models.get_mesh("mother")
+		var dark := MeshKit.glow(Color("1a1020"), 0.34)
+		dark.no_depth_test = true
+		dark.render_priority = -1
+		_shadow.material_override = dark
+		_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_shadow)
+	_shadow.visible = true
+	_shadow.position = Vector3(over.x, terrain.ground(over.x, over.z) + 0.08, over.z)
+	_shadow.basis = Basis(Vector3.UP, -turn).scaled(Vector3(1.0, 0.002, 1.0))
 
 
 ## Up between waves. Down in a fight, but it still lifts for your own people.
@@ -654,7 +746,9 @@ func _update_big_bars() -> void:
 			_big_bars[id].queue_free()
 			_big_bars.erase(id)
 	for look: UnitsView.Look in units.looks.values():
-		var big := float(GameData.all().units[GameData.all().units.keys()[look.kind]].get("big", 0.75 if units._flies[look.kind] else 0.0))
+		var big := float(GameData.all().units[GameData.all().units.keys()[look.kind]].get("big", 0.75 if units._flies[look.kind] else 0.0)) if int(look.kind) != units._mother or meta.get("mother", false) else 0.0
+		if meta.trip.get("kind", "") == "home":  # nobody gets hurt here
+			big = 0.0
 		if big == 0.0:
 			continue
 		if not _big_bars.has(look.id):

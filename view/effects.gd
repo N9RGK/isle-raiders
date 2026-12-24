@@ -35,6 +35,10 @@ func _ready() -> void:
 	for i in 4:
 		k.ball(0.075 - i * 0.015, Vector3(-0.15 - i * 0.09, 0, 0), Palette.EMBER if i % 2 else Palette.GOLD, Vector3.ONE, 6)
 	_shots["fireball"] = k.build()
+	k = MeshKit.new()
+	k.cone(0.02, 0.02, 0.7, Vector3.ZERO, Palette.WOOD_DARK, 6, Vector3(0, 0, -PI / 2))
+	k.cone(0.055, 0.0, 0.18, Vector3(0.42, 0, 0), Palette.STEEL, 4, Vector3(0, 0, -PI / 2))
+	_shots["harpoon"] = k.build()
 	var ball := SphereMesh.new()
 	ball.radial_segments = 8
 	ball.rings = 4
@@ -215,6 +219,55 @@ func foom(from: Vector3, at: Vector3, radius: float, seconds: float) -> void:
 			_spawn(_puff, _material(Palette.EMBER if randf() < 0.65 else Palette.GOLD), 0.5, func(node: Node3D, t: float) -> void:
 				node.position = spot + Vector3(0, t * tall, 0)
 				node.scale = Vector3(0.16, 0.3, 0.16) * maxf(0.01, 1.0 - t)))
+
+
+## Ground that is about to burn glows brighter and brighter, then fire runs along it. path: points on the ground from one end to the other.
+func strip(path: PackedVector3Array, wide: float, wait: float, seconds: float) -> void:
+	var bright := _material(Color(Color("ff5a1f"), 0.62))
+	for i in path.size():
+		var at := path[i] + Vector3(0, 0.05, 0)
+		_spawn(_puff, bright, wait, func(node: Node3D, t: float) -> void:
+			var beat := 1.0 + sin(t * wait * 9.0) * 0.08
+			node.position = at
+			node.scale = Vector3(wide * 2.0 * beat, 0.05, wide * 2.0 * beat) * smoothstep(0.0, 0.25, t + 0.02))
+	for i in path.size():
+		var at := path[i]
+		var when := wait + i * 0.05
+		get_tree().create_timer(when).timeout.connect(func() -> void:
+			puff(at + Vector3(0, 0.25, 0), Palette.EMBER, 6, 0.24)
+			puff(at + Vector3(0, 0.2, 0), Palette.GOLD, 4, 0.18))
+		for n in int(seconds * 3.0):
+			get_tree().create_timer(when + n / 3.0).timeout.connect(func() -> void:
+				var spot := at + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5)) * wide * 1.5
+				var tall := randf_range(0.5, 1.0)
+				_spawn(_puff, _material(Palette.EMBER if randf() < 0.65 else Palette.GOLD), 0.6, func(node: Node3D, t: float) -> void:
+					node.position = spot + Vector3(0, t * tall, 0)
+					node.scale = Vector3(0.24, 0.42, 0.24) * maxf(0.01, 1.0 - t)))
+
+
+## Fire out of a mouth, down to the ground, for as long as she flies along.
+func breath(from: Callable, seconds: float) -> void:
+	for i in int(seconds * 22.0):
+		get_tree().create_timer(i / 22.0).timeout.connect(func() -> void:
+			var mouth: Array = from.call()  # [mouth, ground below and ahead]
+			if mouth.is_empty():
+				return
+			var wide := Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
+			_spawn(_puff, _material(Palette.EMBER if i % 3 else Palette.GOLD), 0.38, func(node: Node3D, t: float) -> void:
+				node.position = mouth[0].lerp(mouth[1] + wide, t)
+				node.scale = Vector3.ONE * (0.16 + t * 0.55)))
+
+
+## Ash or smoke in the air, all the time.
+func drift(kind: String, middle: Vector3, size: float) -> void:
+	var at := middle + Vector3(randf_range(-0.7, 0.7) * size, randf_range(0.5, 4.5), randf_range(-0.7, 0.7) * size)
+	var ember := kind == "ash" and randf() < 0.3
+	var color := Palette.EMBER if ember else (Color("b9adb0") if kind == "ash" else Color(Palette.INK, 0.3))
+	var big := randf_range(0.03, 0.06) if kind == "ash" else randf_range(0.3, 0.6)
+	var way := Vector3(randf_range(0.5, 1.2), (randf_range(0.5, 1.4) if ember or kind == "smoke" else randf_range(-1.4, -0.6)), randf_range(-0.3, 0.3))
+	_spawn(_puff, _material(color), 3.0, func(node: Node3D, t: float) -> void:
+		node.position = at + way * t + Vector3(sin(t * 7.0) * 0.12, 0, 0)
+		node.scale = Vector3.ONE * maxf(0.001, big * sin(t * PI)))
 
 
 func boom(at: Vector3) -> void:

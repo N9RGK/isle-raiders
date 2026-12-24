@@ -7,7 +7,6 @@ signal gear_picked(item: String)
 signal repair_picked
 signal sell_picked
 signal claim_picked
-signal train_picked(squad_id: int)
 signal closed
 
 var tile := -1
@@ -110,13 +109,6 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 	if mend > 0:
 		_small_offer("Repair   %d supplies" % mend, "Good as new" if supplies >= mend else "Mends as much as you can pay for", supplies > 0,
 			"Fixes damage right away. It costs twice as much in the middle of a fight.", func() -> void: repair_picked.emit(), "pic_heart")
-	if spec.get("trains", "") == "dragon":
-		var price := int(GameData.all().rules.dragon_cost)
-		for s: Dictionary in squads:
-			if s.kind != "dragon":
-				var id := int(s.id)
-				_small_offer("%s: ride a dragon!" % GameData.all().units[s.kind].name, "%d supplies" % price, supplies >= price,
-					"This squad becomes a dragon and its rider.\nPick it, then tap where it should FOOM.", func() -> void: train_picked.emit(id), "dragon")
 	if spec.family == "forge":
 		_show_gear(me, supplies)
 	if spec.family != "house" and not spec.get("home", false):
@@ -128,7 +120,7 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 			_small_offer("Sell", "+%d supplies%s" % [back, " for " + builder if builder != "" else ""], true, "Half of what it cost goes back to whoever built it, less if it is damaged.", func() -> void:
 				_sure = true
 				show_for(same, me, squads))
-	if spec.family != "forge" and not spec.get("home", false) and spec.upgrades.is_empty() and not spec.has("trains"):
+	if spec.family != "forge" and not spec.get("home", false) and spec.upgrades.is_empty():
 		_about.text += " Fully upgraded."
 
 

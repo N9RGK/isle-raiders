@@ -14,8 +14,6 @@ signal panel_closed
 signal repair(tile: int)
 signal sell(tile: int)
 signal claim(tile: int)
-signal train(squad_id: int)
-signal dismount(squad_id: int)
 signal leave
 signal sail_home
 signal card(id: String)
@@ -30,7 +28,6 @@ var _go: Button
 var _recruit: Button
 var _reinforce: Button
 var _reinforce_id := -1
-var _dismount: Button
 var _rescues := VBoxContainer.new()
 var _rescue_shown := ""
 var _end_more: Button
@@ -177,11 +174,6 @@ func _make_bottom() -> void:
 	_reinforce.add_theme_font_size_override("font_size", 20)
 	_reinforce.tooltip_text = "Fill this squad up again, one supply for each soldier."
 	army.add_child(_reinforce)
-	_dismount = UiKit.button("Trade for\ntroops", func() -> void: dismount.emit(_reinforce_id))
-	_dismount.custom_minimum_size = Vector2(112, 112)
-	_dismount.add_theme_font_size_override("font_size", 20)
-	_dismount.tooltip_text = "Send the dragon home and get a full squad of soldiers instead. Free."
-	army.add_child(_dismount)
 	_corner(Control.PRESET_BOTTOM_LEFT, army)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 8)
@@ -214,7 +206,6 @@ func _make_bottom() -> void:
 	panel.repair_picked.connect(func() -> void: repair.emit(panel.tile))
 	panel.sell_picked.connect(func() -> void: sell.emit(panel.tile))
 	panel.claim_picked.connect(func() -> void: claim.emit(panel.tile))
-	panel.train_picked.connect(func(id: int) -> void: train.emit(id))
 	panel.closed.connect(func() -> void: panel_closed.emit())
 	_tip.add_theme_stylebox_override("normal", UiKit._box(Palette.INK, 8, 12, 6))
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -359,7 +350,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			_go.text = "Bring them on" + ("  +%d" % int(meta.early) if int(meta.early) > 0 else "")
 		"fight":
 			_wave.text = "Wave " + count
-			_sub.text = "Protect the houses"
+			_sub.text = "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Protect the houses"
 		_:
 			_wave.text = "Wave " + count
 			_sub.text = ""
@@ -497,14 +488,10 @@ func _show_reinforce(meta: Dictionary, selected: int) -> void:
 		if int(p.id) == _my_id:
 			purse = int(p.supplies)
 	_reinforce.visible = false
-	_dismount.visible = false
 	var fallen: Array = []
 	for s: Dictionary in meta.squads:
 		var missing := int(s.max) - int(s.count)
 		var each := int(s.each)
-		if int(s.id) == selected and s.kind == "dragon" and int(s.count) > 0 and not over:
-			_reinforce_id = selected
-			_dismount.visible = true
 		if int(s.id) == selected and missing > 0 and not over:
 			_reinforce_id = selected
 			_reinforce.visible = true
@@ -555,9 +542,12 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 			_cards[id] = made
 		var card: Button = _cards[id]
 		if s.kind == "dragon":
-			card.text = "Fallen" if int(s.count) == 0 else ("Dragon  %d" % int(s.wait) if int(s.wait) > 0 else "FOOM ready")
+			var called := str(s.get("dragon", "")) if str(s.get("dragon", "")) != "" else "Dragon"
+			card.text = called + ("\nFallen" if int(s.count) == 0 else ("\nFOOM in %d" % int(s.wait) if int(s.wait) > 0 else "\nFOOM ready"))
 		else:
 			card.text = "%s  %d%s" % [str(s.leader) if str(s.leader) != "" else str(GameData.all().units[s.kind].name), int(s.count), "\nLevel %d" % int(s.level) if int(s.level) > 1 else ""] if int(s.count) > 0 else "Fallen"
+		if s.get("netted", false):
+			card.text = "In a net!\nSend help"
 		var look := UiKit.color_card(Palette.player(tint), id == selected)
 		for state: String in ["normal", "hover", "pressed"]:
 			card.add_theme_stylebox_override(state, look)
@@ -622,7 +612,7 @@ func finish(won: bool, wave: int, perfect: bool, players: Array) -> void:
 
 ## The end of an expedition: what you bring home.
 func finish_trip(won: bool, trip: Dictionary, said: Array[Dictionary]) -> void:
-	_end_title.text = ("The last battle is won!" if trip.get("last", false) else "You saved %s!" % str(trip.title) if trip.kind != "attack" else "The hall stands!") if won \
+	_end_title.text = ("The last battle is won!" if trip.get("last", false) else "You won: %s!" % str(trip.title) if trip.kind == "quest" else "You saved %s!" % str(trip.title) if trip.kind != "attack" else "The hall stands!") if won \
 		else ("The raiders took it" if trip.kind != "attack" else "The hall fell")
 	_end_text.text = "You bring home:" if won else ("You still bring home a small prize:" if not said.is_empty() else "You can try it again any time.")
 	for c in _end_prizes.get_children():

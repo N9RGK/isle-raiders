@@ -1,4 +1,4 @@
-# Network protocol, version 15
+# Network protocol, version 16
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
@@ -6,21 +6,21 @@ The first byte of each payload is its type. JSON is UTF-8. Numbers are little-en
 | Type | From | Body |
 |---|---|---|
 | 1 HELLO | guest | `{name, color, device, perks}` right after joining; color is a wish, -1 for any; device is a random id kept by the browser, so a kicked player is known again; perks are checked by `CoreSim._fair_perks` |
-| 2 FULL | host | `{island: {size, seed, level[], ramp[]}}` to a newcomer, or to all for a new island |
+| 2 FULL | host | `{island: {size, seed, level[], ramp[], look?}}` (`look`: a name in `data/looks.json`) to a newcomer, or to all for a new island |
 | 3 META | host | `CoreSim.meta()`, whenever it changes |
 | 4 SNAP | host | snapshot, 10 a second |
 | 5 EVENTS | host | `{list: [{e, ...}]}` after the snapshot of the same tick |
-| 6 CMD | guest | `{c: "move", squad, tile}`, `{c: "build", kind, tile}`, `{c: "sheep", tile}`, `{c: "recruit"}`, `{c: "reinforce", squad}`, `{c: "vote", for: "stay" or "sail"}`, `{c: "repair", tile}`, `{c: "train", squad}`, `{c: "sell", tile}`, `{c: "claim", tile}`, `{c: "dismount", squad}`, `{c: "upgrade", tile, kind}`, `{c: "gear", item}`, `{c: "color", color}`, `{c: "pause"}` (stops or restarts, anyone may), `{c: "card", card}`, `{c: "next_wave"}` |
+| 6 CMD | guest | `{c: "move", squad, tile}`, `{c: "build", kind, tile}`, `{c: "sheep", tile}`, `{c: "recruit"}`, `{c: "reinforce", squad}`, `{c: "vote", for: "stay" or "sail"}`, `{c: "repair", tile}`, `{c: "sell", tile}`, `{c: "claim", tile}`, `{c: "upgrade", tile, kind}`, `{c: "gear", item}`, `{c: "color", color}`, `{c: "pause"}` (stops or restarts, anyone may), `{c: "card", card}`, `{c: "next_wave"}` |
 | 7 NOTICE | host | `{text}` why a command was refused |
 | 8 BYE | host | `{text}` to someone kicked, or back too soon; the relay's own `kick` follows |
 
 **Snapshot:** tick u32, unit count u16, then per unit (12 bytes): id u16, kind u8 (place in `data/units.json`), squad u8
 (place in `meta.squads`, 255 for none), x u16, y u16 (1/2048 tile), health u8 (255 is full), flags u8 (1 moving,
-2 fighting, 4 leads a named squad), facing u16 (65535 is a full turn). Then boat count u8, and per boat (10 bytes): id u16, kind u8, crew u8,
+2 fighting, 4 leads a named squad, 8 carries an egg, 16 a dragon on the ground, 32 in a net), facing u16 (65535 is a full turn). Then boat count u8, and per boat (10 bytes): id u16, kind u8, crew u8,
 x i16, y i16 (1/256 tile), facing u16.
 
 Events: `shot` (`k`: rock, arrow, bolt, fire or hex; aimed at a unit `to` or a building `tile`), `beam`
-(`n` is which crystal), and `loot level trained bought downed early sold claimed foom sunk hatched repaired block sheltered swing boom built upgraded geared knock fell boat landed sheep recruit boss called relic found died wave
+(`n` is which crystal), and `loot level trained bought downed early sold claimed foom sunk repaired block sheltered swing boom built upgraded geared knock fell boat landed sheep recruit boss called relic found died gone mother glow roar mother_lands calmed net unnet egg_taken egg_gone egg_back wave
 cleared won lost`.
 
 `meta.paused` stops the clock for everyone; orders still work. While paused the host only sends when something changed.
@@ -29,7 +29,7 @@ cleared won lost`.
 
 `meta.relic` is `none`, `shore` (waiting at `meta.relic_tile`), or `found`. Each player in `meta.players`
 has `gear` (levels by item name, the same for everyone since 0.5.2), `hearts` (Star Hearts to spend), `training` (upgrade cards by id, the same for everyone since 0.7.1), `offer` (up to three cards to
-pick from) `perks` (what they brought from their campaign: `squads`, `picks`, `supplies`, `soldiers`) and `reserve` (their own squads still on the boat, who come ashore with `recruit` for nothing). A squad's `level` grows in battle; one with a `leader` and `sid` belongs to a player's campaign and takes `level`, `deeds` and `beaten` home; `villagers` marks locals
+pick from) `perks` (what they brought from their campaign: `squads`, one of which may have a `dragon` {name, grown} it rides, `picks`, `supplies`, `soldiers`, `sky`, `cloaks`) and `reserve` (their own squads still on the boat, who come ashore with `recruit` for nothing). A squad also has `netted`, `dragon` (its name, or empty) and `size` (a young dragon is small); `meta.mother` is true while the mother dragon fights and `meta.eggs_lost` counts stolen eggs. A squad's `level` grows in battle; one with a `leader` and `sid` belongs to a player's campaign and takes `level`, `deeds` and `beaten` home; `villagers` marks locals
 anyone may lead.
 
 `meta.trip` is `{}` in quickplay. In the campaign: `kind` (`trip`, `attack`, or `visit` for an island someone asked everyone to play), `island`, `title`, `story`, `danger`, `last`. Each player's
@@ -51,8 +51,8 @@ One room for the whole evening; battles use the messages above inside it. All JS
 | Type | From | Body |
 |---|---|---|
 | 20 HI | guest | `{name, color, device, vote, in, trips, spear, hall, map}` on arrival |
-| 21 PARTY | host | `{members: [{id, name, color, vote, in, trips}], choices: [{id, title, about, icon}], phase: "home" or "battle", round, go_in, where}` on every change |
-| 22 SAY | guest | the same as HI without `device`, whenever something changes. `vote` is a choice's id, `stay` ("not now"), or empty for no answer yet. `in` asks to be in the running battle, or to leave it. `hall` is `{seed, buildings, slopes, units}` when asking friends to defend it, and `map` is a `CoreMap.to_dict()` when asking them to play an island I made |
+| 21 PARTY | host | `{members: [{id, name, color, vote, in, trips, quest}], choices: [{id, title, about, icon}], phase: "home" or "battle", round, go_in, where}` on every change |
+| 22 SAY | guest | the same as HI without `device`, whenever something changes. `vote` is a choice's id, `stay` ("not now"), or empty for no answer yet. `in` asks to be in the running battle, or to leave it. `hall` is `{seed, buildings, slopes, quest, units}` when asking friends to defend it, and `map` is a `CoreMap.to_dict()` when asking them to play an island I made |
 | 23 MORE | guest | `{}` more time, please. Anyone may ask while the countdown runs |
 | 24 GO | guest | `{}` stop waiting for answers. Only from someone who is going |
 
