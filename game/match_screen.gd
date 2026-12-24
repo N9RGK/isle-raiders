@@ -175,7 +175,12 @@ func _on_events(list: Array) -> void:
 					if int(p.id) == int(e.by):
 						hud.toast(("%s! %s" % [what.name, what.blurb]) if _meta.players.size() == 1 else "%s picked %s for the whole team!" % ["You" if int(p.id) == session.my_id else str(p.name), str(what.name).to_lower()], 3.5)
 			"hatched": hud.banner("A dragon rider joins the fight!")
-			"cleared": hud.banner("%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
+			"cleared":
+				hud.banner("%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
+				if str(_meta.get("boss_next", "")) != "":
+					hud.toast("Something big is rowing this way: %s!" % str(_meta.boss_next).replace("The ", "the "), 8.0)
+			"boss":
+				hud.banner("%s is here!" % str(GameData.all().units[e.kind].boss))
 
 
 func _building_at(tile: int) -> Dictionary:

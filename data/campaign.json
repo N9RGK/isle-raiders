@@ -18,19 +18,21 @@
   },
   "everyday": {"cottage": 10, "tower": 8, "wall": 3, "gatehouse": 6},
   "trip_waves": {
-    "normal": [[1, 2, 3, 4], [2, 3, 4, 5, 6], [3, 4, 5, 6, 7]],
-    "scary": [[3, 4, 5, 6, 7], [4, 5, 6, 7, 8, 9], [5, 6, 7, 8, 9, 10]],
-    "last": [[4, 6, 7, 8, 9, 10, 11, 12]]
+    "normal": [[1, 1, 2, 2, 3, 3, 4, 3, 4, 4], [1, 2, 3, 3, 4, 4, 5, 5, 5, 6], [2, 3, 4, 4, 5, 5, 6, 6, 7, 7]],
+    "scary": [[2, 2, 3, 4, 4, 5, 5, 6, 6, 6], [2, 3, 4, 5, 5, 6, 6, 7, 7, 8], [3, 4, 5, 6, 6, 7, 7, 8, 8, 9]],
+    "last": [[3, 4, 5, 6, 6, 7, 8, 8, 9, 10]]
   },
+  "boss_power": {"normal": [0.5, 0.7, 0.9], "scary": [0.8, 1.0, 1.2], "last": [1.2]},
   "trip_scale": {"normal": 1.0, "scary": 1.25, "last": 1.0},
-  "attack_waves": [[1, 2, 3], [2, 3, 4, 5]],
+  "attack_waves": [[1, 1, 2, 3, 3, 4], [1, 2, 3, 3, 4, 5, 5, 6]],
+  "attack_bosses": [{"6": "captain"}, {"4": "rat_king", "8": "giant"}],
   "islands": {
-    "village": {"title": "Spear village", "story": "A small village is about to be raided. Its spearmen will fight beside you.", "unit": "spear", "villagers": "spear"},
-    "cove": {"title": "Smugglers' cove", "story": "There is gold hidden all over this island.", "gold": 15},
-    "shrine": {"title": "Star shrine", "story": "Keep the shrine safe, and it gives you one more Star Heart.", "hearts": 1},
-    "farms": {"title": "Hill farms", "story": "The farmers pack you extra supplies for the fight.", "supplies": 6}
+    "village": {"bosses": {"5": "rat_king", "10": "captain"}, "title": "Spear village", "story": "A small village is about to be raided. Its spearmen will fight beside you.", "unit": "spear", "villagers": "spear"},
+    "cove": {"bosses": {"5": "captain", "10": "giant"}, "title": "Smugglers' cove", "story": "There is gold hidden all over this island.", "gold": 15},
+    "shrine": {"bosses": {"6": "witch_queen", "9": "rat_king", "10": "witch_queen"}, "title": "Star shrine", "story": "Keep the shrine safe, and it gives you one more Star Heart.", "hearts": 1},
+    "farms": {"bosses": {"4": "rat_king", "8": "captain", "10": "giant"}, "title": "Hill farms", "story": "The farmers pack you extra supplies for the fight.", "supplies": 6}
   },
-  "last": {"title": "The last battle", "story": "Every raider ship there is. Hold out through all eight waves."},
+  "last": {"bosses": {"4": "captain", "7": "rat_king", "9": "witch_queen", "10": "giant"}, "title": "The last battle", "story": "Every raider ship there is, and their king. Hold out through all ten waves."},
   "keepsakes": {
     "spear_banner": {"name": "Spear banner", "blurb": "You know spearmen from the very start.", "needs": "unit:spear", "icon": "spear"},
     "golden_pick": {"name": "Golden pick", "blurb": "Your island starts with a gold mine.", "needs": "main:mine", "icon": "mine1"},

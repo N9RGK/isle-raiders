@@ -1,6 +1,9 @@
 {
   "tick_rate": 20,
-  "quick_waves": 8,
+  "quick_waves": 10,
+  "quick_bosses": {"5": "rat_king", "10": "giant"},
+  "quick_boss_power": 0.7,
+  "boss_growth": 0.8,
   "island_size": 17,
   "houses": 3,
   "large_island_houses": 4,

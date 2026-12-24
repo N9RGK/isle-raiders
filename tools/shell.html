@@ -82,7 +82,7 @@ const Trouble = (() => {
     for (let i = 0; i < p.length; i += 4) sum += (p[i] + p[i + 1] + p[i + 2]) / 3 / 64;
     light.push(Math.round(sum));
     if (light.length > 60) light.shift();
-    if (light.length > 8 && sum > usual + 32) {
+    if (light.length > 8 && sum > usual + 32 && sum > 200) {
       small.height = Math.round(480 * canvas.height / canvas.width);
       small.getContext('2d').drawImage(canvas, 0, 0, 480, small.height);
       report('sudden brightness', small.toDataURL('image/jpeg', 0.7));

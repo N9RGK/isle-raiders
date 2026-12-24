@@ -47,7 +47,17 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"witch": _witch(k)
 			"shield": _shield_raider(k)
 			"brute": _brute(k, 1.0)
-			"captain": _brute(k, 1.5)
+			"captain", "giant": _brute(k, 1.5)
+			"rat_king":
+				_rat(k)
+				k.part(0).cone(0.034, 0.042, 0.022, Vector3(0.062, 0.148, 0), Palette.GOLD, 7)
+				for i in 5:
+					k.cone(0.009, 0.0, 0.028, Vector3(0.062 + cos(i * TAU / 5) * 0.034, 0.17, sin(i * TAU / 5) * 0.034), Palette.GOLD, 4)
+			"witch_queen":
+				_witch(k)
+				k.part(0).cone(0.092, 0.082, 0.03, Vector3(0, 0.42, 0), Palette.GOLD, 9)
+				k.ball(0.05, Vector3(0.05, 0.43, 0.11), Palette.CRYSTAL, Vector3.ONE, 8)
+				k.cone(0.17, 0.09, 0.22, Vector3(-0.03, 0.17, 0), Palette.MAGE.darkened(0.3), 8)
 			"thrower": _thrower(k)
 			"crossbow": _crossbow(k, Vector3.ZERO, 0.0, 1.8)
 			"small_crossbow": _crossbow(k, Vector3.ZERO, 0.0, 1.3)

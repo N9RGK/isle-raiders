@@ -1,4 +1,4 @@
-# Network protocol, version 12
+# Network protocol, version 13
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
@@ -20,10 +20,12 @@ The first byte of each payload is its type. JSON is UTF-8. Numbers are little-en
 x i16, y i16 (1/256 tile), facing u16.
 
 Events: `shot` (`k`: rock, arrow, bolt, fire or hex; aimed at a unit `to` or a building `tile`), `beam`
-(`n` is which crystal), and `loot level trained bought downed early sold claimed foom sunk hatched repaired block sheltered swing boom built upgraded geared knock fell boat landed sheep recruit relic found died wave
+(`n` is which crystal), and `loot level trained bought downed early sold claimed foom sunk hatched repaired block sheltered swing boom built upgraded geared knock fell boat landed sheep recruit boss called relic found died wave
 cleared won lost`.
 
 `meta.paused` stops the clock for everyone; orders still work. While paused the host only sends when something changed.
+
+`meta.boss_next` names the boss of the coming wave, or is empty.
 
 `meta.relic` is `none`, `shore` (waiting at `meta.relic_tile`), or `found`. Each player in `meta.players`
 has `gear` (levels by item name, the same for everyone since 0.5.2), `hearts` (Star Hearts to spend), `training` (upgrade cards by id, the same for everyone since 0.7.1), `offer` (up to three cards to

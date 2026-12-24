@@ -88,6 +88,10 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
   wherever the top of a cliff is more than 7 steps' walk away (`CoreIsland.add_shortcuts`). Home islands keep theirs in the save (`slopes`),
   never under a building.
 - **Every campaign battle pays everyone in it,** however they got there, and Leave after a battle goes to your island, not the menu.
+- **Ten waves with bosses** (2026-12-24: "four is still too short"). Quick games and trips have ten waves; defending a hall has six, then eight. Every
+  battle ends with a boss, most have a mini boss before it, and each island has its own shape (`bosses` in `data/campaign.json`). Harder within
+  a battle and from trip to trip. One boss, not more, for more players: he gets tougher instead (`boss_growth`). The next boss is announced a
+  wave ahead. Checked with bots: a casual player wins normal trips nearly always and the last battle about 3 times in 4.
 - **Corner gaps:** where two buildings touch only at their corners, your own squads slip through (2026-12-23). Raiders do not, so a
   diagonal wall still holds them.
 - **Room above normal:** quickplay and normal trips are comfortable so that scary trips, the last battle and quests can be harder.

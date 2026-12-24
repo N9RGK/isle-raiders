@@ -113,7 +113,7 @@ Today squad levels, upgrade cards and the forge do nearly the same thing, and th
 - **Squad size is not a lasting card,** or squads would grow to hundreds. Lasting growth must feel strong but stay bounded.
 - A helper arrives **in their own boat,** with the squads they equipped at home, and can build basic things.
 
-### Longer battles with a shape (agreed 2026-12-24, not built)
+### Longer battles with a shape (built in 0.9.0, except the mother dragon, who needs the dragon chain)
 
 - **About ten waves** per battle; the first trips have four today, which is too short.
 - Harder within a battle, and harder from trip to trip, as one related progression.

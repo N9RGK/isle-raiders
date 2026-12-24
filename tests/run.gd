@@ -39,6 +39,7 @@ func _init() -> void:
 	_test_lazy_dragon()
 	_test_cards_and_levels()
 	_test_shared_cards()
+	_test_bosses()
 	_test_maps()
 	_test_family_islands()
 	_test_short_ways()
@@ -832,6 +833,46 @@ func _test_family_islands() -> void:
 	ok(int(c.home.gold) == gold + 15 and int(c.home.trips) == 0, "visiting pays a little and uses no trip")
 
 
+func _test_bosses() -> void:
+	var sim := CoreSim.new(GameData.all(), 5, {"waves": [1, 1, 2], "bosses": {"2": "rat_king", "3": "giant"}, "boss_power": 0.5, "trip": {"kind": "trip", "title": "", "story": ""}})
+	sim.add_player(0, "Ann")
+	ok(sim.waves.size() == 3 and sim._boss_of(1) == "" and sim._boss_of(2) == "The Rat King" and sim._boss_of(4) == "", "a boss in its own wave")
+	ok(GameData.all().waves[0].size() == 1, "the wave list itself stays as it was")
+	sim.wave = 1
+	ok(sim.meta().boss_next == "The Rat King", "everyone is told who is coming")
+	sim._start_wave()
+	var king: Array = sim._pending_boats.filter(func(b: Dictionary) -> bool: return b.kind == "rat_king")
+	ok(king.size() == 1 and king[0].count == 1 and king[0].tough < 0.7, "one of him, and gentler early on")
+	var alone: float = king[0].tough
+	sim.wave = 1
+	sim._pending_boats.clear()
+	sim.add_player(1, "Ben")
+	sim.add_player(2, "Cat")
+	sim._start_wave()
+	king = sim._pending_boats.filter(func(b: Dictionary) -> bool: return b.kind == "rat_king")
+	ok(king.size() == 1 and king[0].tough > alone, "still one with three players, but tougher")
+	var boss := sim._add_unit("rat_king", 8.5, 8.5)
+	for i in 20 * 60:
+		sim._step_calls(boss)
+	var rats := sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == "rat").size()
+	ok(rats == int(boss.spec.calls.most), "he calls rats, but there is an end to them: %d" % rats)
+	var giant := sim._add_unit("giant", 4.5, 8.5)
+	var hit := sim._add_unit("guard", 4.8, 8.5)
+	var beside := sim._add_unit("guard", 4.8, 8.9)
+	giant.target = hit
+	giant.wait = 0.0
+	sim._swing(giant)
+	ok(hit.hp < 0.0 and beside.hp < beside.max_hp and beside.hp > hit.hp, "his club catches whoever stands too near")
+	sim.dispose()
+	var book: Dictionary = GameData.all().campaign
+	for choice: String in book.trip_waves:
+		ok(book.boss_power[choice].size() == book.trip_waves[choice].size(), "boss power for every stage of %s" % choice)
+		for list: Array in book.trip_waves[choice]:
+			ok(list.size() == 10, "ten waves")
+	for isle: Dictionary in book.islands.values() + [book.last] + [{"bosses": GameData.all().rules.quick_bosses}] + book.attack_bosses.map(func(b: Dictionary) -> Dictionary: return {"bosses": b}):
+		ok(not isle.bosses.is_empty() and isle.bosses.values().all(func(k: String) -> bool: return GameData.all().units[k].has("boss")), "every battle has a real boss")
+
+
 func _test_lone_witch() -> void:
 	var sim := _sim(5)
 	var guards: CoreSquad = sim.squads[0]
@@ -1259,7 +1300,7 @@ func _test_campaign_battles() -> void:
 	_home_build(c, "tower")
 	var setup := c.trip_setup("normal")
 	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
-	ok(sim.waves.size() == 4 and sim.squads.size() == 1 and sim.squads[0].villagers and sim.squads[0].kind == "spear", "spearmen wait at the village")
+	ok(sim.waves.size() == 10 and sim.squads.size() == 1 and sim.squads[0].villagers and sim.squads[0].kind == "spear", "spearmen wait at the village")
 	sim.add_player(0, "Ann", -1, c.perks())
 	ok(sim.players[0].supplies == 15 and sim.squads_of(0).size() == 2 and sim.squads_of(0)[0].members.size() == 6, "home helps out here")
 	ok(sim.squads[0].owner == -1, "villagers stay villagers")
@@ -1277,7 +1318,7 @@ func _test_campaign_battles() -> void:
 	setup = c.attack_setup()
 	sim = CoreSim.new(GameData.all(), int(setup.seed), setup)
 	sim.add_player(0, "Ann", -1, c.perks())
-	ok(sim.buildings.size() == 4 and sim.houses_standing() == 1 and sim.waves.size() == 3, "the whole home island is there")
+	ok(sim.buildings.size() == 4 and sim.houses_standing() == 1 and sim.waves.size() == 6, "the whole home island is there")
 	ok(sim.apply(0, {"c": "claim", "tile": int(c.home.buildings[0].tile)}) != "" and sim.apply(0, {"c": "sell", "tile": int(c.home.buildings[1].tile)}) != "", "home is not for sale")
 	sim._start_wave()
 	sim._hurt_building(sim.buildings[int(c.home.buildings[0].tile)], 9999.0)

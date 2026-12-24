@@ -76,8 +76,16 @@ func _build_low_ground() -> void:
 	var n := island.size * FINE + 1
 	var dist := PackedFloat32Array()
 	dist.resize(n * n)
+	# Only tiles beside a shore need measuring. The rest is simply far from it.
+	var by_shore := {}
+	for t in island.level.size():
+		by_shore[t] = _touches(t, island.level[t] > 0)
 	for j in n:
 		for i in n:
+			var tile := island.tile_at(float(i) / FINE + 0.0001, float(j) / FINE + 0.0001)
+			if tile >= 0 and not by_shore[tile]:
+				dist[j * n + i] = 1.0 if island.level[tile] > 0 else -1.0
+				continue
 			# A hair inside the tile, so a point on a border belongs to one side only.
 			dist[j * n + i] = _shore_distance(float(i) / FINE + 0.0001, float(j) / FINE + 0.0001)
 	var verts := PackedVector3Array()
@@ -89,6 +97,14 @@ func _build_low_ground() -> void:
 		var shade := rng.randf_range(-0.035, 0.045)
 		var sea := island.level[t] == 0
 		if (sea and not _touches(t, false)) or (not sea and (island.level[t] != 1 or island.ramp[t] >= 0)):
+			continue
+		if not sea and not by_shore[t]:  # flat grass: one square will do
+			var x := float(t % island.size)
+			var z := float(t / island.size)
+			for at: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				verts.append(Vector3(x + at.x, TOP, z + at.y))
+				normals.append(Vector3.UP)
+				colors.append(Palette.GRASS[0].lightened(maxf(0.0, shade)).darkened(maxf(0.0, -shade)))
 			continue
 		for j in FINE:
 			for i in FINE:

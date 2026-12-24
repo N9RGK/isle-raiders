@@ -29,6 +29,7 @@ var dying: Array[Look] = []
 var squad_colors: Array[int] = []  # palette index by squad number
 var _groups := {}
 var _flies: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("flying", false))
+var _sizes: Array = GameData.all().units.values().map(func(s: Dictionary) -> float: return float(s.get("size", 1.0)))
 var _aims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("ranged", false))
 
 
@@ -132,7 +133,7 @@ func _process(delta: float) -> void:
 		look.facing = lerp_angle(look.facing, look.want_facing, smooth * 0.8)
 		var going := Vector2(look.at.x - before.x, look.at.z - before.z).length()
 		look.walk = lerpf(look.walk, 1.0 if look.moving else 0.0, minf(1.0, delta * 10.0))
-		look.phase += going * 26.0
+		look.phase += going * 26.0 / _sizes[look.kind]
 		look.flash = maxf(0.0, look.flash - delta * 5.0)
 		var aims: bool = _aims[look.kind]
 		if aims:
@@ -163,5 +164,5 @@ func _put(look: Look, used: Dictionary, turn: Basis, lift: float) -> void:
 	if i >= ROOM:
 		return
 	used[key] = i + 1
-	node.multimesh.set_instance_transform(i, Transform3D(turn, look.at + Vector3(0, lift, 0)))
+	node.multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * _sizes[look.kind]), look.at + Vector3(0, lift, 0)))
 	node.multimesh.set_instance_custom_data(i, Color(fmod(look.phase, TAU * 2.0), look.walk, look.act, look.flash))

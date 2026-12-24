@@ -19,6 +19,7 @@ var chase: CoreUnit = null  # a witch throwing from out of reach, worth leaving 
 var moving := false
 var fighting := false
 var dead := false
+var call_wait := 0.0  # a boss: seconds until it calls for more
 var fleeing := false  # the last of a squad, running for a house
 var lane_x := 0.0
 var lane_y := 0.0

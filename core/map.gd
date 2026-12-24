@@ -203,21 +203,68 @@ func _open_beaches() -> int:
 	return seen.size()
 
 
-## Land that can't be walked to from the biggest piece.
+## Land that can't be walked to from the biggest piece. Asked very often while fixing, so it is written to be quick:
+## the ways between tiles are looked up once for each shape of the ground.
 func _cut_off(blocked: Dictionary) -> Array:
-	var left := {}
-	for t: int in _land():
-		if not blocked.has(t):
-			left[t] = true
-	var all := left.keys()
-	var biggest := {}
-	while left.size() > biggest.size():
-		var piece := island.reachable_from(left.keys()[0], blocked)
-		for t: int in piece:
-			left.erase(t)
-		if piece.size() > biggest.size():
-			biggest = piece
-	return all.filter(func(t: int) -> bool: return not biggest.has(t))
+	var ways := _ways()
+	var piece := PackedInt32Array()
+	piece.resize(ways.size())  # 0: not seen yet
+	var sizes: Array[int] = [0]
+	for start in ways.size():
+		if piece[start] != 0 or island.level[start] == 0 or blocked.has(start):
+			continue
+		var number := sizes.size()
+		var queue := PackedInt32Array([start])
+		piece[start] = number
+		var head := 0
+		while head < queue.size():
+			for to: int in ways[queue[head]]:
+				if piece[to] == 0 and not blocked.has(to):
+					piece[to] = number
+					queue.append(to)
+			head += 1
+		sizes.append(queue.size())
+	if sizes.size() <= 2:
+		return []
+	var biggest := sizes.find(sizes.max())
+	var out: Array = []
+	for t in piece.size():
+		if piece[t] != 0 and piece[t] != biggest:
+			out.append(t)
+	return out
+
+
+var _known_ways: Array = []
+var _known_level := PackedInt32Array()
+var _known_ramp := PackedInt32Array()
+
+
+## tile -> the tiles one step away. Only what changed since last time is worked out again.
+func _ways() -> Array:
+	var n := island.level.size()
+	var stale := {}
+	if _known_ways.size() != n:
+		_known_ways.resize(n)
+		for t in n:
+			stale[t] = true
+	elif _known_level != island.level or _known_ramp != island.ramp:
+		for t in n:
+			if _known_level[t] != island.level[t] or _known_ramp[t] != island.ramp[t]:
+				stale[t] = true
+				for dir in 4:
+					var b := island.step_tile(t, dir)
+					if b >= 0:
+						stale[b] = true
+	for t: int in stale:
+		var list := PackedInt32Array()
+		for dir in 4:
+			if island.can_step(t, dir):
+				list.append(island.step_tile(t, dir))
+		_known_ways[t] = list
+	if not stale.is_empty():
+		_known_level = island.level.duplicate()
+		_known_ramp = island.ramp.duplicate()
+	return _known_ways
 
 
 ## Houses that shut a way for everyone, taken in the order they were built.
@@ -332,13 +379,15 @@ func _join_pieces() -> void:
 
 ## Slopes up to every hill. A cliff that has no room for one comes down a level.
 func _make_ways_up(rng: CoreRng) -> void:
+	var no_good := {}  # spots that were tried since the ground last changed
 	for i in 60:
 		var piece := _pieces()
 		var lost := _cut_off({})
 		if lost.is_empty():
 			break
-		if _slope_that_joins(piece, lost.size(), rng) or _slope_that_shuts(piece, lost):
+		if _slope_that_joins(piece, lost.size(), rng, no_good) or _slope_that_shuts(piece, lost):
 			continue
+		no_good.clear()
 		var highest: int = lost.map(func(t: int) -> int: return island.level[t]).max()
 		for t: int in lost:
 			if highest > 1 and island.level[t] == highest:
@@ -365,9 +414,9 @@ func _pieces() -> Dictionary:
 	return out
 
 
-func _slope_that_joins(piece: Dictionary, lost: int, rng: CoreRng) -> bool:
-	var spots := island._ramp_spots().filter(func(s: Array) -> bool: return not houses.has(s[0]) and piece[s[0]] != piece[island.step_tile(s[0], s[1])])
-	for tries in 12:
+func _slope_that_joins(piece: Dictionary, lost: int, rng: CoreRng, no_good: Dictionary) -> bool:
+	var spots := island._ramp_spots().filter(func(s: Array) -> bool: return not no_good.has(s[0] * 4 + s[1]) and not houses.has(s[0]) and piece[s[0]] != piece[island.step_tile(s[0], s[1])])
+	for tries in 6:
 		if spots.is_empty():
 			return false
 		var spot: Array = spots.pop_at(rng.below(spots.size()))
@@ -375,6 +424,7 @@ func _slope_that_joins(piece: Dictionary, lost: int, rng: CoreRng) -> bool:
 		if _cut_off({}).size() < lost:
 			return true
 		island.ramp[spot[0]] = -1
+		no_good[spot[0] * 4 + spot[1]] = true
 	return false
 
 
@@ -399,7 +449,7 @@ func _add_houses(wanted: int, rng: CoreRng) -> void:
 	for l: Array in island.landings:
 		beach[l[0]] = true
 	for i in 500:
-		if houses.size() >= wanted:
+		if houses.size() >= wanted or (i > 300 and not houses.is_empty()):  # a crowded island makes do with fewer
 			return
 		var t := rng.below(island.level.size())
 		if island.level[t] == 0 or island.ramp[t] >= 0 or t == villager_tile or (i < 350 and beach.has(t)):
@@ -407,8 +457,13 @@ func _add_houses(wanted: int, rng: CoreRng) -> void:
 		var gap := 4 if i < 150 else (3 if i < 300 else 1)
 		if houses.any(func(h: int) -> bool: return absi(h % island.size - t % island.size) + absi(h / island.size - t / island.size) < gap):
 			continue
+		var standing := {t: true}  # the others are known to be fine, so one look with this one added is enough
+		for h: int in houses:
+			standing[h] = true
+		if not _cut_off(standing).is_empty():
+			continue
 		houses.append(t)
-		if not _houses_in_the_way().is_empty() or (beach.has(t) and _open_beaches() < int(book.min_beaches)):
+		if beach.has(t) and _open_beaches() < int(book.min_beaches):
 			houses.erase(t)
 
 

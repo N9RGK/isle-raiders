@@ -28,6 +28,9 @@ all in `view/palette.gd`.
 **Adding an enemy:** a line in `data/units.json` and a wave that uses it; a mesh in `view/models.gd`; new behaviour, if
 any, in `CoreSim._step_foe`. Add new units at the end of the file: a unit's position is its number on the network.
 
+**Adding a boss from known parts** needs only data: `boss` (its name), `size` (how much bigger than its mesh), `sweep` (its blow catches everyone this near),
+`calls` (`{kind, every, count, most}`), `ranged`, `arrow_block`, `big` (height of its health bar), and `boat_room` 1. Then name it in some battle's `bosses`.
+
 **Adding a building or upgrade:** an entry in `data/buildings.json`, listed in the `upgrades` of the one before it, and a
 mesh of the same name in `view/models.gd`. The panel, tooltips and rules pick it up. **Adding gear:** `data/gear.json`, plus
 one line in `core/sim.gd` where it takes effect.

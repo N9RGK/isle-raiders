@@ -307,12 +307,18 @@ func _waves_for(choice: String) -> Array:
 	return stages[mini(int(home.trips) / 3, stages.size() - 1)]
 
 
+## Bosses grow along with the waves.
+func _boss_power(choice: String) -> float:
+	var stages: Array = book.boss_power[choice]
+	return float(stages[mini(int(home.trips) / 3, stages.size() - 1)])
+
+
 ## Everything CoreSim needs for an expedition. Raiders depend on the choice and the number of players, how far the campaign has come, never on upgrades.
 ## someone_new: a friend is coming along who has not learned spearmen yet, so it is the village again.
 func trip_setup(choice: String, someone_new := false) -> Dictionary:
 	var where := next_island(choice, someone_new)
 	var isle: Dictionary = book.last if where == "last" else book.islands[where]
-	var out := {"seed": _roll(7) % 900000 + 1, "waves": _waves_for(choice), "scale": book.trip_scale[choice],
+	var out := {"seed": _roll(7) % 900000 + 1, "waves": _waves_for(choice), "scale": book.trip_scale[choice], "bosses": isle.get("bosses", {}), "boss_power": _boss_power(choice),
 		"trip": {"kind": "trip", "island": where, "title": isle.title, "story": isle.story, "danger": choice, "last": where == "last"}}
 	if isle.has("supplies"):
 		out.supplies = int(isle.supplies)
@@ -332,7 +338,7 @@ func _land_on(map: CoreMap, out: Dictionary) -> void:
 
 ## Someone asked everyone to play their own island. It pays a little and never uses up a trip.
 func visit_setup(map: CoreMap) -> Dictionary:
-	var out := {"seed": _roll(19) % 900000 + 1, "waves": _waves_for("normal"), "scale": book.trip_scale.normal,
+	var out := {"seed": _roll(19) % 900000 + 1, "waves": _waves_for("normal"), "scale": book.trip_scale.normal, "bosses": book.islands.village.bosses, "boss_power": _boss_power("normal"),
 		"trip": {"kind": "visit", "island": "map", "title": "", "story": "Can you defend it?", "danger": "normal", "last": false}}
 	_land_on(map, out)
 	return out
@@ -340,7 +346,7 @@ func visit_setup(map: CoreMap) -> Dictionary:
 
 ## Upgrading the hall brings raiders to the home island. Nothing is paid until the fight is won.
 func attack_setup() -> Dictionary:
-	return {"seed": _roll(11) % 900000 + 1, "waves": book.attack_waves[level_of("keep") - 1], "island": island(), "buildings": home.buildings.duplicate(true),
+	return {"seed": _roll(11) % 900000 + 1, "waves": book.attack_waves[level_of("keep") - 1], "bosses": book.attack_bosses[level_of("keep") - 1], "boss_power": book.boss_power.normal[level_of("keep") - 1], "island": island(), "buildings": home.buildings.duplicate(true),
 		"trip": {"kind": "attack", "island": "home", "title": "Defend the hall", "story": "Raiders want this hall. Don't let it fall!", "owner": 0, "danger": "normal", "last": false}}
 
 

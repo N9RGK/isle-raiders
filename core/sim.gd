@@ -54,6 +54,7 @@ var _wave_loot := 0  # supplies already paid out for them
 var trip := {}
 var place := {}  # {name, maker} when someone made this island in the map maker
 var _foe_scale := 1.0
+var _boss_power := 1.0
 var _gift := 0
 var _left := {}  # name -> {supplies, gear, hearts} of players who dropped out, in case they come back
 var _purses := 0
@@ -68,7 +69,7 @@ var _sheep_field_until := 0
 
 ## data: {rules, units, buildings, waves}, parsed from the files in data/.
 ## setup, all optional, for the campaign (made by CoreCampaign): trip, island, size, buildings [{kind, tile}], villagers (a unit
-## kind), villager_tile, place (see CoreMap.setup), waves (which ones, counted from 1), scale (more or fewer raiders), supplies (extra for everyone at the start).
+## kind), bosses ({wave: kind}), boss_power, villager_tile, place (see CoreMap.setup), waves (which ones, counted from 1), scale (more or fewer raiders), supplies (extra for everyone at the start).
 func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	rules = data.rules
 	unit_specs = data.units
@@ -84,6 +85,14 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	_gift = int(setup.get("supplies", 0))
 	if setup.has("waves"):
 		waves = setup.waves.map(func(n: Variant) -> Array: return data.waves[int(n) - 1])
+	# Bosses come after the rest of their wave has landed. {"5": "rat_king"}: in the fifth wave.
+	var bosses: Dictionary = setup.get("bosses", rules.quick_bosses if trip.is_empty() else {})
+	_boss_power = float(setup.get("boss_power", rules.quick_boss_power if trip.is_empty() else 1.0))
+	waves = waves.duplicate()
+	for n: String in bosses:
+		if int(n) <= waves.size():
+			var last_boat: float = waves[int(n) - 1].map(func(g: Dictionary) -> float: return float(g.delay)).max()
+			waves[int(n) - 1] = waves[int(n) - 1] + [{"kind": bosses[n], "count": 1, "delay": last_boat + 6.0}]
 	island = setup.island if setup.has("island") else CoreIsland.generate(int(setup.get("size", rules.island_size)), seed_value)
 	nav = CoreNav.new(island)
 	rng = CoreRng.new(seed_value + 7919)
@@ -1033,17 +1042,29 @@ func _start_wave() -> void:
 	for group: Dictionary in waves[wave - 1 if beyond == 0 else waves.size() - 4 + (beyond - 1) % 4]:
 		var spec: Dictionary = unit_specs[group.kind]
 		var room := int(spec.get("boat_room", 12))
-		var left := maxi(1, roundi(group.count * (scale if room > 1 else scale * 0.4)))  # one captain is plenty for a small crew
+		var boss: bool = spec.has("boss")  # there is one of each, and more players make it tougher instead
+		var left := int(group.count) if boss else maxi(1, roundi(group.count * scale))
+		var tough := maxf(0.3, pow(scale, float(rules.boss_growth)) * _boss_power) if boss else 1.0
 		_wave_foes += left
 		var delay := float(group.delay)
 		while left > 0:  # a boat holds a dozen, or a few big ones; more of them bring more boats
 			var aboard := mini(left, room)
 			left -= aboard
-			_pending_boats.append({"kind": group.kind, "count": aboard, "delay": delay})
+			_pending_boats.append({"kind": group.kind, "count": aboard, "delay": delay, "tough": tough})
 			delay += 1.5
 
 
-func _launch_boat(kind: String, count: int) -> void:
+## The name of the boss in a wave, or "".
+func _boss_of(n: int) -> String:
+	if n < 1 or n > waves.size():
+		return ""
+	for group: Dictionary in waves[n - 1]:
+		if unit_specs[group.kind].has("boss"):
+			return str(unit_specs[group.kind].boss)
+	return ""
+
+
+func _launch_boat(kind: String, count: int, tough := 1.0) -> void:
 	var spots: Array = island.landings.filter(func(l: Array) -> bool:
 		if buildings.has(l[0]):
 			return false
@@ -1059,10 +1080,12 @@ func _launch_boat(kind: String, count: int) -> void:
 	var shore_x := island.center_x(spot[0]) + dx * 1.32
 	var shore_y := island.center_y(spot[0]) + dy * 1.32
 	var bend := (rng.unit() - 0.5) * 6.0
-	boats.append({"id": _new_id(), "kind": kind, "count": count, "tile": spot[0], "t": 0.0, "landed": false,
+	boats.append({"id": _new_id(), "kind": kind, "count": count, "tough": tough, "tile": spot[0], "t": 0.0, "landed": false,
 		"x0": shore_x + dx * 9.0 + dy * bend, "y0": shore_y + dy * 9.0 + dx * bend,
 		"x1": shore_x, "y1": shore_y, "x": 0.0, "y": 0.0, "facing": atan2(-dy, -dx)})
 	_events.append({"e": "boat", "x": shore_x, "y": shore_y})
+	if unit_specs[kind].has("boss"):
+		_events.append({"e": "boss", "kind": kind})
 
 
 func _step_waves() -> void:
@@ -1079,7 +1102,7 @@ func _step_waves() -> void:
 		p.delay -= dt
 		if p.delay <= 0.0 and units.size() < int(rules.most_foes):
 			_pending_boats.erase(p)
-			_launch_boat(p.kind, p.count)
+			_launch_boat(p.kind, p.count, p.tough)
 	for b in boats.duplicate():
 		b.t += dt / float(rules.boat_seconds)
 		var s := clampf(b.t, 0.0, 1.0)
@@ -1089,8 +1112,10 @@ func _step_waves() -> void:
 		if b.t >= 1.0 and not b.landed:
 			b.landed = true
 			for i: int in b.count:
-				_add_unit(b.kind, island.center_x(b.tile) + rng.unit() * 0.7 - 0.35,
+				var foe := _add_unit(b.kind, island.center_x(b.tile) + rng.unit() * 0.7 - 0.35,
 					island.center_y(b.tile) + rng.unit() * 0.7 - 0.35)
+				foe.hp *= float(b.tough)
+				foe.max_hp = foe.hp
 			b.count = 0
 			_events.append({"e": "landed", "x": b.x1, "y": b.y1})
 		if b.t >= 1.6:
@@ -1410,6 +1435,10 @@ func _swing(u: CoreUnit) -> void:
 		u.wait = float(u.spec.cooldown) * (0.85 + rng.unit() * 0.3) / _gear_factor(u, "drums")
 		var damage := float(u.spec.damage) * _forge_boost(u) * _gear_factor(u, "blades")
 		_hurt(u.target, damage, u.squad)
+		if u.spec.has("sweep"):  # a club that catches everyone near the one it was meant for
+			for f in units:
+				if f.home and f != u.target and not f.spec.get("flying", false) and _distance(f, u.target) <= float(u.spec.sweep):
+					_hurt(f, damage * 0.5)
 		if u.squad != null and trained("swing") > 0:
 			for f: CoreUnit in _buckets[island.tile_at(u.target.x, u.target.y)]:
 				if not f.home and f != u.target and _distance(f, u.target) <= float(cards.swing.reach):
@@ -1435,8 +1464,26 @@ func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:
 			_did_well(by, int(u.spec.get("deeds", 1)))
 
 
+## Some bosses call for more of a kind while they live: {kind, every (seconds), count, most (of that kind on the island)}.
+func _step_calls(u: CoreUnit) -> void:
+	var calls: Dictionary = u.spec.calls
+	u.call_wait += dt
+	if u.call_wait < float(calls.every):
+		return
+	u.call_wait = 0.0
+	var there := 0
+	for f in units:
+		there += 1 if f.kind == calls.kind else 0
+	for i in mini(int(calls.count), int(calls.most) - there):
+		if units.size() < int(rules.most_foes):
+			_add_unit(str(calls.kind), u.x, u.y)
+	_events.append({"e": "called", "x": u.x, "y": u.y})
+
+
 func _step_foe(u: CoreUnit) -> void:
 	u.wait -= dt
+	if u.spec.has("calls"):
+		_step_calls(u)
 	u.moving = false
 	u.fighting = false
 	var here := island.tile_at(u.x, u.y)
@@ -1818,7 +1865,7 @@ func _sweep_dead() -> void:
 
 func meta() -> Dictionary:
 	return {
-		"phase": phase, "trip": trip, "place": place, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "next_in": ceili(lull_left),
+		"phase": phase, "trip": trip, "place": place, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "boss_next": _boss_of(wave + 1), "next_in": ceili(lull_left),
 		"squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
 		"early": early_bonus(), "endless": endless, "stay": votes_for("stay"), "sail": votes_for("sail"), "enough": players.size() / 2 + 1,
 		"players": players.values().map(func(p: Dictionary) -> Dictionary:
