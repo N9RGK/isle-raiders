@@ -19,8 +19,8 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
   come from what each player invests in. Upgrades need to branch and go deep, not just add numbers. When rolling a mix, check
   that it supports at least four distinct styles, counting the ones always available from the start; add a test for this.
 
-- **Keepsakes** (the kids' decision). At the end of a playthrough each player picks one thing they earned and keeps it for
-  good; the collection grows over time and becomes that player's personality. One source can offer several forms: a dragon
+- **Keepsakes** (the kids' decision). At the end of a playthrough each player is offered two or three prizes that match what
+  was earned in the run (see Big upgrades) and keeps one for good; the collection grows over time and becomes that player's personality. One source can offer several forms: a dragon
   egg (start with one), a dragon compass (the dragon island is on any future map), dragon lore (dragons stay unlocked). Each
   player chooses alone. A finished island may be saved as a trophy.
   - Keepsakes are the only thing that outlives a playthrough. Store them apart from the home island, with their own version.
