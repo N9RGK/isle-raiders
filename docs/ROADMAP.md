@@ -69,6 +69,8 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 stretch; training ground, birds, island name, more house levels, taking down the ramps an island came with; clearer picked squad, clearer fire arrows from
 towers, alliance list top right; squad faces and names; map sizes; a page older than the server offers to reload.
 
+**New ideas:** a second dragon quest, back on a dragon graveyard island, for an upgrade for your dragon (reuses the crags' look).
+
 **Later, no order yet:** the other big upgrades and scary islands, each as a series; heroes; treasures, sets and seasons; themes; games.julicher.net.
 
 Alongside: the art upgrade, seasons, and **the site's networking library** (step 2 of `docs/porting.md` in julicher-games): games
