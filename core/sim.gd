@@ -107,7 +107,8 @@ func add_player(id: int, player_name: String, wish := -1) -> void:
 		_purses += 1
 	players[id] = {"id": id, "name": short_name, "color": color, "supplies": old.get("supplies", purse),
 		"gear": gear, "hearts": old.get("hearts", 1 if relic == "found" else 0),
-		"score": old.get("score", 0), "house": old.get("house", -1), "house_lost": old.get("house_lost", false)}
+		"score": old.get("score", 0), "house": old.get("house", -1), "house_lost": old.get("house_lost", false),
+		"let_down": old.get("let_down", false)}  # a friend's house fell on their watch
 	_left.erase(short_name)
 	# A squad left behind by someone who dropped out comes first.
 	var given := 0
@@ -226,13 +227,13 @@ func _cmd_claim(player: int, tile: int) -> String:
 	return ""
 
 
-## The score as it stands, with your own house counted in.
+## The score as it stands. Saving your own house raises it; letting a friend's house fall lowers it, once.
 func final_score(p: Dictionary) -> int:
 	var share := 1.0
-	if p.house_lost:
-		share = float(rules.own_house_lost)
-	elif p.house >= 0:
+	if p.house >= 0 and not p.house_lost:
 		share = float(rules.own_house_saved)
+	if p.let_down:
+		share *= float(rules.friend_house_lost)
 	return roundi(p.score * share)
 
 
@@ -1344,14 +1345,27 @@ func _hurt_building(b: CoreBuilding, damage: float) -> void:
 	_events.append({"e": "knock", "tile": b.tile})
 	if b.hp <= 0.0 and buildings.has(b.tile):
 		buildings.erase(b.tile)
+		var owners: Array = []
 		if b.spec.family == "house":
 			houses_lost += 1
-			for p: Dictionary in players.values():
-				if p.house == b.tile:
-					p.house_lost = true
+			owners = _house_falls(b.tile)
 			_lost_this_wave += 1
-		_events.append({"e": "fell", "tile": b.tile, "kind": b.kind})
+		_events.append({"e": "fell", "tile": b.tile, "kind": b.kind, "owners": owners})
 		_buildings_changed()
+
+
+## Everyone who does not live there pays for a friend's lost house, so the whole team guards every flag.
+## With nobody else to pay (playing alone, or all in one house) the owners pay themselves. Returns the owners.
+func _house_falls(tile: int) -> Array:
+	var owners: Array = players.values().filter(func(p: Dictionary) -> bool: return p.house == tile)
+	if owners.is_empty():
+		return []
+	for p: Dictionary in owners:
+		p.house_lost = true
+	var others: Array = players.values().filter(func(p: Dictionary) -> bool: return p.house != tile)
+	for p: Dictionary in (owners if others.is_empty() else others):
+		p.let_down = true
+	return owners.map(func(p: Dictionary) -> int: return p.id)
 
 
 ## Circles the island until told where to go, swoops, breathes fire, and climbs away again.

@@ -1,4 +1,4 @@
-# Network protocol, version 6
+# Network protocol, version 7
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
@@ -25,7 +25,8 @@ cleared won lost`.
 `meta.paused` stops the clock for everyone; orders still work. While paused the host only sends when something changed.
 
 `meta.relic` is `none`, `shore` (waiting at `meta.relic_tile`), or `found`. Each player in `meta.players`
-has `gear` (levels by item name, the same for everyone since 0.5.2) and `hearts` (Star Hearts to spend).
+has `gear` (levels by item name, the same for everyone since 0.5.2), `hearts` (Star Hearts to spend), `house_lost` (their own house fell) and `let_down` (a friend's did, so
+their score is halved). `fell` carries `owners`, the ids of those who lived there.
 
 A squad of kind `dragon` has one flying unit and tile -1. A `move` command to it means "FOOM there"; `wait` in its
 `meta.squads` entry counts down until it may go again.

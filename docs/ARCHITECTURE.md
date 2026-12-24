@@ -36,3 +36,10 @@ one line in `core/sim.gd` where it takes effect.
 - The host's browser tab must stay in front: browsers pause hidden tabs, which pauses the game for everyone.
 - If the host leaves, the match ends. The relay supports handing over; the game does not yet.
 - A dropped guest can rejoin, and takes over the squads left behind, but loses their supplies.
+
+## Problem reports
+
+`tools/shell.html` watches the page: graphics lost, script errors, freezes over 2.5 seconds, sudden brightness (with a
+small picture), and pages that hung. `tools/play.mjs` saves each as a file in `problems/` (not in git). Read those first
+when someone says the game froze. The public site gets no reports. **Open:** on 2026-12-23 Dan saw the screen go very
+bright and hang now and then. Long bot games did not reproduce it, native or in Chrome with software graphics.

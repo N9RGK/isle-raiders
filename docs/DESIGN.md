@@ -68,8 +68,10 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 
 - **It needs risk.** You grow stronger, but the late waves can still beat you, dragons are only in reach of witches when they
   swoop, mending in a fight costs double, and calling a wave early pays extra.
-- **Your own house.** The kids kept saying "my house". Each player flags one, and friends may share the same one: save it for half again the score, lose it and the
-  score is halved. You can switch until the first wave.
+- **Your own house.** The kids kept saying "my house". Each player flags one, and friends may share the same one. Save it for
+  half again the score. If it falls, **everyone else** loses half of theirs, and its owner loses only the bonus (changed
+  2026-12-23, so friends guard each other). Halving happens once, however many fall. With nobody else to pay (playing
+  alone, or everyone in one house) the owners pay. A house nobody flagged costs no one.
 - Score: 100 a wave, 50 more if every house stands.
 - Sell anything you built for half its cost. Only the builder can sell. Houses can't be sold.
 - Gear is shared. Bows help all archers, arrow and crossbow towers; magic helps all mage, crystal and dragon towers and FOOMs.

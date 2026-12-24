@@ -17,6 +17,7 @@ var _phase := ""
 var _first_order := true
 var _hover_at := Vector2.ZERO
 var _hover_wait := 0.0
+var _quiet := 0.0  # seconds since the host last sent anything
 
 
 func _ready() -> void:
@@ -26,6 +27,7 @@ func _ready() -> void:
 	session.island_ready.connect(_on_island)
 	session.meta_changed.connect(_on_meta)
 	session.snapshot.connect(world.show_snapshot)
+	session.snapshot.connect(func(_state: Dictionary) -> void: _quiet = 0.0)
 	session.events.connect(_on_events)
 	session.notice.connect(func(text: String) -> void: hud.toast(text.left(1).to_upper() + text.substr(1)))
 	session.ended.connect(func(why: String) -> void: finished.emit(why))
@@ -103,7 +105,11 @@ func _on_events(list: Array) -> void:
 	sfx.on_events(list)
 	for e: Dictionary in list:
 		match str(e.e):
-			"wave": hud.banner("Wave %d" % int(e.n))
+			"wave":
+				hud.banner("Wave %d" % int(e.n))
+				# Ends up in problem reports from the web page.
+				print("wave %d, %d players, %d squads, %d buildings, %d fps, %d nodes, zoom %.0f" % [int(e.n), _meta.players.size(), _meta.squads.size(),
+					_meta.buildings.size(), Engine.get_frames_per_second(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), world.rig.distance])
 			"relic":
 				hud.banner("Something golden washed ashore!")
 				hud.toast("Send a squad to the golden light")
@@ -120,9 +126,25 @@ func _on_events(list: Array) -> void:
 				for p: Dictionary in _meta.players:
 					if int(p.id) == int(e.by):
 						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
+			"fell": _say_house_fell(e.get("owners", []))
 			"claimed": hud.toast("A house has a new protector")
 			"hatched": hud.banner("A dragon rider joins the fight!")
 			"cleared": hud.banner(("Every house safe!  +%d supplies" if e.safe else "Wave beaten  +%d supplies") % int(e.pay))
+
+
+## owners: ids of the players who lived there.
+func _say_house_fell(owners: Array) -> void:
+	if owners.is_empty():
+		return
+	var ids := owners.map(func(id: Variant) -> int: return int(id))  # numbers arrive as floats over the network
+	var names: Array = _meta.players.filter(func(p: Dictionary) -> bool: return int(p.id) in ids).map(func(p: Dictionary) -> String: return str(p.name))
+	var others: bool = _meta.players.size() > names.size()
+	if session.my_id in ids:
+		hud.banner("Your house fell!")
+		hud.toast("Your friends' scores are cut in half" if others else "Your score is cut in half")
+	else:
+		hud.banner("%s's house fell!" % " and ".join(names))
+		hud.toast("Your score is cut in half. Protect your friends!")
 
 
 func _building_at(tile: int) -> Dictionary:
@@ -137,6 +159,8 @@ func _open_panel(tile: int) -> void:
 	if b.is_empty():
 		_close_panel()
 		return
+	hud.panel.alone = _meta.players.size() == 1
+	hud.panel.friends_here = _meta.players.filter(func(p: Dictionary) -> bool: return int(p.house) == tile and int(p.id) != session.my_id).map(func(p: Dictionary) -> String: return str(p.name))
 	hud.panel.show_for(b, _me(), _meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == session.my_id))
 	var reach := 0.0
 	if GameData.all().buildings[b.kind].has("attack"):
@@ -172,6 +196,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_quiet += delta
+	if _quiet > 2.5 and not session.hosting and not _meta.is_empty() and not _meta.paused:
+		hud.toast("Waiting for the host. Is the game still showing on their screen?")
 	if _hover_wait <= 0.0:
 		return
 	_hover_wait -= delta

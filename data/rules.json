@@ -28,7 +28,7 @@
   "wave_score": 100,
   "safe_wave_score": 50,
   "own_house_saved": 1.5,
-  "own_house_lost": 0.5,
+  "friend_house_lost": 0.5,
   "sheep_cost": 2,
   "max_sheep": 12,
   "high_range_bonus": 0.6,

@@ -113,6 +113,7 @@ func show_island(p_island: CoreIsland, my_id: int) -> void:
 	terrain.setup(island)
 	units.terrain = terrain
 	rig.frame_island(island.size)
+	effects.warm_up(Vector3(island.size / 2.0, 0.1, island.size / 2.0))
 	_make_marks()
 
 

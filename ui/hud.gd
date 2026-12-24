@@ -524,7 +524,11 @@ func finish(won: bool, wave: int, perfect: bool, players: Array) -> void:
 	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.score) > int(b.score))
 	_end_text.text += "\n"
 	for p: Dictionary in ranked:
-		var note := "own house lost, half score" if p.house_lost else ("own house saved, bonus score!" if int(p.house) >= 0 else "no house chosen")
+		var saved: bool = int(p.house) >= 0 and not p.house_lost
+		var note := "own house saved, bonus score!" if saved else ("own house lost" if p.house_lost else "no house chosen")
+		if p.let_down:
+			var alone: bool = not players.any(func(q: Dictionary) -> bool: return not q.house_lost)
+			note = "own house lost, half score" if p.house_lost and alone else note.trim_suffix(", bonus score!") + ", but a friend's fell: half score"
 		_end_text.text += "\n%s   %d   %s" % [str(p.name), int(p.score), note]
 	_end_more.visible = won
 	_end.visible = true

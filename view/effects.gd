@@ -53,7 +53,12 @@ func _material(color: Color) -> StandardMaterial3D:
 	return _materials[color]
 
 
-func _spawn(mesh: Mesh, material: Material, life: float, move: Callable) -> MeshInstance3D:
+const MOST := 420  # past this, new ones are skipped: nobody can see them all, and slow machines choke
+
+
+func _spawn(mesh: Mesh, material: Material, life: float, move: Callable) -> void:
+	if _live.size() >= MOST:
+		return
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.material_override = material
@@ -61,7 +66,6 @@ func _spawn(mesh: Mesh, material: Material, life: float, move: Callable) -> Mesh
 	add_child(node)
 	_live.append({"node": node, "t": 0.0, "life": life, "move": move})
 	move.call(node, 0.0)
-	return node
 
 
 func _process(delta: float) -> void:
@@ -72,6 +76,23 @@ func _process(delta: float) -> void:
 			_live.erase(fx)
 		else:
 			fx.move.call(fx.node, fx.t)
+
+
+## Draws one speck of everything inside the island, where nobody sees it. The first fireball in a fight would
+## otherwise make the browser stop and prepare how to draw it.
+func warm_up(at: Vector3) -> void:
+	var looks: Array[Material] = [_material(Color(Palette.EMBER, 0.75)), _material(Palette.GOLD)]
+	for kind: String in _shots:
+		_speck(_shots[kind], _shot_material(kind), at)
+	for look in looks:
+		_speck(_puff, look, at)
+		_speck(_beam, look, at)
+
+
+func _speck(mesh: Mesh, material: Material, at: Vector3) -> void:
+	_spawn(mesh, material, 1.0, func(node: Node3D, _t: float) -> void:
+		node.position = at
+		node.scale = Vector3.ONE * 0.02)
 
 
 func clear() -> void:
@@ -176,7 +197,7 @@ func foom(from: Vector3, at: Vector3, radius: float, seconds: float) -> void:
 				_spawn(_puff, _material(Palette.EMBER if i % 3 else Palette.GOLD), 0.32, func(node: Node3D, t: float) -> void:
 					node.position = from.lerp(at + Vector3(wide, 0.1, wide), t)
 					node.scale = Vector3.ONE * (0.12 + t * 0.4)))
-	for ring: Array in [[radius, Color(Palette.EMBER, 0.75), 0.5], [radius * 0.75, Palette.GOLD, 0.34], [radius * 0.4, Color.WHITE, 0.2]]:
+	for ring: Array in [[radius, Color(Palette.EMBER, 0.75), 0.5], [radius * 0.75, Palette.GOLD, 0.34], [radius * 0.4, Palette.GOLD.lightened(0.45), 0.2]]:
 		_spawn(_puff, _material(ring[1]), ring[2], func(node: Node3D, t: float) -> void:
 			var r: float = ring[0] * 2.0 * sqrt(t + 0.02)
 			node.position = at + Vector3(0, 0.1, 0)
@@ -193,7 +214,7 @@ func foom(from: Vector3, at: Vector3, radius: float, seconds: float) -> void:
 
 
 func boom(at: Vector3) -> void:
-	for ring: Array in [[1.15, Palette.GOLD, 0.3], [0.8, Color.WHITE, 0.18]]:
+	for ring: Array in [[1.15, Palette.GOLD, 0.3], [0.8, Palette.GOLD.lightened(0.45), 0.18]]:
 		_spawn(_puff, _material(ring[1]), ring[2], func(node: Node3D, t: float) -> void:
 			node.position = at + Vector3(0, 0.1, 0)
 			var r: float = ring[0] * 2.0 * sqrt(t + 0.02)

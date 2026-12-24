@@ -33,7 +33,28 @@ function load(file) {   // read and compress once: the first visitor downloads 1
   return zipped.get(file).body;
 }
 
+// The page tells us here when it froze or the picture went wrong (see Trouble in tools/shell.html).
+const PROBLEMS = path.join(ROOT, '..', '..', 'problems');
+function problem(req, res) {
+  if (req.method !== 'POST') return res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('ok\n');
+  let text = '';
+  req.setEncoding('utf8');
+  req.on('data', d => { text += d; if (text.length > 400000) req.destroy(); });
+  req.on('end', () => {
+    try {
+      const what = JSON.parse(text);
+      fs.mkdirSync(PROBLEMS, { recursive: true });
+      if (fs.readdirSync(PROBLEMS).length < 200) {
+        fs.writeFileSync(path.join(PROBLEMS, `${new Date().toISOString().replace(/[:.]/g, '-')}.json`), JSON.stringify({ from: req.socket.remoteAddress, ...what }, null, 1));
+        console.log(`A problem was saved in the problems folder: ${String(what.what).slice(0, 80).replace(/[^ -~]/g, '')}`);
+      }
+      res.writeHead(204).end();
+    } catch { res.writeHead(400).end(); }
+  });
+}
+
 const server = http.createServer((req, res) => {
+  if (req.url.split('?')[0] === '/problem') return problem(req, res);
   let rel;
   try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).slice(1) || 'index.html'; } catch { rel = '?'; }
   const file = path.join(ROOT, rel);

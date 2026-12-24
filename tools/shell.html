@@ -11,6 +11,8 @@ canvas { display: block; touch-action: none; outline: none; }
 #wait h1 { margin: 0; font-size: 56px; line-height: 1; }
 #track { width: 260px; height: 14px; border-radius: 7px; background: #fbf0df; overflow: hidden; }
 #fill { width: 0; height: 100%; background: #27646f; }
+#oops { position: fixed; inset: 0; display: none; place-content: center; justify-items: center; gap: 16px; text-align: center; padding: 24px; background: #3d3047e0; color: #fbf0df; }
+#oops button { font: inherit; padding: 12px 28px; border: 0; border-radius: 10px; background: #f2b632; color: #3d3047; }
 #wait p { margin: 0; max-width: 34ch; }
 </style>
 $GODOT_HEAD_INCLUDE
@@ -32,6 +34,72 @@ if (window.AudioContext && !('audioWorklet' in AudioContext.prototype)) {
   };
 }
 </script>
+<div id="oops"><p id="why"></p><button id="again">Reload</button></div>
+<script>
+// When something goes wrong: say so on the screen, and on the home server (tools/play.mjs) leave a report in
+// problems/ for whoever fixes it. The public site never gets reports. Nothing here touches the game itself.
+const Trouble = (() => {
+  const lines = [], light = [], home = location.protocol === 'http:';
+  let box = false, usual = 0, sent = 0, last = 0, looked = 0;
+  const small = document.createElement('canvas'), tiny = document.createElement('canvas');
+  small.width = 480; tiny.width = tiny.height = 8;
+  const keep = store => { try { return store(); } catch { return null; } };
+  for (const kind of ['log', 'warn', 'error']) {
+    const real = console[kind].bind(console);
+    console[kind] = (...a) => { lines.push(new Date().toISOString().slice(11, 19) + ' ' + a.join(' ').slice(0, 300)); if (lines.length > 60) lines.shift(); real(...a); };
+  }
+  const facts = what => ({ what, at: new Date().toISOString(), browser: navigator.userAgent, screen: [innerWidth, innerHeight, devicePixelRatio], light: light.slice(-30), lines: lines.slice(-60) });
+  function report(what, picture) {
+    if (!box || sent >= 6) return;
+    sent += 1;
+    fetch('problem', { method: 'POST', body: JSON.stringify({ ...facts(what), picture }) }).catch(() => {});
+  }
+  function show(text) {
+    document.getElementById('why').textContent = text;
+    document.getElementById('oops').style.display = 'grid';
+  }
+  document.getElementById('again').onclick = () => location.reload();
+  document.getElementById('canvas').addEventListener('webglcontextlost', () => {
+    show('The graphics stopped. Reload to get back in. If you started the game, your friends will need a new one.');
+    report('graphics lost');
+  });
+  window.alert = text => { console.error('alert: ' + text); };  // Godot's own message for the same thing
+  addEventListener('error', e => { console.error('error: ' + (e.message || 'loading ' + (e.target && e.target.src))); report('error'); });
+  addEventListener('unhandledrejection', e => { console.error('error: ' + e.reason); report('error'); });
+  addEventListener('pagehide', () => keep(() => localStorage.removeItem('isle-running')));
+  document.addEventListener('visibilitychange', () => { last = 0; });
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (last && now - last > 2500) report('froze for ' + Math.round((now - last) / 1000) + ' seconds');
+    last = now;
+    if (!box || now - looked < 1000) return;
+    looked = now;
+    const canvas = document.getElementById('canvas'), pen = tiny.getContext('2d', { willReadFrequently: true });
+    pen.clearRect(0, 0, 8, 8);
+    pen.drawImage(canvas, 0, 0, 8, 8);
+    const p = pen.getImageData(0, 0, 8, 8).data;
+    let sum = 0;
+    for (let i = 0; i < p.length; i += 4) sum += (p[i] + p[i + 1] + p[i + 2]) / 3 / 64;
+    light.push(Math.round(sum));
+    if (light.length > 60) light.shift();
+    if (light.length > 8 && sum > usual + 32) {
+      small.height = Math.round(480 * canvas.height / canvas.width);
+      small.getContext('2d').drawImage(canvas, 0, 0, 480, small.height);
+      report('sudden brightness', small.toDataURL('image/jpeg', 0.7));
+      usual = sum;
+    }
+    usual = usual ? usual * 0.9 + sum * 0.1 : sum;
+    keep(() => localStorage.setItem('isle-running', JSON.stringify(facts('hung or closed without warning'))));
+  }
+  return { async start() {
+    if (home) box = await fetch('problem').then(r => r.ok, () => false);
+    const before = keep(() => localStorage.getItem('isle-running'));
+    if (box && before) fetch('problem', { method: 'POST', body: before }).catch(() => {});
+    keep(() => localStorage.removeItem('isle-running'));
+    requestAnimationFrame(frame);  // after the game's own loop has begun, so its picture is ready when we look
+  } };
+})();
+</script>
 <script src="$GODOT_URL"></script>
 <script>
 const config = $GODOT_CONFIG;
@@ -42,7 +110,7 @@ if (missing.length) {
 } else {
   new Engine(config).startGame({
     onProgress: (now, total) => { if (total) document.getElementById('fill').style.width = 100 * now / total + '%'; },
-  }).then(() => document.getElementById('wait').remove(), err => {
+  }).then(() => { document.getElementById('wait').remove(); Trouble.start(); }, err => {
     console.error(err);
     say('Could not load the game. Reload the page to try again.');
   });
