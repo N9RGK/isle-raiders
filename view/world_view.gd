@@ -214,12 +214,30 @@ func show_events(list: Array) -> void:
 					target = func() -> Vector3: return terrain.tile_top(int(e.tile)) + Vector3(0, 0.25, 0)
 				var flight := maxf(0.05, float(e.t))
 				var wait := _crew_shoots(island.tile_at(e.x, e.y), target.call()) if float(e.h) > 0.5 else 0.0
+				if e.has("id"):  # a catapult
+					units.act(int(e.id))
+					wait = 0.12
 				if wait > 0.0:  # the throw is seen first; the rock still lands on time
 					var kind := str(e.k)
 					get_tree().create_timer(wait).timeout.connect(func() -> void:
 						effects.shot(kind, from + Vector3(0, 0.25, 0), target, maxf(0.12, flight - wait)))
+					if kind in ["boulder", "comet"]:
+						get_tree().create_timer(flight).timeout.connect(func() -> void: rig.shake(0.05))
 				else:
 					effects.shot(str(e.k), from, target, flight)
+			"aim":
+				var spot := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
+				effects.mark(spot, float(e.r), float(e.wait))
+				var ship := int(e.id)
+				get_tree().create_timer(maxf(0.05, float(e.wait) - 1.5)).timeout.connect(func() -> void:
+					var deck := units.where(ship)
+					if deck != Vector3.INF:
+						effects.shot("great_boulder", deck + Vector3(0, 0.9, 0), func() -> Vector3: return spot, 1.5)
+						get_tree().create_timer(1.5).timeout.connect(func() -> void: rig.shake(0.14)))
+			"ship":  # step back, so nobody has to look for it
+				rig.distance = maxf(rig.distance, 33.0)
+			"burning":
+				effects.burning(Vector3(e.x, terrain.ground(e.x, e.y), e.y), float(e.r), float(e.t))
 			"block":
 				effects.puff(units.where(int(e.to)) + Vector3(0, 0.25, 0), Palette.STEEL, 3, 0.05)
 			"upgraded":
@@ -414,7 +432,7 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 		node.scale = Vector3.ONE * (0.9 if rejoined else 0.01)
 		var pop := create_tween()
 		pop.tween_property(node, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_buildings[t] = {"node": node, "kind": kind, "arms": arms, "dye": _hall_color, "door": node.get_node_or_null("Door"), "bar": bar, "gems": node.get_node("Gems").get_children(), "crew": node.get_node("Crew").get_children(), "flags": node.get_node("Flags").get_children(), "act": 1.0, "next": 0, "busy": {}, "hp": hp}
+		_buildings[t] = {"node": node, "kind": kind, "arm": node.get_node_or_null("Arm"), "aim": node.rotation.y, "fling": 9.0, "arms": arms, "dye": _hall_color, "door": node.get_node_or_null("Door"), "bar": bar, "gems": node.get_node("Gems").get_children(), "crew": node.get_node("Crew").get_children(), "flags": node.get_node("Flags").get_children(), "act": 1.0, "next": 0, "busy": {}, "hp": hp}
 	var b: Dictionary = _buildings[t]
 	b.hp = hp
 	if GameData.all().buildings[kind].has("eggs"):  # a stolen egg is really gone from the nest
@@ -428,6 +446,8 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 ## How tall a building stands, floating stones included.
 static func building_height(kind: String) -> float:
 	var top := Models.get_mesh(kind).get_aabb().end.y
+	if Models.ARMS.has(kind):
+		top += 0.15
 	for c: Array in Models.crew(kind, 5):
 		top = maxf(top, c[1].y + 0.46)
 	for g: Array in Models.GEMS.get(kind, []):
@@ -437,6 +457,11 @@ static func building_height(kind: String) -> float:
 
 ## The next one of a building's crew turns to the target and swings. Returns how long until the shot leaves.
 func _crew_shoots(t: int, target: Vector3) -> float:
+	if _buildings.has(t) and _buildings[t].arm != null and target.x != INF:  # a trebuchet turns, then lets go
+		var way: Vector3 = target - _buildings[t].node.global_position
+		_buildings[t].aim = atan2(-way.z, way.x)
+		_buildings[t].fling = 0.0
+		return 0.42
 	if not _buildings.has(t) or _buildings[t].crew.is_empty() or target.x == INF:
 		return 0.0
 	var b: Dictionary = _buildings[t]
@@ -583,6 +608,14 @@ static func make_building(kind: String, arms := -1, color := -1) -> Node3D:
 		node.add_child(door)
 	body.material_override = MeshKit.matte()
 	node.add_child(body)
+	if Models.ARMS.has(kind):
+		var arm := MeshInstance3D.new()
+		arm.name = "Arm"
+		arm.mesh = Models.get_mesh(kind + ":arm")
+		arm.material_override = MeshKit.matte()
+		arm.position.y = Models.ARMS[kind][0]
+		arm.rotation.z = Models.ARM_REST
+		node.add_child(arm)
 	var flags := Node3D.new()
 	flags.name = "Flags"
 	node.add_child(flags)
@@ -692,6 +725,11 @@ func _process(delta: float) -> void:
 		b.node.rotation.z = b.lift * 0.1
 	_smoke_wait -= delta
 	for b: Dictionary in _buildings.values():
+		if b.arm != null:
+			b.fling += delta
+			b.node.rotation.y = lerp_angle(b.node.rotation.y, b.aim, 1.0 - exp(-delta * 9.0))
+			var up: float = smoothstep(0.14, 0.44, b.fling) if b.fling < 0.9 else 1.0 - smoothstep(0.9, 3.4, b.fling)
+			b.arm.rotation.z = lerpf(Models.ARM_REST, Models.ARM_THROWN, up)
 		for flag: Node3D in b.flags:
 			flag.rotation.y = rig.yaw + sin(now * 2.4 + flag.position.x * 5.0) * 0.18
 		for gem: Node3D in b.gems:

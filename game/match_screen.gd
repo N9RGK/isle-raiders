@@ -175,7 +175,7 @@ func _on_events(list: Array) -> void:
 						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
 			"fell":
 				if GameData.all().buildings[e.kind].family == "house" and not GameData.all().buildings[e.kind].has("eggs") and _meta.trip.get("kind", "") != "attack":
-					hud.banner("A house fell!")
+					hud.banner("A house fell!" if e.kind != "great_workshop" else "The workshop fell!")
 			"sold":
 				if int(e.to) == session.my_id and int(e.by) != session.my_id:
 					for p: Dictionary in _meta.players:
@@ -199,6 +199,8 @@ func _on_events(list: Array) -> void:
 			"calmed":
 				hud.banner("She sees her eggs are safe")
 				hud.toast("The mother dragon stops fighting. You did it!", 8.0)
+			"ship":
+				hud.toast("It throws from out at sea! Build trebuchets, or send archers to the shore. Step out of the red circles", 9.0)
 			"net":
 				for s: Dictionary in _meta.squads:
 					if int(s.id) == int(e.squad) and int(s.owner) == session.my_id:
@@ -208,7 +210,7 @@ func _on_events(list: Array) -> void:
 			"egg_gone":
 				hud.banner("They got away with an egg!")
 			"cleared":
-				hud.banner(("The eggs are safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
+				hud.banner(("The workshop stands!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else ("The eggs are safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
 				if str(_meta.get("boss_next", "")) != "":
 					hud.toast("Next: the mother dragon herself. Get your archers and towers ready!" if str(_meta.boss_next) == "The mother dragon" else "Something big is rowing this way: %s!" % str(_meta.boss_next).replace("The ", "the "), 8.0)
 			"boss":
@@ -231,7 +233,7 @@ func _open_panel(tile: int) -> void:
 	for p: Dictionary in _meta.players:
 		if int(p.id) == int(b.owner) and int(p.id) != session.my_id:
 			hud.panel.builder = str(p.name)
-	hud.panel.show_for(b, _me(), _meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == session.my_id))
+	hud.panel.show_for(b, _me(), _meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == session.my_id), _meta.get("siege", false))
 	var reach := 0.0
 	if GameData.all().buildings[b.kind].has("attack"):
 		_sync_rules()
@@ -286,7 +288,7 @@ func _process(delta: float) -> void:
 	if not b.is_empty() and int(b.tile) != hud.panel.tile:
 		var spec: Dictionary = GameData.all().buildings[b.kind]
 		var more := "Tap to buy gear" if spec.family == "forge" else "Tap to upgrade"
-		if spec.family != "forge" and BuildingPanel.open_upgrades(b.kind, int(_me().get("hearts", 0))).is_empty():
+		if spec.family != "forge" and BuildingPanel.open_upgrades(b.kind, int(_me().get("hearts", 0)), _meta.get("siege", false)).is_empty():
 			more = "Fully upgraded" if spec.upgrades.is_empty() else ""
 		hud.point_out(("%s\n%s\n%s" % [spec.name, UiKit._wrap(spec.blurb), more]).strip_edges(), _hover_at)
 

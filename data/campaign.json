@@ -47,7 +47,7 @@
   "nest_back": 24,
   "quests": {
     "dragon": {
-      "from_trip": 1,
+      "from_trip": 1, "name": "Dragon quest", "icon": "egg", "last_icon": "mother",
       "islands": [
         {"island": "burned", "look": "burned", "title": "The burned village", "story": "Something huge burned this village. Now hunters are landing. Watch the sky!",
          "about": "What is burning islands?", "gold": 40, "hearts": 1, "gives": "sky", "scale": 1.1, "fierce": 1.3, "boss_power": 1.0,
@@ -96,10 +96,29 @@
           [{"kind": "hunter", "count": 12, "delay": 0}, {"kind": "trapper", "count": 4, "delay": 5}, {"kind": "thief", "count": 6, "delay": 9}],
           [{"kind": "hunter", "count": 8, "delay": 0}, {"kind": "trapper", "count": 3, "delay": 16}, {"kind": "hunter", "count": 9, "delay": 30}, {"kind": "thief", "count": 5, "delay": 34}, {"kind": "trapper", "count": 4, "delay": 46}]]}
       ]
+    },
+    "siege": {"from_trip": 2, "name": "Siege quest", "icon": "trebuchet", "islands": [
+        {"island": "quarry", "look": "quarry", "title": "The siege engineer", "story": "Raiders want her machines! Keep the workshop standing. You can build trebuchets here.",
+         "about": "Somebody is throwing rocks. Big ones.", "gold": 60, "hearts": 2, "gives": "siege", "scale": 1.1, "fierce": 1.35, "boss_power": 0.88, "supplies": 6,
+         "homes": {"kind": "great_workshop", "count": 1, "middle": true}, "siege": true, "extras": ["trebuchet"], "bosses": {"5": "great_ram", "10": "siege_ship"},
+         "waves": [
+          [{"kind": "raider", "count": 8, "delay": 0}],
+          [{"kind": "raider", "count": 7, "delay": 0}, {"kind": "sapper", "count": 3, "delay": 5}],
+          [{"kind": "ram", "count": 2, "delay": 0}, {"kind": "raider", "count": 8, "delay": 4}],
+          [{"kind": "firepot", "count": 4, "delay": 0}, {"kind": "raider", "count": 9, "delay": 4}, {"kind": "sapper", "count": 3, "delay": 9}],
+          [{"kind": "ram", "count": 2, "delay": 0}, {"kind": "raider", "count": 8, "delay": 5}],
+          [{"kind": "shield", "count": 8, "delay": 0}, {"kind": "sapper", "count": 6, "delay": 6}],
+          [{"kind": "ram", "count": 4, "delay": 0}, {"kind": "raider", "count": 8, "delay": 4}, {"kind": "firepot", "count": 4, "delay": 8}],
+          [{"kind": "brute", "count": 2, "delay": 0}, {"kind": "sapper", "count": 6, "delay": 5}, {"kind": "raider", "count": 10, "delay": 8}],
+          [{"kind": "ram", "count": 4, "delay": 0}, {"kind": "shield", "count": 10, "delay": 5}, {"kind": "firepot", "count": 6, "delay": 8}, {"kind": "sapper", "count": 4, "delay": 13}],
+          [{"kind": "raider", "count": 10, "delay": 0}, {"kind": "ram", "count": 3, "delay": 24}, {"kind": "sapper", "count": 5, "delay": 38}]
+         ]}
+      ]
     }
   },
   "keepsakes": {
     "dragon_egg": {"name": "Dragon egg", "blurb": "Your next island starts with a dragon egg.", "needs": "quest:dragon", "icon": "egg"},
+    "siege_plans": {"name": "Siege plans", "blurb": "The engineer is waiting on your next island.", "needs": "quest:siege", "icon": "trebuchet"},
     "spear_banner": {"name": "Spear banner", "blurb": "You know spearmen from the very start.", "needs": "unit:spear", "icon": "spear"},
     "golden_pick": {"name": "Golden pick", "blurb": "Your island starts with a gold mine.", "needs": "main:mine", "icon": "mine1"},
     "magic_seeds": {"name": "Magic seeds", "blurb": "Your island starts with a farm.", "needs": "main:farm", "icon": "farm1"},

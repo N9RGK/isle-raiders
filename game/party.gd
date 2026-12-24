@@ -116,7 +116,7 @@ func _on_new_host(id: int) -> void:
 			m.vote = ""
 			m.in = false
 	for m: Dictionary in members.values():
-		m.merge({"spear": true, "hall": {}, "map": {}, "trips": 0, "quest": 0})  # until each says hello again
+		m.merge({"spear": true, "hall": {}, "map": {}, "trips": 0, "quest": {}})  # until each says hello again
 	if not members.has(my_id):
 		members[my_id] = _about_me()
 	members[my_id].merge(_about_me(), true)
@@ -154,7 +154,7 @@ func _about_me() -> Dictionary:
 	var hall := {}
 	if _asked_hall:
 		hall = {"seed": campaign.home.seed, "buildings": campaign.home.buildings, "slopes": campaign.home.slopes, "quest": campaign.home.quest, "units": {}}
-	return {"id": my_id, "name": Menu.player_name(), "color": Menu.saved_color(), "vote": me().get("vote", ""), "trips": int(campaign.home.trips), "quest": int(campaign.home.quest.dragon),
+	return {"id": my_id, "name": Menu.player_name(), "color": Menu.saved_color(), "vote": me().get("vote", ""), "trips": int(campaign.home.trips), "quest": campaign.home.quest,
 		"spear": campaign.home.units.has("spear"), "hall": hall, "map": _asked_map, "in": _in}
 
 
@@ -258,7 +258,9 @@ func _hear(id: int, d: Dictionary) -> void:
 	m.name = str(d.get("name", "Friend")).left(16)
 	m.color = _free_color(id, _whole(d.get("color")))
 	m.trips = clampi(_whole(d.get("trips")), 0, int(campaign.book.trips))
-	m.quest = clampi(_whole(d.get("quest")), 0, campaign.book.quests.dragon.islands.size())
+	m.quest = {}
+	for quest: String in campaign.book.quests:
+		m.quest[quest] = clampi(_whole(d.quest.get(quest)), 0, campaign.book.quests[quest].islands.size()) if d.get("quest") is Dictionary else 0
 	m.spear = d.get("spear") == true
 	m.hall = _good_hall(d.get("hall"))
 	m.map = _good_map(d.get("map"))
@@ -315,14 +317,17 @@ func _make_choices() -> void:
 		choices.append({"id": "scary", "title": "Super scary trip", "about": "Win %d gold and %d Star Hearts" % [int(gold.scary), int(hearts.scary)], "icon": "witch"})
 	if members.values().any(func(m: Dictionary) -> bool: return int(m.get("trips", 0)) >= final):
 		choices.append({"id": "last", "title": "The last battle", "about": "Win it to keep one thing forever", "icon": "star_heart"})
-	var quest: Dictionary = campaign.book.quests.dragon
-	var stages := {}  # friends can be at different points in the story: each point is a choice of its own
-	for m: Dictionary in members.values():
-		if int(m.get("quest", 0)) < quest.islands.size() and (int(m.get("trips", 0)) >= int(quest.from_trip) or int(m.get("quest", 0)) > 0):
-			stages[int(m.get("quest", 0)) + 1] = true
-	for stage: int in stages:
-		var isle: Dictionary = quest.islands[stage - 1]
-		choices.append({"id": "dragon:%d" % stage, "title": str(isle.title), "about": "Dragon quest, %d of %d. %s" % [stage, quest.islands.size(), isle.about], "icon": "egg" if stage < quest.islands.size() else "mother"})
+	for id: String in campaign.book.quests:
+		var quest: Dictionary = campaign.book.quests[id]
+		var many: int = quest.islands.size()
+		var stages := {}  # friends can be at different points in the story: each point is a choice of its own
+		for m: Dictionary in members.values():
+			var far := int(m.get("quest", {}).get(id, 0))
+			if far < many and (int(m.get("trips", 0)) >= int(quest.from_trip) or far > 0):
+				stages[far + 1] = true
+		for stage: int in stages:
+			var isle: Dictionary = quest.islands[stage - 1]
+			choices.append({"id": "%s:%d" % [id, stage], "title": str(isle.title), "about": "%s%s. %s" % [quest.name, ", %d of %d" % [stage, many] if many > 1 else "", isle.about], "icon": str(quest.get("last_icon", quest.icon)) if stage == many else str(quest.icon)})
 	for m: Dictionary in members.values():
 		if not m.get("hall", {}).is_empty():
 			choices.append({"id": "hall:%d" % m.id, "title": "Defend %s's hall" % m.name, "about": "Raiders are coming for it! Helpers win %d gold and a Star Heart" % int(gold.helped), "icon": "keep2"})
@@ -366,7 +371,7 @@ func _publish() -> void:
 
 
 func _tell(who: int) -> void:
-	_send(who, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "in": m.in, "trips": m.trips, "quest": m.get("quest", 0)}),
+	_send(who, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "in": m.in, "trips": m.trips, "quest": m.get("quest", {})}),
 		"choices": choices, "phase": phase, "round": _round, "go_in": go_in, "where": where})
 
 

@@ -39,6 +39,22 @@ func _ready() -> void:
 	k.cone(0.02, 0.02, 0.7, Vector3.ZERO, Palette.WOOD_DARK, 6, Vector3(0, 0, -PI / 2))
 	k.cone(0.055, 0.0, 0.18, Vector3(0.42, 0, 0), Palette.STEEL, 4, Vector3(0, 0, -PI / 2))
 	_shots["harpoon"] = k.build()
+	k = MeshKit.new()
+	k.ball(0.11, Vector3.ZERO, Palette.STONE_DARK, Vector3(1.1, 0.95, 1), 7)
+	_shots["boulder"] = k.build()
+	k = MeshKit.new()
+	k.ball(0.2, Vector3.ZERO, Palette.INK.lightened(0.15), Vector3(1.05, 0.95, 1), 8)
+	_shots["great_boulder"] = k.build()
+	k = MeshKit.new()
+	k.ball(0.14, Vector3.ZERO, Palette.EMBER, Vector3.ONE, 8)
+	k.ball(0.1, Vector3(0.06, 0, 0), Palette.GOLD, Vector3.ONE, 7)
+	for i in 5:
+		k.ball(0.11 - i * 0.018, Vector3(-0.14 - i * 0.1, 0, 0), Palette.EMBER if i % 2 else Palette.GOLD, Vector3.ONE, 6)
+	_shots["comet"] = k.build()
+	k = MeshKit.new()
+	k.ball(0.06, Vector3.ZERO, Color("7a4a3a"), Vector3.ONE, 6)
+	k.ball(0.04, Vector3(-0.05, 0.03, 0), Palette.EMBER, Vector3.ONE, 6)
+	_shots["pot"] = k.build()
 	var ball := SphereMesh.new()
 	ball.radial_segments = 8
 	ball.rings = 4
@@ -110,8 +126,10 @@ func shot(kind: String, from: Vector3, target: Callable, seconds: float) -> void
 	var state := {"to": target.call()}
 	if state.to == Vector3.INF:
 		return
-	var arch: float = {"bolt": 0.03, "arrow": 0.22, "rock": 0.4, "fire": 0.18, "fireball": 0.12, "hex": 0.2}.get(kind, 0.2)
-	if kind in ["fire", "fireball"]:
+	var arch: float = {"bolt": 0.03, "arrow": 0.22, "rock": 0.4, "fire": 0.18, "fireball": 0.12, "hex": 0.2, "boulder": 0.42, "great_boulder": 0.38, "comet": 0.36, "pot": 0.3}.get(kind, 0.2)
+	if kind in ["boulder", "great_boulder", "comet"]:
+		get_tree().create_timer(seconds).timeout.connect(func() -> void: crash(state.to, kind))
+	if kind in ["fire", "fireball", "pot"]:
 		get_tree().create_timer(seconds).timeout.connect(func() -> void: burst(state.to))
 	_spawn(_shots[kind], _shot_material(kind), seconds, func(node: Node3D, t: float) -> void:
 		var now: Vector3 = target.call()
@@ -129,7 +147,7 @@ func shot(kind: String, from: Vector3, target: Callable, seconds: float) -> void
 func _shot_material(kind: String) -> StandardMaterial3D:
 	if not _materials.has(kind):
 		_materials[kind] = MeshKit.matte()
-		if kind in ["fire", "fireball", "hex"]:
+		if kind in ["fire", "fireball", "hex", "comet"]:
 			_materials[kind].shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return _materials[kind]
 
@@ -165,6 +183,42 @@ func burst(at: Vector3) -> void:
 			node.position = at
 			node.scale = Vector3(1.2, 0.5 * (1.0 - t), 1.2) * sqrt(t + 0.05))
 		puff(at, Palette.GOLD, 5, 0.09)
+
+
+## A boulder comes down: a ring of dust and flying dirt.
+func crash(at: Vector3, kind: String) -> void:
+	if at.x == INF:
+		return
+	var big := 1.0 if kind != "great_boulder" else 1.35
+	var hot := kind == "comet"
+	_spawn(_puff, _material(Color(Palette.EMBER, 0.6) if hot else Color(Palette.CHALK, 0.55)), 0.4, func(node: Node3D, t: float) -> void:
+		node.position = at - Vector3(0, 0.12, 0)
+		node.scale = Vector3(1.9 * big, 0.5 * (1.0 - t), 1.9 * big) * sqrt(t + 0.03))
+	puff(at, Palette.EMBER if hot else Palette.STONE_DARK, 7, 0.13 * big)
+	puff(at, Palette.GOLD if hot else Palette.CHALK, 6, 0.17 * big)
+
+
+## Where a boulder is about to land: a red ring that closes in, so even someone who can't read steps aside.
+func mark(at: Vector3, radius: float, seconds: float) -> void:
+	_spawn(_puff, _material(Color(Color("e8402a"), 0.45)), seconds, func(node: Node3D, t: float) -> void:
+		var beat := 1.0 + sin(t * seconds * 11.0) * 0.07
+		node.position = at + Vector3(0, 0.05, 0)
+		node.scale = Vector3(radius * 2.0 * beat, 0.04, radius * 2.0 * beat) * smoothstep(0.0, 0.12, t + 0.02))
+	_spawn(_puff, _material(Color(Palette.INK, 0.5)), seconds, func(node: Node3D, t: float) -> void:  # its shadow, growing
+		node.position = at + Vector3(0, 0.075, 0)
+		node.scale = Vector3(radius, 0.04, radius) * maxf(0.02, t * 1.1))
+
+
+## Ground that burns for a while.
+func burning(at: Vector3, radius: float, seconds: float) -> void:
+	for i in int(seconds * 9.0):
+		get_tree().create_timer(i / 9.0).timeout.connect(func() -> void:
+			var a := randf() * TAU
+			var spot := at + Vector3(cos(a), 0, sin(a)) * radius * sqrt(randf()) * 0.9
+			var tall := randf_range(0.35, 0.65)
+			_spawn(_puff, _material(Palette.EMBER if randf() < 0.65 else Palette.GOLD), 0.5, func(node: Node3D, t: float) -> void:
+				node.position = spot + Vector3(0, t * tall, 0)
+				node.scale = Vector3(0.16, 0.3, 0.16) * maxf(0.01, 1.0 - t)))
 
 
 func beam(from: Vector3, target: Callable, seconds: float) -> void:

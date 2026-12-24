@@ -17,7 +17,7 @@ func _init() -> void:
 				_play("quickplay", style, people, "")
 	if not "quickplay" in args:
 		for built: bool in [false, true]:
-			for choice: String in ["normal", "scary", "last", "attack", "dragon:1", "dragon:2", "dragon:3"]:
+			for choice: String in ["normal", "scary", "last", "attack", "dragon:1", "dragon:2", "dragon:3", "siege:1"]:
 				if _skip(args, choice):
 					continue
 				for people: int in [1, 2, 4]:
@@ -27,7 +27,7 @@ func _init() -> void:
 
 func _skip(args: PackedStringArray, what: String) -> bool:
 	var wanted := Array(args).filter(func(a: String) -> bool: return not a in ["quickplay", "campaign", "talk"])
-	return not wanted.is_empty() and not what in wanted and not (what.begins_with("dragon:") and "dragon" in wanted)
+	return not wanted.is_empty() and not what in wanted and not (what.contains(":") and what.get_slice(":", 0) in wanted)
 
 
 func _play(where: String, style: String, people: int, choice: String) -> void:
@@ -64,7 +64,7 @@ func _play(where: String, style: String, people: int, choice: String) -> void:
 			slowest = maxi(slowest, Time.get_ticks_usec() - t)
 			sim.take_events()
 			foes = maxi(foes, sim.units.size())
-		if choice.begins_with("dragon:") and "talk" in OS.get_cmdline_user_args():
+		if choice.contains(":") and "talk" in OS.get_cmdline_user_args():
 			print("   ", choice, " x", people, " ", sim.phase, " wave ", sim.wave, " eggs lost ", sim.eggs_lost, " left ", sim.units.filter(func(u: CoreUnit) -> bool: return not u.home).map(func(u: CoreUnit) -> String: return "%s %d %s" % [u.kind, int(u.hp), u.mode]))
 		stuck += 1 if sim.phase == CoreSim.FIGHT else 0
 		wins += 1 if sim.phase == CoreSim.WON else 0

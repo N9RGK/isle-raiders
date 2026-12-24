@@ -55,27 +55,27 @@ func close() -> void:
 
 ## What this building can become right now. Legendary upgrades stay a secret until you hold a Star Heart:
 ## showing a locked one only makes kids feel they are missing something.
-static func open_upgrades(kind: String, hearts: int) -> Array:
+static func open_upgrades(kind: String, hearts: int, siege := false) -> Array:
 	var all: Dictionary = GameData.all().buildings
-	return all[kind].upgrades.filter(func(k: String) -> bool: return hearts > 0 or not all[k].get("legendary", false))
+	return all[kind].upgrades.filter(func(k: String) -> bool: return (hearts > 0 or not all[k].get("legendary", false)) and (siege or all[k].get("needs", "") != "siege"))
 
 
 var builder := ""  # the friend who built this, "" if it was me or someone gone
 
 ## building: its entry in meta.buildings. me: my entry in meta.players.
-func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
+func show_for(building: Dictionary, me: Dictionary, squads: Array = [], siege := false) -> void:
 	if tile != int(building.tile):
 		_sure = false
 	tile = int(building.tile)
 	visible = true
 	# Rebuild only when something changed, so a tap never lands on a button that is being replaced.
-	var now := str([building.kind, building.bonus, me.get("supplies"), me.get("gear"), me.get("hearts"), building.repair, building.sell, building.owner, me.get("house"), _sure, builder, squads.map(func(s: Dictionary) -> Array: return [s.id, s.kind, s.count > 0])])
+	var now := str([building.kind, building.bonus, me.get("supplies"), me.get("gear"), me.get("hearts"), building.repair, building.sell, building.owner, me.get("house"), _sure, builder, siege, squads.map(func(s: Dictionary) -> Array: return [s.id, s.kind, s.count > 0])])
 	if now == _shown:
 		return
 	_shown = now
 	var spec: Dictionary = GameData.all().buildings[building.kind]
 	var supplies := int(me.get("supplies", 0))
-	var choices := open_upgrades(building.kind, int(me.get("hearts", 0)))
+	var choices := open_upgrades(building.kind, int(me.get("hearts", 0)), siege)
 	_offers.columns = 3 if spec.family == "forge" else maxi(1, choices.size())
 	_title.text = spec.name
 	_pips.visible = int(spec.tiers) > 1
@@ -119,7 +119,7 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 			var same := building
 			_small_offer("Sell", "+%d supplies%s" % [back, " for " + builder if builder != "" else ""], true, "Half of what it cost goes back to whoever built it, less if it is damaged.", func() -> void:
 				_sure = true
-				show_for(same, me, squads))
+				show_for(same, me, squads, siege))
 	if spec.family != "forge" and not spec.get("home", false) and spec.upgrades.is_empty():
 		_about.text += " Fully upgraded."
 

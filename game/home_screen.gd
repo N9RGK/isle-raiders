@@ -103,6 +103,12 @@ func _ready() -> void:
 		_done("horn")
 		if sid > 0:
 			hud.banner("%s takes to the sky!" % campaign.home.dragon.name))
+	hud.crew_picked.connect(func(sid: int, on: bool) -> void:
+		var why := campaign.set_crew(sid, on)
+		if why != "":
+			hud.toast(why)
+			return
+		_done("build"))
 	hud.keep_going.connect(func() -> void:
 		campaign.keep_going()
 		_done("tap"))
@@ -149,6 +155,8 @@ func _arrive() -> void:
 	elif campaign.home.egg:
 		hud.banner("Your egg is home!")
 		hud.hint("Tap Your egg, then tap where its nest should go")
+	elif campaign.knows_siege() and not campaign.has_workshop():
+		hud.hint("The engineer is here! Tap Workshop, then tap where she should live")
 	elif int(campaign.home.trips) == 0 and campaign.home.buildings.size() == 1:
 		hud.hint("This is your island. Build a gold mine or a farm, then sound the horn")
 
@@ -253,7 +261,7 @@ func _on_tile(tile: int) -> void:
 			_say(why, "")
 			return
 		world.effects.puff(world.terrain.tile_top(tile), Palette.CHALK, 9, 0.17)
-		if int(campaign.shop().get(kind, 9999)) > int(campaign.home.gold) or campaign.main_of(kind) != "" or kind == "dragon_nest":
+		if int(campaign.shop().get(kind, 9999)) > int(campaign.home.gold) or campaign.main_of(kind) != "" or not campaign.shop().has(kind):
 			_pick_tool("")
 		if kind == "slope":
 			world.show_island(campaign.island(), 0)
@@ -262,6 +270,10 @@ func _on_tile(tile: int) -> void:
 			sfx.play("roar", -4.0)
 			world.effects.puff(world.terrain.tile_top(tile) + Vector3(0, 0.8, 0), Palette.EMBER, 20, 0.22)
 			hud.ask_name(campaign, true)
+		elif kind == "siege_workshop":
+			world.effects.puff(world.terrain.tile_top(tile) + Vector3(0, 0.6, 0), Palette.GOLD, 18, 0.2)
+			hud.banner("The engineer moves in!")
+			hud.ask_crews(campaign)
 	elif not campaign.at(tile).is_empty():
 		sfx.play("tap", -8.0)
 		hud.hint("")

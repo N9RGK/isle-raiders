@@ -66,11 +66,11 @@ Please follow all of these.
 
 You can use these for free. Anything new costs building time.
 
-**Squads:** guards, archers, spearmen, and a squad riding a dragon (only for players who earned one).
+**Squads:** guards, archers, spearmen, a squad riding a dragon, and catapult crews (the last two only for players who earned them).
 
-**Towers and buildings in battle:** rock tower, arrow tower, crossbow tower, crossbow castle, mage tower, crystal tower, star tower, walls, archer walls, gatehouses, forge, houses that grow from a cottage to a stronghold. Exploding sheep can be sent out.
+**Towers and buildings in battle:** rock tower, arrow tower, crossbow tower, crossbow castle, mage tower, crystal tower, star tower, three sizes of trebuchet (earned), walls, archer walls, gatehouses, forge, houses that grow from a cottage to a stronghold. Exploding sheep can be sent out.
 
-**Home buildings:** main hall, gold mine, farm, cottages, healer's hut, towers, walls, dragon nest (only once earned).
+**Home buildings:** main hall, gold mine, farm, cottages, healer's hut, towers, walls, dragon nest and siege workshop (only once earned).
 
 **Enemies:**
 
@@ -78,6 +78,7 @@ You can use these for free. Anything new costs building time.
 - *Rats:* rat (small and fast), Rat King
 - *Witches:* fog witch (shoots from far away), Witch Queen
 - *Hunters:* hunter, thief (grabs things and runs), netter (traps a squad), trapper (big and slow), Harpooner, Egg Snatcher, Net Master, Hunter King
+- *Siege raiders:* battering ram (ignores soldiers, breaks buildings), powder carrier (blows up), fire-pot thrower, Great Ram, Catapult Ship (circles at sea and throws boulders)
 - *Dragon:* the mother dragon, who flies, burns strips of ground and lands to rest
 
 **Things a battle can already do:**
@@ -86,10 +87,12 @@ You can use these for free. Anything new costs building time.
 - Enemies who steal something and carry it back to their boats, and drop it if stopped
 - A trap that holds a squad until a friend comes over
 - A big flyer that passes over, burns a strip that glows first as a warning, or comes down to fight
+- A ship that circles the island and bombards it, marking each spot first
+- A building that already stands there for players to use
 - A smaller boss partway through and a big one at the end
 - A boss who gives up and turns friendly instead of being beaten
 
-**Island looks:** green village, burned village, hunters' camp, dragon graveyard (black rock, giant bones, spikes, glowing cracks, falling ash).
+**Island looks:** green village, burned village, hunters' camp, dragon graveyard (black rock, giant bones, spikes, glowing cracks, falling ash), stone quarry (cranes, cut blocks, log piles).
 
 **Not possible yet.** You may use one of these in a chain, but mark it as new:
 
@@ -100,7 +103,7 @@ You can use these for free. Anything new costs building time.
 - Weather, or day and night, that changes the fight
 - Characters who talk back and forth
 
-**Already planned, so please don't design these:** a siege engineer with catapults, a shipwright and bigger ships, a mage college, a sheep island.
+**Already planned, so please don't design these:** a shipwright and bigger ships, a mage college, a sheep island.
 
 **Still open, if you want inspiration:** an ogre who smashes raiders for you, a friendly kraken, ghost guards, a lighthouse that calls lightning, a giant's drum, archer platforms on the water, a second dragon quest that makes your dragon better.
 

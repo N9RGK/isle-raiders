@@ -186,7 +186,7 @@ Everyone who joined gets a reward (see Rewards).
 | Village | normal | defend; may have an NPC squad (spearmen) | points and an item, or their unit |
 | Mage college | normal | defend | mage squads or upgrades |
 | Sheep island | normal | lots of sheep | sheep farm |
-| Siege smith | open | build catapult towers; boss is a catapult ship | catapults |
+| The siege engineer | quest | keep her workshop standing; boss is a catapult ship (built in 0.13) | catapult crews, trebuchets |
 | Raider camp | open | storm from the sea, then defend it; ruins cheap to patch | gold, rare items |
 | Dragon crags | scary | no houses; defend a nest of eggs | an egg each |
 | Kraken graveyard, undead island | scary | open | open |
@@ -229,7 +229,7 @@ Islands 1 and 2 have a smaller hunter boss around round 5.
   Build it as a theme in `data/`, so later islands can have their own and later quests can reuse this one: Dan wants "some kind of dragon
   upgrade thing you seek out later".
 - **How hard:** `fierce` in `data/campaign.json` makes each hunter tougher and harder hitting. More hunters (`scale`) do not make it harder, since they pay more supplies, and they
-  are hordes. Aim: an average player alone wins the crags about two times in three. In round 12 hunters storm the nest while she fights, because she never harms it.
+  are hordes. Aim: an average player alone wins the crags, or the siege quarry, about two times in three. In round 12 hunters storm the nest while she fights, because she never harms it.
 - **The mother:** shadow first; burns a strip at a time and the ground glows before; only arrows and magic reach her in the air; every squad can charge when she lands to
   rest; wilder as she tires.
 - **The prize:** the egg rides home on the boat, hatches in the nest in the owner's color, gets a name, grows up over the next few battles.
@@ -239,6 +239,21 @@ Islands 1 and 2 have a smaller hunter boss around round 5.
 - Friends at different points of the story each see their own next island at the horn; whoever helps win one is as far along as the rest.
 - Its own choice at the horn. Winning opens the next island; losing means trying the same one again. Whoever helps win the crags gets an egg.
 - Until a player has beaten it, the nest is shown nowhere, not even locked.
+
+## Siege quest (built in 0.13)
+
+One island, ten rounds, open from the third trip on. An old quarry: raiders want the engineer's machines. **Keep her workshop standing.** A trebuchet already stands there and everyone
+may build more, so you use the prize before you own it.
+
+- **Raiders with siege gear, few and scary:** rams ignore soldiers and break buildings; powder carriers blow up what they reach, or their own friends if you are quick; fire-pot
+  throwers; the Great Ram in round 5.
+- **The Catapult Ship** in round 10 never lands. It sails round the island, marks spots with red circles, and boulders come down there. It also sends boats. Arrows, magic, dragons and
+  boulders reach it; any beach is close enough for archers when it passes. Below two thirds and one third of its health it throws faster and more.
+- **The prize:** the engineer moves to your island. Her workshop is free, one per home. There you pick which squads bring **catapults**: two machines that throw over
+  everybody's heads, slow, and bad at anything close. Any number of squads may; tap again to change back. A dragon rider can't be a crew as well.
+- **Trebuchet towers** grow from a rock tower: trebuchet, great trebuchet, comet trebuchet (legendary: three burning comets). Very far, very slow, never at their own feet. **One player
+  who knows the engineer is enough: then the whole team may build them.** Until someone does, they are shown nowhere.
+- Keepsake: siege plans, which start the next campaign with her.
 
 ## Boats
 

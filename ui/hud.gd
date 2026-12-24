@@ -350,7 +350,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			_go.text = "Bring them on" + ("  +%d" % int(meta.early) if int(meta.early) > 0 else "")
 		"fight":
 			_wave.text = "Wave " + count
-			_sub.text = "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Protect the houses"
+			_sub.text = "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Protect the houses"
 		_:
 			_wave.text = "Wave " + count
 			_sub.text = ""

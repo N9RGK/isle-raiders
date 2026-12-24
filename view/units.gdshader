@@ -1,6 +1,6 @@
 shader_type spatial;
 // Little people, rats and sheep. One draw call per kind and color; limbs swing here, not in script.
-// UV2.x is the part: 0 body, 1 and 2 legs, 3 weapon arm, 4 off arm or tail. UV2.y is the pivot height.
+// UV2.x is the part: 0 body, 1 and 2 legs, 3 weapon arm, 4 off arm or tail, 5 and 6 wings, 7 a catapult's arm, 8 a ram's log. UV2.y is the pivot height.
 // INSTANCE_CUSTOM: x walk phase, y walk amount, z action (0 to 1), w hurt flash.
 render_mode specular_disabled;
 uniform vec3 tint : source_color = vec3(1.0);
@@ -31,6 +31,8 @@ void vertex() {
 		}
 	}
 	if (part == 4) angle = sin(phase * 0.5) * 0.3 * walk;
+	if (part == 7) angle = -(act < 0.18 ? mix(0.0, 1.9, act / 0.18) : mix(1.9, 0.0, (act - 0.18) / 0.82));  // a catapult lets fly, then is wound back
+	if (part == 8) VERTEX.x += max(0.0, sin(TIME * 3.1)) * 0.2 * (1.0 - walk) - 0.06;  // a ram thumps
 	if (part == 5 || part == 6) {  // wings beat about the shoulder
 		float side = part == 5 ? 1.0 : -1.0;
 		float beat = sin(TIME * 6.0) * 0.55 + 0.18;

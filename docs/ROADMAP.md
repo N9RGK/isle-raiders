@@ -40,6 +40,8 @@ retries loading.
 
 **Done, 0.12.1:** the hall at home is a timber lodge, a stone keep, then a castle, in its owner's color; long names fit on the horn cards.
 
+**Done, 0.13.0:** siege: the engineer's quarry, battering rams, powder carriers, the Great Ram, the Catapult Ship; her workshop at home, catapult crews, three trebuchets.
+
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
 
 1. **One update at a time.** Dan says "go", and only that update is built.
@@ -53,7 +55,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 ## The seven updates (design in `CAMPAIGN.md`; order set by Dan, 2026-12-24)
 
 1. **The dragon series.** *Built in 0.12.0.* Three islands, the mother dragon, your own dragon at home.
-2. **Siege.** Siege engineer's island with the catapult ship as boss, siege workshop, catapult crews, trebuchet towers.
+2. **Siege.** *Built in 0.13.0.* One island, the engineer, catapult crews, trebuchets, the catapult ship.
 3. **Your own boat.** Rescue the shipwright, a sailing ship with more squads, circling and landing, the boat as first tower, the rowboat if it sinks.
 4. **Mages and sheep.** Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decide first: do
    players keep what they can build now? Suggested: yes.*
@@ -69,7 +71,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 stretch; training ground, birds, island name, more house levels, taking down the ramps an island came with; clearer picked squad, clearer fire arrows from
 towers, alliance list top right; squad faces and names; map sizes; a page older than the server offers to reload.
 
-**New ideas:** towers with dragons, one more nest level, spearmen who run to the nest and climb on (Dan: "an upgrade for later"); a second dragon quest, back on a dragon graveyard island, for an upgrade for your dragon (reuses the crags' look).
+**New ideas:** more levels for the siege workshop; boulders that sink raider boats before they land (with "Bigger ships"); towers with dragons, one more nest level, spearmen who run to the nest and climb on (Dan: "an upgrade for later"); a second dragon quest, back on a dragon graveyard island, for an upgrade for your dragon (reuses the crags' look).
 
 **Later, no order yet:** the other big upgrades and scary islands, each as a series; heroes; treasures, sets and seasons; themes; games.julicher.net.
 

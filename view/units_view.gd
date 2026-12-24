@@ -36,6 +36,7 @@ var _extras := {}  # what units wear on top: nets and stolen eggs
 var _groups := {}
 var _flies: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("flying", false))
 var _sizes: Array = GameData.all().units.values().map(func(s: Dictionary) -> float: return float(s.get("size", 1.0)))
+var _afloat: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("afloat", false))
 var _mother: int = GameData.all().units.keys().find("mother")
 var _aims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("ranged", false))
 
@@ -45,7 +46,8 @@ func apply(units: Array) -> void:
 	for u: Dictionary in units:
 		seen[u.id] = true
 		var look: Look = looks.get(u.id)
-		if look == null:
+		var fresh := look == null
+		if fresh:
 			look = Look.new()
 			look.id = u.id
 			look.at = Vector3(u.x, terrain.ground(u.x, u.y) + (_height(u.kind) if _flies[u.kind] else 0.0), u.y)
@@ -56,6 +58,11 @@ func apply(units: Array) -> void:
 		look.kind = u.kind
 		look.squad = u.squad
 		look.goal = Vector2(u.x, u.y)
+		if _afloat[u.kind]:  # the rules keep it inside the map; there is more sea than that to show it on
+			var out := look.goal - Vector2.ONE * terrain.island.size / 2.0
+			look.goal += out.normalized() * 0.65
+			if look.at.y > 0.0 or fresh:
+				look.at = Vector3(look.goal.x, 0.02, look.goal.y)
 		look.want_facing = u.facing
 		look.moving = u.flags & 1
 		look.fighting = u.flags & 2
@@ -139,7 +146,9 @@ func _process(delta: float) -> void:
 		var before := look.at
 		var x := lerpf(look.at.x, look.goal.x, smooth)
 		var z := lerpf(look.at.z, look.goal.y, smooth)
-		if _flies[look.kind]:  # high up while circling, low for a swoop
+		if _afloat[look.kind]:
+			look.at = Vector3(x, sin(Time.get_ticks_msec() * 0.0017) * 0.04 - 0.02, z)
+		elif _flies[look.kind]:  # high up while circling, low for a swoop
 			look.at = Vector3(x, lerpf(look.at.y, terrain.ground(x, z) + 0.55 if look.down else (2.1 if look.fighting else _height(look.kind)), 1.0 - exp(-delta * 2.6)), z)
 		else:
 			look.at = Vector3(x, lerpf(look.at.y, terrain.ground(x, z), minf(1.0, smooth * 1.6)), z)
@@ -162,11 +171,14 @@ func _process(delta: float) -> void:
 		if look.netted:
 			_wear("net", Transform3D(Basis(Vector3.UP, look.id * 1.3), look.at))
 	for look: Look in dying.duplicate():
-		look.dying += delta * 1.5
+		look.dying += delta * (0.4 if _afloat[look.kind] else 1.5)
 		if look.dying >= 1.0:
 			dying.erase(look)
 			continue
 		var fall := minf(1.0, look.dying * 3.0)
+		if _afloat[look.kind]:  # down by the stern, slowly
+			_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), look.dying * 0.9), -look.dying * look.dying * 3.2)
+			continue
 		var turn := Basis(Vector3.UP, -look.facing) * Basis(Vector3(1, 0, 0), look.tilt * fall * fall * PI / 2.0)
 		_put(look, used, turn.scaled(Vector3.ONE * (1.0 - smoothstep(0.6, 1.0, look.dying))), 0.04 * fall)
 	for key: int in _groups:

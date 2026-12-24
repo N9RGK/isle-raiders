@@ -63,6 +63,8 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 - A bonus each wave when no house falls, fireworks at the end, and "Keep going" for endless waves.
 - **The hall must impress** (0.12.1, Dan: "more of a cool keep as it upgrades. I got complaints that it is bland"): lodge, stone keep, castle. Roofs, banners, flags and
   lookouts wear the owner's color, its gate always faces front, and a finished upgrade gets fireworks. Looks only: strength and prices are as before.
+- **Siege** (0.13, 2026-12-24): one island instead of a chain, since the plan asked for one. Catapults are a squad you turn into a crew at home, like the dragon, not something bought in
+  battle. Trebuchets are shared by the team, so nobody is left out when one friend has them.
 - **Dragons are earned** (0.12, Dan 2026-12-24): nobody has one of any kind before beating the dragon quest. After that it is chosen **at home**, at the nest: one squad
   rides it for the whole trip. No nests and no dragon training in battle, and only the player who picked a rider has one. Towers with dragons come later.
 

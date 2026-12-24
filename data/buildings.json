@@ -11,7 +11,7 @@
 
   "tower": {"name":"Rock tower","family":"tower","tier":1,"tiers":4,"buildable":true,"cost":4,"hp":170,"rat_damage":1.0,"spikes":0,
             "attack":"rock","shots":1,"range":2.4,"damage":10,"cooldown":1.5,"muzzle":0.95,
-            "blurb":"Someone up there throws rocks. Upgrade it to arrows or magic. Rats love to eat it.","upgrades":["arrow_tower","mage_tower"]},
+            "blurb":"Someone up there throws rocks. Upgrade it to arrows or magic. Rats love to eat it.","upgrades":["arrow_tower","mage_tower", "trebuchet"]},
   "arrow_tower": {"name":"Arrow tower","family":"tower","tier":2,"tiers":4,"cost":5,"hp":320,"rat_damage":0.5,"spikes":2,
             "attack":"arrow","shots":1,"range":3.1,"damage":14,"cooldown":0.9,"muzzle":1.25,
             "blurb":"Quick arrows and a spiky base.","upgrades":["crossbow_tower"]},
@@ -61,5 +61,10 @@
   "egg_clutch": {"name":"Dragon eggs","family":"house","tier":1,"tiers":1,"buildable":false,"home":true,"hp":400,"rat_damage":1.0,"spikes":0,"pay":1,"eggs":4,
             "blurb":"Thieves want these! Beat a thief and the egg rolls back.","upgrades":[]},
   "great_nest": {"name":"The great nest","family":"house","tier":1,"tiers":1,"buildable":false,"home":true,"hp":1200,"rat_damage":1.0,"spikes":0,"pay":7,"eggs":12,
-            "blurb":"Twelve dragon eggs. Don't let the hunters carry them all off!","upgrades":[]}
+            "blurb":"Twelve dragon eggs. Don't let the hunters carry them all off!","upgrades":[]},
+  "trebuchet": {"name": "Trebuchet", "family": "tower", "tier": 2, "tiers": 4, "cost": 7, "needs": "siege", "hp": 340, "rat_damage": 0.5, "spikes": 2, "attack": "boulder", "shots": 1, "splash": 0.7, "range": 6.2, "min_range": 1.5, "damage": 52, "cooldown": 4.6, "muzzle": 1.35, "blurb": "Slow, but it throws a boulder right across the island. Can't hit what stands at its feet.", "upgrades": ["great_trebuchet"]},
+  "great_trebuchet": {"name": "Great trebuchet", "family": "tower", "tier": 3, "tiers": 4, "cost": 10, "needs": "siege", "hp": 620, "rat_damage": 0.2, "spikes": 4, "attack": "boulder", "shots": 1, "splash": 0.95, "range": 7.6, "min_range": 1.5, "damage": 105, "cooldown": 4.4, "muzzle": 1.75, "blurb": "Bigger arm, bigger rocks, and it reaches ships out at sea.", "upgrades": ["comet_trebuchet"]},
+  "comet_trebuchet": {"name": "Comet trebuchet", "family": "tower", "tier": 4, "tiers": 4, "cost": 13, "legendary": true, "needs": "siege", "hp": 1250, "rat_damage": 0.05, "spikes": 9, "attack": "comet", "shots": 3, "splash": 0.95, "range": 9.5, "min_range": 1.5, "damage": 105, "cooldown": 4.6, "muzzle": 1.95, "burn": {"seconds": 3.0, "damage": 11}, "blurb": "Legendary. Three burning comets at once, and the ground stays on fire.", "upgrades": []},
+  "siege_workshop": {"name": "Siege workshop", "family": "workshop", "tier": 1, "tiers": 1, "buildable": false, "home": true, "hp": 420, "rat_damage": 0.4, "spikes": 0, "blurb": "The engineer lives here. She turns your squads into catapult crews.", "upgrades": []},
+  "great_workshop": {"name": "The engineer's workshop", "family": "house", "tier": 1, "tiers": 1, "buildable": false, "home": true, "hp": 1500, "rat_damage": 1.0, "spikes": 0, "pay": 7, "blurb": "Everything the engineer ever built. If it falls, the raiders win.", "upgrades": []}
 }

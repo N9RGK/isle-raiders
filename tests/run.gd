@@ -56,6 +56,8 @@ func _init() -> void:
 	_test_campaign()
 	_test_lasting_squads()
 	_test_dragon_quest()
+	_test_siege()
+	_test_siege_ship()
 	_test_nets_and_eggs()
 	_test_mother()
 	_test_corner_steps()
@@ -1174,7 +1176,7 @@ func _test_data() -> void:
 			for n: Variant in list:
 				ok(int(n) >= 1 and int(n) <= data.waves.size(), "campaign wave %d exists" % int(n))
 	var quest_waves: Array = []
-	for isle: Dictionary in data.campaign.quests.dragon.islands:
+	for isle: Dictionary in data.campaign.quests.dragon.islands + data.campaign.quests.siege.islands:
 		quest_waves += isle.waves
 		ok(data.looks.has(isle.look), "%s has a look" % isle.title)
 		for list: Dictionary in [data.looks[isle.look].beach, data.looks[isle.look].inland, data.looks[isle.look].tall, data.looks[isle.look].around]:
@@ -1305,8 +1307,8 @@ func _test_dragon_quest() -> void:
 	c.home.trips = 2
 	var p := Party.new()
 	p.campaign = c
-	p.members[0] = {"id": 0, "name": "Ann", "trips": 2, "quest": 0, "vote": ""}
-	p.members[1] = {"id": 1, "name": "Ben", "trips": 5, "quest": 2, "vote": ""}
+	p.members[0] = {"id": 0, "name": "Ann", "trips": 1, "quest": {}, "vote": ""}
+	p.members[1] = {"id": 1, "name": "Ben", "trips": 5, "quest": {"dragon": 2, "siege": 1}, "vote": ""}
 	p._make_choices()
 	ok(p.choices.map(func(o: Dictionary) -> String: return o.id) == ["normal", "scary", "dragon:1", "dragon:3"], "everyone can go on where they are: %s" % [p.choices.map(func(o: Dictionary) -> String: return o.id)])
 	p.free()
@@ -1359,6 +1361,152 @@ func _test_dragon_quest() -> void:
 	c.home.offer = ["dragon_egg"]
 	c.keep_forever("dragon_egg", 77)
 	ok(c.home.egg and c.home.quest.dragon == 3 and c.home.dragon.is_empty(), "and the next island starts with one")
+
+
+func _siege_sim(perks := {}) -> CoreSim:
+	var c := _campaign()
+	var setup := c.trip_setup("siege:1")
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, perks if not perks.is_empty() else c.perks())
+	sim._start_wave()
+	sim._pending_boats = [{"kind": "raider", "count": 1, "delay": 9999.0, "tough": 1.0}]
+	return sim
+
+
+func _test_siege() -> void:
+	var c := _campaign()
+	c.home.trips = 2
+	ok(not c.shop().has("siege_workshop") and not c.perks().siege and c.set_crew(1, true) != "", "no engineer yet")
+	c.home.gold = 90
+	var tower := _home_build(c, "tower")
+	ok(tower >= 0 and c.upgrades_at(tower).all(func(u: Dictionary) -> bool: return u.kind != "trebuchet"), "and trebuchets stay a secret")
+	c.finish(c.trip_setup("siege:1").trip, {"won": true})
+	ok(c.knows_siege() and c.perks().siege and c.home.trips == 2 and int(c.shop().get("siege_workshop", 9)) == 0, "she comes home with you")
+	ok(c.upgrades_at(tower).any(func(u: Dictionary) -> bool: return u.kind == "trebuchet"), "now towers at home can grow into trebuchets")
+	var shop := _home_build(c, "siege_workshop")
+	ok(shop >= 0 and c.has_workshop() and not c.shop().has("siege_workshop"), "one workshop is enough")
+	var sid := int(c.boat_squads()[0].sid)
+	ok(c.set_crew(sid, true) == "" and c.perks().squads.filter(func(s: Dictionary) -> bool: return s.get("crew", false)).size() == 1, "one squad brings catapults")
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.has_workshop() and again.knows_siege() and again.is_crew(again.squad(sid)), "all of it is saved")
+	var old: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
+	old.home.quest.erase("siege")
+	ok(again.from_dict(old) and not again.has_workshop() and not again.knows_siege() and not again.is_crew(again.squad(sid)), "nobody gets a workshop without the quest")
+	ok("siege_plans" in c._make_offer(), "the plans can be kept forever")
+	c.forever.keepsakes.append({"id": "siege_plans", "season": 1})
+	c.start(91)
+	ok(c.knows_siege() and c.shop().has("siege_workshop"), "and the next island starts with her")
+	# In battle.
+	c.home.buildings.append({"kind": "siege_workshop", "tile": -5})
+	var mine: Dictionary = c.boat_squads()[0]
+	mine.crew = true
+	var sim := CoreSim.new(GameData.all(), 3, c.trip_setup("normal"))
+	sim.add_player(0, "Ann", -1, c.perks())
+	var s: CoreSquad = sim.squads_of(0).filter(func(q: CoreSquad) -> bool: return q.sid == int(mine.sid))[0]
+	ok(s.kind == "catapult" and s.members.size() == 2 and s.leader == mine.name and sim.meta().siege, "the crew arrives with two catapults")
+	ok(sim._fair_perks({"picks": ["catapult", "dragon"]}).picks == GameData.all().rules.start_squads, "nobody can hire catapults or dragons")
+	var plain := CoreSim.new(GameData.all(), 3)
+	plain.add_player(0, "Ben")
+	var spot := _free_spot(plain)
+	plain.players[0].supplies = 99
+	ok(plain.apply(0, {"c": "build", "kind": "tower", "tile": spot}) == "" and plain.apply(0, {"c": "upgrade", "tile": spot, "kind": "trebuchet"}) != "" and not plain.meta().siege, "no trebuchets without her")
+	plain.add_player(1, "Ann")
+	plain.players[1].perks.siege = true
+	ok(plain.apply(0, {"c": "upgrade", "tile": spot, "kind": "trebuchet"}) == "", "one friend who knows her is enough for everyone")
+	for q in plain.squads:
+		q.tile = q.tile
+	plain._start_wave()
+	plain._pending_boats = [{"kind": "raider", "count": 1, "delay": 9999.0, "tough": 1.0}]
+	var x := plain.island.center_x(spot)
+	var y := plain.island.center_y(spot)
+	plain.units.clear()
+	var close := plain._add_unit("brute", x + 0.6, y)
+	plain._rebuild_buckets()
+	ok(plain._crowd(x, y, 6.0, 1.5, 0.7, []) == null, "it can't hit what stands at its feet")
+	var lone := plain._add_unit("raider", x - 3.0, y)
+	var many: Array = []
+	for i in 5:
+		many.append(plain._add_unit("raider", x + 3.0 + i * 0.08, y))
+	ok(plain._crowd(x, y, 6.0, 1.5, 0.7, []) in many, "it throws at the crowd")
+	close.dead = true
+	lone.dead = true
+	plain._sweep_dead()
+	for i in 220:
+		plain._step_buildings()
+		plain._step_hits()
+	ok(many.all(func(u: CoreUnit) -> bool: return u.hp <= 0.0), "and one or two boulders flatten it")
+	# Barrels and rams.
+	sim.dispose()
+	sim = _siege_sim()
+	ok(sim.buildings.values().any(func(b: CoreBuilding) -> bool: return b.kind == "trebuchet") and sim.houses_standing() == 1 and sim.knows_siege(), "a trebuchet stands ready by her workshop")
+	sim.units.clear()
+	for q in sim.squads:
+		q.members.clear()
+	var middle := sim._some_house()
+	var beach: Array = sim.island.landings[0]
+	var keg := sim._add_unit("sapper", sim.island.center_x(beach[0]), sim.island.center_y(beach[0]))
+	var pal := sim._add_unit("raider", keg.x + 0.3, keg.y)
+	var hp := pal.hp
+	sim._hurt(keg, 999.0)
+	sim._sweep_dead()
+	ok(pal.hp < hp or pal.dead, "beat him early and the barrel goes off among his friends")
+	var before: float = sim.buildings.values().reduce(func(sum: float, b: CoreBuilding) -> float: return sum + b.hp, 0.0)
+	sim.units.clear()
+	sim._add_unit("sapper", sim.island.center_x(beach[0]), sim.island.center_y(beach[0]))
+	for i in 1200:
+		sim._step_foe_only()
+	ok(sim.units.is_empty() and sim.buildings.values().reduce(func(sum: float, b: CoreBuilding) -> float: return sum + b.hp, 0.0) < before - 100.0, "left alone, he blows a hole in something")
+	sim.dispose()
+	plain.dispose()
+
+
+func _free_spot(sim: CoreSim) -> int:
+	for t in range(sim.island.level.size() / 2, sim.island.level.size()):
+		if sim.why_not_build(t) == "" and absf(t % sim.island.size - sim.island.size / 2.0) < 2.0:
+			return t
+	return -1
+
+
+func _test_siege_ship() -> void:
+	var sim := _siege_sim()
+	ok(sim._boss_of(5) == "The Great Ram" and sim._boss_of(10) == "The Catapult Ship", "both bosses are announced")
+	sim._call_ship("siege_ship", 1.0)
+	var ship := sim.units[-1]
+	var seen := {}
+	var dry := true
+	var marks: Array = []
+	for i in 2400:
+		for q in sim.squads:
+			for m in q.members:
+				m.hp = m.max_hp
+		for b: CoreBuilding in sim.buildings.values():
+			b.hp = b.max_hp
+		sim.step()
+		dry = dry and sim.island.level[sim.island.tile_at(ship.x, ship.y)] == 0
+		seen[int(fposmod(ship.course, TAU) / TAU * 8)] = true
+		for e: Dictionary in sim.take_events():
+			seen[e.e] = true
+			if e.e == "aim":
+				marks.append(e)
+	ok(dry and range(8).all(func(n: int) -> bool: return seen.has(n)), "it sails all the way round and never runs aground")
+	ok(marks.size() > 10 and marks.all(func(e: Dictionary) -> bool: return e.wait > 2.0) and seen.has("boat"), "it warns before every boulder, and sends boats")
+	ship.hp = 1.0
+	ship.hurt_room = 99.0
+	sim._hurt(ship, 50.0)
+	sim._sweep_dead()
+	ok(not ship in sim.units, "and it can be sunk")
+	# Archers on the beach reach it.
+	sim._call_ship("siege_ship", 1.0)
+	ship = sim.units[-1]
+	var reached := 0
+	for l: Array in sim.island.landings:
+		for i in 64:
+			var at := sim._at_sea(TAU * i / 64.0)
+			if Vector2(sim.island.center_x(l[0]), sim.island.center_y(l[0])).distance_to(Vector2(at[0], at[1])) < float(sim.unit_specs.archer.range):
+				reached += 1
+				break
+	ok(reached == sim.island.landings.size(), "archers on any beach can reach it when it passes")
+	sim.dispose()
 
 
 func _quest(stage: int) -> CoreSim:

@@ -22,6 +22,7 @@ signal keep(id: String)
 signal keep_going
 signal dragon_named(called: String)
 signal rider_picked(sid: int)
+signal crew_picked(sid: int, on: bool)
 signal restore(code: String)
 
 var _root := Control.new()
@@ -237,10 +238,11 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 	_empty(_bar)
 	_tools.clear()
 	var shop := c.shop()
+	_bar.add_theme_constant_override("separation", 8 if shop.size() <= 8 else 3)
 	for kind: String in shop:
 		var price := int(shop[kind])
 		var spec: Dictionary = c.data.buildings.get(kind, {"name": "Slope", "blurb": "A way up a hill."})
-		var b := UiKit.button("%s  %s" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine").replace("Healer's hut", "Healer").replace("Dragon nest", "Your egg"), str(price) if price > 0 else ""], func() -> void: pass)
+		var b := UiKit.button("%s  %s" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine").replace("Healer's hut", "Healer").replace("Dragon nest", "Your egg").replace("Siege workshop", "Workshop"), str(price) if price > 0 else ""], func() -> void: pass)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(kind == tool)
 		b.icon = _portrait({"slope": "pic_slope", "dragon_nest": "egg"}.get(kind, kind))
@@ -248,7 +250,7 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.custom_minimum_size = Vector2(76, 112)
-		b.add_theme_font_size_override("font_size", 20)
+		b.add_theme_font_size_override("font_size", 20 if shop.size() <= 8 else 16)  # room for the odd extra one
 		b.add_theme_constant_override("icon_max_width", 76)
 		b.tooltip_text = "%s\n%s\n%d gold" % [spec.name, UiKit._wrap(spec.blurb), price]
 		b.disabled = int(home.gold) < price
@@ -261,10 +263,15 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 		_tools[kind] = b
 
 
+## A squad may be somebody else on this trip: a dragon, or a catapult crew.
+static func _looks_like(c: CoreCampaign, s: Dictionary) -> String:
+	return "dragon" if c.rider() == int(s.sid) else ("catapult" if c.is_crew(s) else str(s.kind))
+
+
 func _squad_card(c: CoreCampaign, one: Dictionary, color: int) -> Button:
 	var spec: Dictionary = c.data.units[one.kind]
 	var b := UiKit.button("%s\nLevel %d" % [one.name, int(one.level)], show_roster)
-	b.icon = _portrait("dragon" if c.rider() == int(one.sid) else str(one.kind), color)
+	b.icon = _portrait(_looks_like(c, one), color)
 	b.expand_icon = true
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -302,7 +309,7 @@ func show_roster() -> void:
 		var state := "On the boat" if one.aboard else ("Hurt: rests %d trip%s" % [one.rest, "" if int(one.rest) == 1 else "s"] if int(one.rest) > 0 else "At home")
 		var b := UiKit.button("%s   Level %d\n%s" % [one.name, int(one.level), state], func() -> void: squad_swapped.emit(sid))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.icon = _portrait(one.kind, color)
+		b.icon = _portrait(_looks_like(c, one), color)
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width", 46)
 		b.add_theme_constant_override("line_spacing", -4)
@@ -383,6 +390,8 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 		stack.add_child(UiKit.label("%s lives here" % c.home.dragon.name, 21))
 		stack.add_child(UiKit.button("Who rides %s?" % c.home.dragon.name, func() -> void: ask_rider(c), true))
 		stack.add_child(UiKit.button("Change the name", func() -> void: ask_name(c)))
+	if kind == "siege_workshop":
+		stack.add_child(UiKit.button("Pick catapult crews", func() -> void: ask_crews(c), true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var shift := UiKit.button("Move\n%d gold" % int(c.book.move_gold), func() -> void: move.emit(tile))
@@ -453,7 +462,7 @@ func _ask_horn() -> void:
 	if _party == null:
 		var alone := Party.new()  # nobody else here, but the choices are the same
 		alone.campaign = c
-		alone.members[0] = {"id": 0, "name": Menu.player_name(), "trips": int(c.home.trips), "quest": int(c.home.quest.dragon), "vote": ""}
+		alone.members[0] = {"id": 0, "name": Menu.player_name(), "trips": int(c.home.trips), "quest": c.home.quest, "vote": ""}
 		alone._make_choices()
 		_open_horn(alone.choices, "The island is a surprise.")
 		alone.free()
@@ -659,6 +668,22 @@ func ask_rider(c: CoreCampaign) -> void:
 		rider_picked.emit(0))
 
 
+## Any squad can bring catapults instead. Tap one to change it, and tap again to change it back.
+func ask_crews(c: CoreCampaign) -> void:
+	var stack := _open_card("Catapult crews", "Tap a squad to give them catapults. They keep them on every trip, until you tap again.")
+	var row := _row(stack)
+	for s: Dictionary in c.home.squads:
+		if c.rider() == int(s.sid):
+			continue
+		if row.get_child_count() == 4:
+			row = _row(stack)
+		var on := c.is_crew(s)
+		row.add_child(UiKit.picture_card(_portrait(_looks_like(c, s), maxi(0, Menu.saved_color())), str(s.name), "Catapults!" if on else "%s, level %d" % [c.data.units[s.kind].name, int(s.level)], func() -> void:
+			crew_picked.emit(int(s.sid), not on)
+			ask_crews(c), 196))
+	_choice(stack, "Done", close_card, true)
+
+
 func _show_treasures() -> void:
 	var c := _campaign
 	var stack := _open_card("Treasures")
@@ -669,6 +694,9 @@ func _show_treasures() -> void:
 	var far := int(c.home.quest.dragon)
 	if far > 0:
 		lines.append("Dragon quest: " + ", ".join(["sky bows", "dragon-scale cloaks", "a dragon egg"].slice(0, far)))
+		lines.append("")
+	if c.knows_siege():
+		lines.append("Siege quest: the engineer, trebuchets and catapults")
 		lines.append("")
 	if c.forever.keepsakes.is_empty():
 		lines.append("Win a whole campaign to keep something forever.")

@@ -16,6 +16,11 @@ const GEMS := {
 }
 
 
+## Trebuchets have an arm that swings about this point: [height, how long the throwing end is].
+const ARMS := {"trebuchet": [0.86, 0.77], "great_trebuchet": [1.199, 0.91], "comet_trebuchet": [1.375, 0.96]}
+const ARM_REST := 3.62
+const ARM_THROWN := 1.0
+
 ## Where flags wave on the halls at home.
 const FLAGS := {
 	"keep1": [Vector3(-0.1, 0.92, -0.42)],
@@ -104,6 +109,22 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"egg_clutch": _straw(k, 0.36, 9)
 			"great_nest": _great_nest(k)
 			"net": _net(k)
+			"catapult": _catapult(k)
+			"trebuchet": _trebuchet(k, 1) if parts.size() < 2 else _treb_arm(k, 1)
+			"great_trebuchet": _trebuchet(k, 2) if parts.size() < 2 else _treb_arm(k, 2)
+			"comet_trebuchet": _trebuchet(k, 3) if parts.size() < 2 else _treb_arm(k, 3)
+			"engineer": _engineer(k)
+			"siege_workshop": _workshop(k, false)
+			"great_workshop": _workshop(k, true)
+			"ram": _ram(k, 1.0, false)
+			"great_ram": _ram(k, 2.0, true)
+			"sapper": _sapper(k)
+			"firepot": _firepot(k)
+			"siege_ship": _siege_ship(k)
+			"crane": _crane(k)
+			"stone_blocks": _stone_blocks(k)
+			"log_pile": _log_pile(k)
+			"old_wheel": _old_wheel(k)
 			"ribs": _ribs(k)
 			"skull": _skull(k)
 			"spine": _spine(k)
@@ -1280,6 +1301,299 @@ static func _thrower(k: MeshKit) -> void:
 	k.ball(0.05, Vector3(0.015, 0.1, 0.095), Palette.STONE_DARK, Vector3.ONE, 5)
 
 
+# ---------------------------------------------------------------- siege
+
+const TIMBER := Color("a8774f")
+const TIMBER_DARK := Color("6f4c3a")
+const ROPE := Color("e6cf9d")
+## People and machines are drawn darker than buildings, so theirs is a lighter wood.
+const PLANK := Color("d3a273")
+const PLANK_DARK := Color("a87a5c")
+
+
+## Somebody working a machine. He stands still, so his legs don't swing like a walker's.
+static func _hand(k: MeshKit, at: Vector3, cloth: Color, hat: Color) -> void:
+	k.part(0).cone(0.085, 0.05, 0.22, at + Vector3(0, 0.13, 0), cloth, 7)
+	k.ball(0.052, at + Vector3(0, 0.275, 0), Palette.SKIN)
+	k.cone(0.062, 0.03, 0.055, at + Vector3(0, 0.315, 0), hat, 7)
+
+
+static func _wheel(k: MeshKit, at: Vector3, big: float, wood := PLANK, rim := PLANK_DARK) -> void:
+	k.cone(big, big, 0.045, at, rim, 10, Vector3(PI / 2, 0, 0))
+	k.cone(big * 0.62, big * 0.62, 0.05, at, wood, 10, Vector3(PI / 2, 0, 0))
+	k.cone(big * 0.2, big * 0.2, 0.07, at, Palette.GOLD, 6, Vector3(PI / 2, 0, 0))
+
+
+## A catapult on wheels with one of your people behind it. Its arm is part 7, which the shader flings.
+static func _catapult(k: MeshKit) -> void:
+	for z: float in [-0.12, 0.12]:
+		k.part(0).box(Vector3(0.5, 0.05, 0.045), Vector3(0, 0.1, z), PLANK)
+		k.box(Vector3(0.04, 0.24, 0.04), Vector3(0.06, 0.21, z), PLANK_DARK)
+		k.box(Vector3(0.04, 0.26, 0.035), Vector3(0.13, 0.2, z), PLANK_DARK, Vector3(0, 0, 0.45))
+		for x: float in [-0.17, 0.17]:
+			_wheel(k, Vector3(x, 0.075, z * 1.45), 0.075)
+	for x: float in [-0.22, 0.0, 0.22]:
+		k.box(Vector3(0.05, 0.04, 0.27), Vector3(x, 0.11, 0), PLANK_DARK)
+	k.box(Vector3(0.05, 0.05, 0.3), Vector3(0.07, 0.325, 0), PLANK_DARK)
+	k.box(Vector3(0.06, 0.07, 0.16), Vector3(0.07, 0.34, 0), MeshKit.TINT)
+	k.cone(0.012, 0.012, 0.3, Vector3(0.24, 0.27, 0.12), PLANK_DARK, 5)
+	k.box(Vector3(0.13, 0.09, 0.012), Vector3(0.18, 0.37, 0.12), MeshKit.TINT)
+	k.part(7, 0.14).box(Vector3(0.36, 0.04, 0.05), Vector3(-0.17, 0.17, 0), PLANK, Vector3(0, 0, -0.12))
+	k.cone(0.045, 0.085, 0.06, Vector3(-0.34, 0.215, 0), PLANK_DARK, 8)
+	k.ball(0.062, Vector3(-0.34, 0.265, 0), Palette.STONE_DARK, Vector3.ONE, 6)
+	_hand(k, Vector3(-0.3, 0, 0.23), MeshKit.TINT, Palette.THATCH)
+
+
+## The frame of a trebuchet, looking along +x. big: 1 for the first one.
+static func _treb_frame(k: MeshKit, big: float, high: float, wood: Color, trim: Color) -> void:
+	for z: float in [-0.19 * big, 0.19 * big]:
+		k.box(Vector3(0.72 * big, 0.06, 0.06), Vector3(0, high + 0.03, z), TIMBER_DARK)
+		for side: float in [-1.0, 1.0]:
+			var lean := 0.42 * side
+			k.box(Vector3(0.055, 0.72 * big, 0.055), Vector3(0.145 * big * side, high + 0.34 * big, z), wood, Vector3(0, 0, lean))
+		k.box(Vector3(0.3 * big, 0.04, 0.045), Vector3(0, high + 0.26 * big, z), TIMBER_DARK)
+		k.ball(0.05 * big, Vector3(0, high + 0.66 * big, z), trim)
+	for x: float in [-0.3 * big, 0.3 * big]:
+		k.box(Vector3(0.06, 0.05, 0.44 * big), Vector3(x, high + 0.03, 0), TIMBER_DARK)
+	k.cone(0.03, 0.03, 0.44 * big, Vector3(0, high + 0.66 * big, 0), Palette.STEEL, 8, Vector3(PI / 2, 0, 0))
+
+
+static func _stone_base(k: MeshKit, wide: float, high: float, teeth: int) -> void:
+	k.cone(wide * 1.1, wide * 1.02, high * 0.4, Vector3(0, high * 0.2, 0), Palette.STONE_DARK, 10)
+	k.cone(wide, wide * 0.94, high, Vector3(0, high / 2, 0), Palette.STONE, 10)
+	for i in teeth:
+		var a := TAU * (i + 0.5) / teeth
+		if absf(sin(a)) > 0.45:  # the arm needs room in front and behind
+			k.box(Vector3(0.07, 0.1, 0.13), Vector3(cos(a) * wide * 0.9, high + 0.04, sin(a) * wide * 0.9), Palette.CHALK, Vector3(0, -a, 0))
+
+
+static func _trebuchet(k: MeshKit, level: int) -> void:
+	match level:
+		1:
+			_stakes(k, 0.36, 10, 0.18)
+			_stone_base(k, 0.4, 0.2, 0)
+			_treb_frame(k, 1.0, 0.2, TIMBER, Palette.GOLD)
+			for p: Vector3 in [Vector3(-0.3, 0.24, 0.3), Vector3(-0.22, 0.24, 0.34), Vector3(-0.26, 0.31, 0.31)]:
+				k.ball(0.055, p, Palette.STONE_DARK, Vector3.ONE, 6)
+		2:
+			_stakes(k, 0.42, 14, 0.24)
+			_stone_base(k, 0.46, 0.42, 14)
+			_treb_frame(k, 1.18, 0.42, TIMBER, Palette.GOLD)
+			for z: float in [-0.36, 0.36]:
+				k.cone(0.014, 0.014, 0.5, Vector3(-0.2, 0.68, z), TIMBER_DARK, 5)
+				k.box(Vector3(0.18, 0.12, 0.012), Vector3(-0.29, 0.86, z), Palette.GOLD)
+		3:
+			_stakes(k, 0.44, 18, 0.3)
+			_stone_base(k, 0.48, 0.55, 16)
+			k.cone(0.5, 0.5, 0.05, Vector3(0, 0.42, 0), Palette.GOLD, 10)
+			_treb_frame(k, 1.25, 0.55, Palette.MAGE.lightened(0.12), Palette.EMBER)
+			for i in 4:
+				var a := PI / 4 + i * PI / 2
+				k.cone(0.05, 0.075, 0.1, Vector3(cos(a) * 0.42, 0.62, sin(a) * 0.42), Palette.INK, 7)
+				k.cone(0.06, 0.0, 0.17, Vector3(cos(a) * 0.42, 0.74, sin(a) * 0.42), Palette.EMBER, 6)
+
+
+## The swinging arm: the long end along +x, a box of rocks on the short end.
+static func _treb_arm(k: MeshKit, level: int) -> void:
+	var big: float = [1.0, 1.18, 1.25][level - 1]
+	var wood := TIMBER if level < 3 else Palette.MAGE.lightened(0.12)
+	k.box(Vector3(1.06 * big, 0.06 * big, 0.06 * big), Vector3(0.24 * big, 0, 0), wood)
+	k.box(Vector3(0.24 * big, 0.08 * big, 0.08 * big), Vector3(-0.1 * big, 0, 0), TIMBER_DARK)
+	k.box(Vector3(0.24, 0.24, 0.27) * big, Vector3(-0.34 * big, 0, 0), TIMBER_DARK)
+	k.box(Vector3(0.26, 0.05, 0.29) * big, Vector3(-0.34 * big, 0.07 * big, 0), Palette.STEEL if level < 3 else Palette.GOLD)
+	for i in 3:
+		k.box(Vector3(0.03, 0.075, 0.075) * big, Vector3(0.2 + i * 0.2, 0, 0) * big, ROPE)
+	for n in ([0.0] if level < 3 else [-0.13, 0.0, 0.13]):
+		k.cone(0.05 * big, 0.09 * big, 0.06 * big, Vector3(0.77 * big, 0.03, n * big), TIMBER_DARK, 8)
+		k.ball((0.075 if level < 3 else 0.06) * big, Vector3(0.77 * big, 0.08 * big, n * big), Palette.STONE_DARK if level < 3 else Palette.EMBER, Vector3.ONE, 7)
+
+
+## The engineer: a yellow hard hat, goggles, and a wrench as long as she is.
+static func _engineer(k: MeshKit) -> void:
+	_person(k, Color("3f7f8c"), Palette.SKIN, Palette.WOOD_DARK)
+	k.box(Vector3(0.03, 0.13, 0.1), Vector3(0.075, 0.18, 0), Color("c98f4b"))
+	k.cone(0.078, 0.05, 0.06, Vector3(-0.004, 0.39, 0), Palette.GOLD, 9)
+	k.cone(0.1, 0.095, 0.014, Vector3(0.008, 0.363, 0), Palette.GOLD, 9)
+	for z: float in [0.026, -0.026]:
+		k.ball(0.022, Vector3(0.056, 0.345, z), Palette.CRYSTAL, Vector3(0.6, 1, 1), 7)
+	k.ball(0.045, Vector3(-0.065, 0.33, 0), Color("a4502f"), Vector3(0.9, 1.3, 1.2), 6)
+	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.1), Color("3f7f8c"))
+	k.box(Vector3(0.24, 0.022, 0.022), Vector3(0.13, 0.17, 0.1), Palette.STEEL)
+	k.box(Vector3(0.05, 0.03, 0.075), Vector3(0.26, 0.17, 0.1), Palette.STEEL)
+
+
+## Her workshop: an open barn, with a half-built catapult and a crane. big: the one on her own island.
+static func _workshop(k: MeshKit, big: bool) -> void:
+	k.box(Vector3(0.98, 0.08, 0.9), Vector3(0, 0.04, 0), Palette.STONE_DARK)
+	k.box(Vector3(0.94, 0.03, 0.86), Vector3(0, 0.09, 0), Color("c3a077"))
+	for x: float in [-0.42, 0.0]:
+		for z: float in [-0.36, 0.1]:
+			k.box(Vector3(0.06, 0.5, 0.06), Vector3(x, 0.34, z), TIMBER_DARK)
+	k.box(Vector3(0.44, 0.44, 0.04), Vector3(-0.21, 0.32, -0.37), TIMBER)
+	k.box(Vector3(0.04, 0.44, 0.46), Vector3(-0.43, 0.32, -0.13), TIMBER.lightened(0.08))
+	k.roof(Vector3(0.6, 0.3, 0.58), Vector3(-0.21, 0.73, -0.13), Color("3f7f8c"))
+	k.box(Vector3(0.05, 0.05, 0.64), Vector3(-0.21, 0.88, -0.13), Palette.GOLD)
+	k.box(Vector3(0.13, 0.42, 0.13), Vector3(-0.36, 0.86, -0.3), Palette.STONE)  # the forge's chimney
+	k.box(Vector3(0.16, 0.04, 0.16), Vector3(-0.36, 1.08, -0.3), Palette.STONE_DARK)
+	k.box(Vector3(0.2, 0.12, 0.12), Vector3(-0.28, 0.16, -0.25), Palette.INK)
+	k.ball(0.05, Vector3(-0.24, 0.235, -0.25), Palette.EMBER, Vector3(1.3, 0.7, 1))
+	k.cone(0.09, 0.09, 0.03, Vector3(-0.21, 0.7, 0.175), Palette.GOLD, 8, Vector3(PI / 2, 0, 0))  # a cogwheel over the door
+	for i in 8:
+		k.box(Vector3(0.035, 0.035, 0.03), Vector3(-0.21 + cos(i * TAU / 8) * 0.1, 0.7 + sin(i * TAU / 8) * 0.1, 0.175), Palette.GOLD)
+	k.cone(0.035, 0.035, 0.04, Vector3(-0.21, 0.7, 0.18), Color("3f7f8c"), 8, Vector3(PI / 2, 0, 0))
+	# A crane on the corner, with a beam hanging from it.
+	k.box(Vector3(0.06, 1.05, 0.06), Vector3(0.38, 0.6, -0.34), TIMBER_DARK)
+	k.box(Vector3(0.05, 0.05, 0.62), Vector3(0.38, 1.1, -0.1), TIMBER)
+	k.box(Vector3(0.04, 0.34, 0.04), Vector3(0.38, 0.96, -0.22), TIMBER_DARK, Vector3(0.75, 0, 0))
+	k.box(Vector3(0.012, 0.4, 0.012), Vector3(0.38, 0.9, 0.16), ROPE)
+	k.box(Vector3(0.34, 0.05, 0.05), Vector3(0.38, 0.69, 0.16), TIMBER)
+	# What she is working on.
+	k.from(Vector3(0.24, 0.1, 0.24))
+	for z: float in [-0.1, 0.1]:
+		k.box(Vector3(0.36, 0.045, 0.04), Vector3(0, 0.08, z), TIMBER)
+		k.box(Vector3(0.035, 0.2, 0.035), Vector3(0.04, 0.18, z), TIMBER_DARK)
+	_wheel(k, Vector3(-0.12, 0.07, 0.15), 0.07)
+	_wheel(k, Vector3(0.12, 0.07, 0.15), 0.07)
+	k.from(Vector3.ZERO)
+	for i in 5:
+		k.cone(0.032, 0.032, 0.3, Vector3(-0.3 + (i % 3) * 0.066 + (i / 3) * 0.033, 0.135 + (i / 3) * 0.056, 0.32), TIMBER.lightened(0.15), 7, Vector3(PI / 2, 0, 0))
+	if big:
+		for x: float in [-0.47, 0.47]:
+			k.cone(0.016, 0.016, 0.9, Vector3(x, 0.5, 0.42), TIMBER_DARK, 5)
+			k.box(Vector3(0.02, 0.24, 0.17), Vector3(x, 0.82, 0.33), Palette.GOLD)
+			k.ball(0.04, Vector3(x, 0.97, 0.42), Palette.GOLD)
+		k.roof(Vector3(0.34, 0.2, 0.36), Vector3(-0.21, 0.99, -0.13), Color("3f7f8c").lightened(0.12))
+
+
+## A log on wheels under a roof of hides, and the raiders who push it. The log is part 8: it thumps when they stop.
+static func _ram(k: MeshKit, s: float, great: bool) -> void:
+	for z: float in [-0.17, 0.17]:
+		k.part(0).box(Vector3(0.62, 0.05, 0.05) * s, Vector3(0, 0.12, z) * s, PLANK_DARK)
+		for x: float in [-0.2, 0.2]:
+			_wheel(k, Vector3(x, 0.085, z * 1.25) * s, 0.085 * s)
+			k.box(Vector3(0.045, 0.3, 0.045) * s, Vector3(x, 0.27, z) * s, PLANK_DARK)
+	k.roof(Vector3(0.46, 0.22, 0.66) * s, Vector3(0, 0.51, 0) * s, HIDE if not great else Palette.PLAYERS[0], Vector3(0, PI / 2, 0))
+	k.box(Vector3(0.7, 0.035, 0.05) * s, Vector3(0, 0.62, 0) * s, Palette.INK)
+	for x: float in [-0.22, 0.0, 0.22]:
+		k.cone(0.02 * s, 0.0, 0.13 * s, Vector3(x, 0.68, 0) * s, Palette.CHALK, 5)
+	k.part(8).cone(0.075 * s, 0.075 * s, 0.72 * s, Vector3(0.12, 0.26, 0) * s, PLANK, 8, Vector3(0, 0, -PI / 2))
+	k.cone(0.1 * s, 0.07 * s, 0.12 * s, Vector3(0.5, 0.26, 0) * s, Palette.STEEL, 8, Vector3(0, 0, -PI / 2))
+	if great:  # a head with horns on the end of it
+		k.ball(0.15 * s, Vector3(0.58, 0.28, 0) * s, Palette.STEEL.darkened(0.25), Vector3(1.15, 1, 0.95), 8)
+		for z: float in [-0.12, 0.12]:
+			k.cone(0.045 * s, 0.0, 0.26 * s, Vector3(0.58, 0.4, z * 1.25) * s, Palette.GOLD, 6, Vector3(signf(z) * 0.9, 0, -0.35))
+			k.ball(0.03 * s, Vector3(0.69, 0.32, z * 0.55) * s, Palette.EMBER, Vector3.ONE, 6)
+	else:
+		k.ball(0.07 * s, Vector3(0.56, 0.26, 0) * s, Palette.STEEL.darkened(0.2))
+	for z: float in [-0.27, 0.27]:
+		_hand(k, Vector3(-0.2 * s, 0, z * s), Palette.FOE, Palette.FOE.lightened(0.2))
+	if great:
+		for z: float in [-0.27, 0.27]:
+			_hand(k, Vector3(0.1 * s, 0, z * s), Palette.FOE, Palette.FOE.lightened(0.2))
+
+
+## A raider hugging a barrel with a burning fuse.
+static func _sapper(k: MeshKit) -> void:
+	_person(k, Palette.FOE, Palette.FOE_MASK, Palette.INK)
+	k.cone(0.07, 0.02, 0.08, Vector3(-0.01, 0.395, 0), Palette.PLAYERS[0], 7)
+	k.part(0).cone(0.085, 0.085, 0.2, Vector3(0.125, 0.23, 0), PLANK_DARK, 9)
+	for y: float in [0.17, 0.29]:
+		k.cone(0.09, 0.09, 0.025, Vector3(0.125, y, 0), Palette.PLAYERS[0], 9)
+	k.cone(0.008, 0.008, 0.08, Vector3(0.125, 0.365, 0), ROPE, 4)
+	k.ball(0.028, Vector3(0.125, 0.415, 0), Palette.EMBER, Vector3.ONE, 6)
+	k.ball(0.015, Vector3(0.125, 0.44, 0), Palette.GOLD, Vector3.ONE, 5)
+
+
+## Throws burning pots.
+static func _firepot(k: MeshKit) -> void:
+	_person(k, Palette.FOE, Palette.FOE_MASK, Palette.INK)
+	k.cone(0.085, 0.06, 0.12, Vector3(-0.09, 0.24, 0), HIDE_DARK, 7)
+	k.ball(0.045, Vector3(-0.09, 0.33, 0), Palette.EMBER, Vector3.ONE, 6)
+	k.cone(0.075, 0.05, 0.05, Vector3(0, 0.385, 0), Palette.EMBER.darkened(0.35), 7)
+	k.part(3, 0.25).box(Vector3(0.035, 0.12, 0.035), Vector3(0.02, 0.2, 0.1), Palette.FOE)
+	k.ball(0.055, Vector3(0.03, 0.12, 0.1), Color("7a4a3a"), Vector3(1, 0.9, 1), 7)
+	k.ball(0.03, Vector3(0.03, 0.17, 0.1), Palette.EMBER, Vector3.ONE, 5)
+
+
+## The boss that never lands: a long black hull, a torn red sail with a boulder on it, and two catapults on deck.
+static func _siege_ship(k: MeshKit) -> void:
+	var hull := Color("3a3142")
+	k.box(Vector3(2.0, 0.34, 0.7), Vector3(-0.05, 0.16, 0), hull)
+	k.box(Vector3(2.1, 0.07, 0.8), Vector3(-0.05, 0.35, 0), PLANK_DARK)
+	k.box(Vector3(1.9, 0.05, 0.62), Vector3(-0.05, 0.385, 0), PLANK)
+	for side: float in [-1.0, 1.0]:
+		k.box(Vector3(0.62, 0.36, 0.07), Vector3(1.12, 0.2, side * 0.2), hull, Vector3(0, side * 0.62, 0))
+		k.box(Vector3(0.62, 0.08, 0.1), Vector3(1.12, 0.38, side * 0.2), PLANK_DARK, Vector3(0, side * 0.62, 0))
+		for i in 6:  # shields along the side
+			k.cone(0.095, 0.095, 0.04, Vector3(-0.8 + i * 0.3, 0.33, side * 0.42), Palette.PLAYERS[0].darkened(0.15) if i % 2 else Palette.FOE.lightened(0.18), 9, Vector3(PI / 2, 0, 0))
+			k.ball(0.03, Vector3(-0.8 + i * 0.3, 0.33, side * 0.45), Palette.GOLD)
+	k.cone(0.09, 0.0, 0.62, Vector3(1.62, 0.26, 0), Palette.STEEL, 6, Vector3(0, 0, -PI / 2 + 0.12))  # a ram at the front
+	k.ball(0.15, Vector3(1.36, 0.56, 0), Palette.FOE_MASK, Vector3(1.1, 1, 0.9), 8)  # and a skull above it
+	for z: float in [-0.06, 0.06]:
+		k.ball(0.04, Vector3(1.48, 0.6, z), Palette.EMBER, Vector3.ONE, 6)
+		k.cone(0.04, 0.0, 0.3, Vector3(1.3, 0.74, z * 2.2), Palette.CHALK, 6, Vector3(signf(z) * 0.6, 0, 0.2))
+	k.box(Vector3(0.42, 0.34, 0.66), Vector3(-0.92, 0.55, 0), hull.lightened(0.08))  # the stern castle
+	for x: float in [-1.1, -0.92, -0.74]:
+		for z: float in [-0.31, 0.31]:
+			k.box(Vector3(0.09, 0.1, 0.06), Vector3(x, 0.77, z), PLANK_DARK)
+	for z: float in [-0.18, 0.18]:
+		k.box(Vector3(0.02, 0.1, 0.1), Vector3(-0.705, 0.58, z), Palette.GOLD)
+	k.cone(0.05, 0.035, 1.9, Vector3(-0.05, 1.3, 0), PLANK_DARK, 7)
+	k.box(Vector3(0.05, 0.05, 1.35), Vector3(-0.05, 2.0, 0), PLANK_DARK)
+	k.box(Vector3(0.05, 0.05, 1.2), Vector3(0.02, 1.08, 0), PLANK_DARK)
+	for i in 5:  # the sail, bellied out
+		var y := 1.18 + i * 0.185
+		k.box(Vector3(0.025, 0.2, 1.24), Vector3(0.02 + sin((i + 0.5) / 5.0 * PI) * 0.17, y, 0), Palette.PLAYERS[0].darkened(0.28) if i % 2 else Palette.FOE.lightened(0.12), Vector3(0, 0, cos((i + 0.5) / 5.0 * PI) * -0.5))
+	k.ball(0.2, Vector3(0.2, 1.55, 0), Palette.STONE, Vector3(0.3, 1, 1), 9)
+	k.cone(0.2, 0.12, 0.16, Vector3(-0.05, 2.24, 0), PLANK_DARK, 8)
+	k.box(Vector3(0.34, 0.16, 0.014), Vector3(-0.24, 2.46, 0), Palette.EMBER)
+	k.cone(0.014, 0.014, 0.3, Vector3(-0.06, 2.42, 0), PLANK_DARK, 5)
+	for x: float in [0.55, -0.42]:  # the catapults
+		k.from(Vector3(x, 0.4, 0))
+		for z: float in [-0.12, 0.12]:
+			k.box(Vector3(0.42, 0.05, 0.045), Vector3(0, 0.04, z), PLANK)
+			k.box(Vector3(0.045, 0.24, 0.045), Vector3(0.05, 0.16, z), PLANK_DARK)
+		k.box(Vector3(0.36, 0.045, 0.05), Vector3(-0.1, 0.16, 0), PLANK, Vector3(0, 0, -0.4))
+		k.ball(0.1, Vector3(-0.27, 0.28, 0), Palette.STONE_DARK, Vector3.ONE, 7)
+		k.from(Vector3.ZERO)
+	for at: Vector3 in [Vector3(0.22, 0.4, 0.2), Vector3(0.2, 0.4, -0.2), Vector3(-0.92, 0.72, 0.12), Vector3(0.95, 0.4, 0)]:
+		_hand(k, at, Palette.FOE, Palette.PLAYERS[0].darkened(0.2))
+
+
+static func _crane(k: MeshKit) -> void:
+	k.box(Vector3(0.44, 0.07, 0.44), Vector3(0, 0.035, 0), TIMBER_DARK)
+	k.box(Vector3(0.09, 1.5, 0.09), Vector3(0, 0.78, 0), TIMBER)
+	for a: float in [0.0, PI / 2]:
+		k.box(Vector3(0.05, 0.42, 0.05), Vector3(cos(a) * 0.12, 0.2, sin(a) * 0.12), TIMBER_DARK, Vector3(-sin(a) * 0.5, 0, cos(a) * 0.5))
+	k.box(Vector3(1.1, 0.07, 0.07), Vector3(0.28, 1.5, 0), TIMBER)
+	k.box(Vector3(0.05, 0.62, 0.05), Vector3(0.22, 1.3, 0), TIMBER_DARK, Vector3(0, 0, -0.85))
+	k.box(Vector3(0.2, 0.2, 0.2), Vector3(-0.28, 1.42, 0), Palette.STONE_DARK)
+	k.box(Vector3(0.014, 0.7, 0.014), Vector3(0.74, 1.13, 0), ROPE)
+	k.box(Vector3(0.26, 0.2, 0.22), Vector3(0.74, 0.7, 0), Palette.CHALK, Vector3(0, 0.4, 0))
+
+
+static func _stone_blocks(k: MeshKit) -> void:
+	k.box(Vector3(0.24, 0.17, 0.2), Vector3(-0.1, 0.085, 0.03), Palette.CHALK, Vector3(0, 0.2, 0))
+	k.box(Vector3(0.2, 0.15, 0.2), Vector3(0.14, 0.075, -0.04), Palette.STONE, Vector3(0, -0.3, 0))
+	k.box(Vector3(0.19, 0.14, 0.17), Vector3(0.0, 0.235, 0.0), Palette.CHALK.darkened(0.06), Vector3(0, 0.5, 0))
+
+
+static func _log_pile(k: MeshKit) -> void:
+	for i in 6:
+		var row := 0 if i < 3 else (1 if i < 5 else 2)
+		var n := i if i < 3 else (i - 3 if i < 5 else 0)
+		var at := Vector3(0, 0.05 + row * 0.085, (n - (2 - row) / 2.0) * 0.1)
+		k.cone(0.05, 0.05, 0.46, at, TIMBER_DARK if i % 2 else TIMBER_DARK.lightened(0.08), 7, Vector3(0, 0, PI / 2))
+		for x: float in [-0.232, 0.232]:
+			k.cone(0.04, 0.04, 0.01, at + Vector3(x, 0, 0), ROPE, 7, Vector3(0, 0, PI / 2))
+
+
+static func _old_wheel(k: MeshKit) -> void:
+	k.cone(0.2, 0.2, 0.05, Vector3(0, 0.17, 0), TIMBER_DARK, 12, Vector3(PI / 2 - 0.35, 0, 0))
+	k.cone(0.13, 0.13, 0.055, Vector3(0, 0.17, 0), TIMBER, 12, Vector3(PI / 2 - 0.35, 0, 0))
+	k.cone(0.04, 0.04, 0.08, Vector3(0, 0.17, 0), Palette.STEEL, 8, Vector3(PI / 2 - 0.35, 0, 0))
+
+
 static func _sentry(k: MeshKit) -> void:
 	_person(k, Palette.LEAF, Palette.SKIN, Palette.WOOD_DARK)
 	k.cone(0.075, 0.0, 0.14, Vector3(-0.012, 0.41, 0), Palette.LEAF, 8)
@@ -1291,6 +1605,8 @@ static func _sentry(k: MeshKit) -> void:
 ## Who stands on a building, and where: [model, place].
 static func crew(kind: String, arms: int) -> Array:
 	match kind:
+		"siege_workshop": return [["engineer", Vector3(0.02, 0.1, 0.24)]]
+		"great_workshop": return [["engineer", Vector3(0.02, 0.1, 0.24)]]
 		"egg_clutch": return range(4).map(func(i: int) -> Array: return ["egg:%d" % i, Vector3(cos(i * PI / 2.0 + 0.4) * 0.14, 0.05, sin(i * PI / 2.0 + 0.4) * 0.14)])
 		"great_nest": return range(12).map(func(i: int) -> Array: return ["egg:%d" % (i % 4), Vector3(cos(i * 2.4) * 0.09 * sqrt(i + 0.6), 0.08 + (0.04 if i < 4 else 0.0), sin(i * 2.4) * 0.09 * sqrt(i + 0.6))])
 		"keep1": return [["archer", Vector3(0.36, 0.88, -0.2)]]
