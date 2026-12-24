@@ -99,6 +99,12 @@ func _ready() -> void:
 		elif not campaign.home.gifts.is_empty():
 			hud.show_gift(campaign)
 		hud.toast(news, 4.0))
+	hud.ramp_changed.connect(func(tile: int, stone: bool) -> void:
+		var why := campaign.stone_ramp(tile) if stone else campaign.take_down_ramp(tile)
+		if why == "":
+			_close_panel()
+			world.effects.puff(world.terrain.tile_top(tile), Palette.CHALK, 9, 0.17)
+		_say(why, "build", true))
 	hud.keep_going.connect(func() -> void:
 		campaign.keep_going()
 		_done("tap"))
@@ -244,6 +250,11 @@ func _on_tile(tile: int) -> void:
 		if kind == "slope":
 			world.show_island(campaign.island(), 0)
 		_done("build")
+	elif not campaign.ramp_at(tile).is_empty():
+		sfx.play("tap", -8.0)
+		hud.hint("")
+		world.mark_building(tile, 0.0)
+		hud.show_ramp(campaign, tile)
 	elif not campaign.at(tile).is_empty():
 		sfx.play("tap", -8.0)
 		hud.hint("")

@@ -1460,6 +1460,12 @@ func _test_home_keeps() -> void:
 	ok(slope >= 0 and c.build(sim, "slope", slope) == "" and c.home.slopes.size() == many + 1 and c.island().ramp[slope] >= 0, "a slope of my own")
 	sim.dispose()
 	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.island().ramp == c.island().ramp, "slopes are saved")
+	ok(c.ramp_at(slope)[2] == CoreIsland.WOOD and c.island().made == {slope: 1} and again.island().made == {slope: 1}, "a ramp I built is made of wood")
+	c.home.gold = 20
+	ok(c.stone_ramp(slope) == "" and c.home.gold == 12 and c.stone_ramp(slope) != "" and c.island().made[slope] == 2, "and can be made of stone")
+	ok(CoreIsland.from_dict(JSON.parse_string(JSON.stringify(c.island().to_dict()))).made == {slope: 2}, "friends see it too")
+	ok(c.take_down_ramp(int(c.home.slopes[0][0])) != "", "hills that came with the island stay")
+	ok(c.take_down_ramp(slope) == "" and c.home.gold == 21 and c.island().ramp[slope] < 0 and c.home.slopes.size() == many, "taken down again")
 
 
 func _test_campaign_battles() -> void:

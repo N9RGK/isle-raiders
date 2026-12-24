@@ -9,6 +9,7 @@ signal squad_swapped(sid: int)
 signal squad_hired(kind: String)
 signal upgrade(tile: int, kind: String)
 signal take_down(tile: int)
+signal ramp_changed(tile: int, stone: bool)  # false: take it down
 signal move(tile: int)
 signal panel_closed
 signal horn(choice: String)  # "" takes it back
@@ -250,11 +251,11 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 	var order: Array = given + shop.keys().filter(func(k: String) -> bool: return not k in given and (c.book.everyday.has(k) or shop[k] > 0))  # what is free comes first
 	for kind: String in _once(order):
 		var price := int(shop[kind])
-		var spec: Dictionary = c.data.buildings.get(kind, {"name": "Slope", "blurb": "A way up a hill."})
+		var spec: Dictionary = c.data.buildings.get(kind, {"name": "Ramp", "blurb": "A rickety wooden way up a hill."})
 		var b := UiKit.button("%s  %s" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine").replace("Healer's hut", "Healer").replace(" tower", ""), "free" if price == 0 else str(price)], func() -> void: pass)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(kind == tool)
-		b.icon = _portrait(kind if kind != "slope" else "pic_slope")
+		b.icon = _portrait(kind if kind != "slope" else "pic_ramp")
 		b.expand_icon = true
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -376,37 +377,26 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 	head.add_child(title)
 	head.add_child(UiKit.button("Close", func() -> void: panel_closed.emit()))
 	stack.add_child(head)
-	var about := UiKit.label(str(spec.blurb), 19)
-	about.autowrap_mode = TextServer.AUTOWRAP_WORD
-	stack.add_child(about)
+	var ups := c.upgrades_at(tile)
+	if ups.is_empty():  # nothing to buy: say what it is. Otherwise the pictures do the talking
+		var about := UiKit.label(str(spec.blurb), 19)
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD
+		stack.add_child(about)
 	if str(c.at(tile).get("by", "")) != "":
 		stack.add_child(UiKit.label("Built by %s" % c.at(tile).by, 19, Palette.player(int(c.at(tile).get("color", 0))).darkened(0.25)))
-	if c.main_of(kind) == "":
-		for up: Dictionary in c.upgrades_at(tile):
-			var better := UiKit.button("%s\n%s" % [c.data.buildings[up.kind].name, _price(up.gold, up.hearts)], func() -> void: upgrade.emit(tile, str(up.kind)))
-			better.icon = _portrait(up.kind)
-			better.expand_icon = true
-			better.add_theme_constant_override("icon_max_width", 68)
-			better.custom_minimum_size.y = 80
-			better.add_theme_font_size_override("font_size", 20)
-			better.tooltip_text = UiKit.building_tip(up.kind)
-			better.disabled = int(c.home.gold) < int(up.gold) or int(c.home.hearts) < int(up.hearts)
-			stack.add_child(better)
-	var next := c.next_level(kind)
-	if not next.is_empty():
-		var up: Dictionary = c.data.buildings[next.kind]
-		var why := c.why_not_upgrade(tile)
-		var b := UiKit.button("%s\n%s" % [up.name, _price(next.gold, next.hearts)], func() -> void: upgrade.emit(tile, str(next.kind)))
-		b.icon = _portrait(next.kind)
-		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width", 60)
-		b.custom_minimum_size.y = 72
-		b.add_theme_font_size_override("font_size", 19)
-		b.disabled = why != ""
-		stack.add_child(b)
-		var more := UiKit.label(str(up.blurb) if c.main_of(kind) != "keep" else "Raiders will come for it, so get ready.", 18)
-		if why != "":
-			more.text = why.left(1).to_upper() + why.substr(1) + "."
+	var why := c.why_not_upgrade(tile) if c.main_of(kind) != "" else ""
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 6)
+	for up: Dictionary in ups:
+		var price := [["chest", int(up.gold)]]
+		if int(up.hearts) > 0:
+			price.append(["star_heart", int(up.hearts)])
+		var can: bool = why == "" and int(c.home.gold) >= int(up.gold) and int(c.home.hearts) >= int(up.hearts)
+		cards.add_child(UiKit.upgrade_card(str(up.kind), price, can, _portrait, func() -> void: upgrade.emit(tile, str(up.kind))))
+	if not ups.is_empty():
+		stack.add_child(cards)
+	if not ups.is_empty() and (why != "" or c.main_of(kind) == "keep"):
+		var more := UiKit.label("Raiders will come for it, so get ready." if why == "" else why.left(1).to_upper() + why.substr(1) + ".", 18)
 		more.autowrap_mode = TextServer.AUTOWRAP_WORD
 		stack.add_child(more)
 	var row := HBoxContainer.new()
@@ -422,6 +412,32 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 	stack.add_child(row)
+	_panel.add_child(stack)
+	_panel.visible = true
+
+
+## A ramp you built: make it stone, or take it down.
+func show_ramp(c: CoreCampaign, tile: int) -> void:
+	_roster_open = false
+	_empty(_panel)
+	var stone: bool = c.ramp_at(tile)[2] == CoreIsland.STONE
+	var stack := _stack()
+	stack.custom_minimum_size.x = 250
+	var head := HBoxContainer.new()
+	var title := UiKit.label("Stone ramp" if stone else "Wooden ramp", 27)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(UiKit.button("Close", func() -> void: panel_closed.emit()))
+	stack.add_child(head)
+	if not stone:
+		var better := UiKit.button("Stone ramp\n%d gold" % int(c.book.stone_ramp_gold), func() -> void: ramp_changed.emit(tile, true))
+		better.icon = _portrait("pic_ramp_stone")
+		better.expand_icon = true
+		better.add_theme_constant_override("icon_max_width", 96)
+		better.custom_minimum_size.y = 110
+		better.disabled = int(c.home.gold) < int(c.book.stone_ramp_gold)
+		stack.add_child(better)
+	stack.add_child(UiKit.button("Take down   +%d gold" % c.ramp_worth(tile), func() -> void: ramp_changed.emit(tile, false)))
 	_panel.add_child(stack)
 	_panel.visible = true
 

@@ -82,7 +82,7 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"star_heart": _star_heart(k)
 			"chest": _chest(k)
 			"gift": _gift(k)
-			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends", "pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map", "pic_heart", "pic_bow", "pic_staff": _picture(k, parts[0])
+			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends", "pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map", "pic_heart", "pic_bow", "pic_staff", "pic_up", "pic_ramp", "pic_ramp_stone": _picture(k, parts[0])
 			"boat": _boat(k)
 			"tree": _tree(k)
 			"bush": _bush(k)
@@ -216,6 +216,40 @@ static func _star_heart(k: MeshKit) -> void:
 
 
 ## Big plain pictures for the upgrade cards, square to the picture's camera (which looks along -1, 0, -1).
+## A ramp somebody built, going up by `rise` towards `way`: crooked planks on two beams, or stone steps between low walls.
+static func ramp(k: MeshKit, foot: Vector3, way: Vector3, rise: float, stone: bool, seed_value: int, long := 1.0) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 31 + 7
+	var side := Vector3(-way.z, 0, way.x)
+	var yaw := atan2(-way.z, way.x)
+	var pitch := atan2(rise, long)
+	var flat := Basis(Vector3.UP, yaw)
+	var tilt := flat * Basis(Vector3(0, 0, 1), pitch)
+	var lean := tilt.get_euler()
+	var wide := 0.84 * long
+	if stone:
+		for i in 6:
+			var high := rise * (i + 0.75) / 6.0
+			k.box(Vector3(long / 6.0 + 0.004, high, wide), foot + way * long * ((i + 0.5) / 6.0 - 0.5) + Vector3(0, high / 2.0, 0),
+				Palette.STONE.lightened(rng.randf() * 0.1).darkened(rng.randf() * 0.08), Vector3(0, yaw, 0))
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(sqrt(long * long + rise * rise), 0.12 * long, 0.1 * long), foot + side * s * wide * 0.52 + Vector3(0, rise * 0.5 + 0.03 * long, 0), Palette.STONE_DARK, lean)
+			k.box(Vector3(0.16, 0.24, 0.16) * long, foot + side * s * wide * 0.52 - way * long * 0.44 + Vector3(0, 0.12 * long, 0), Palette.STONE, Vector3(0, yaw, 0))
+		return
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(sqrt(long * long + rise * rise), 0.07 * long, 0.07 * long), foot + side * s * wide * 0.34 + Vector3(0, rise * 0.5 - 0.07 * long, 0), Palette.WOOD_DARK, lean)
+		for at: float in [-0.02, 0.36]:  # legs, none of them quite straight
+			var high := rise * (at + 0.5)
+			k.box(Vector3(0.07 * long, high, 0.07 * long), foot + side * s * wide * 0.4 + way * long * at + Vector3(0, high / 2.0 - 0.03 * long, 0), Palette.WOOD_DARK, Vector3(rng.randf_range(-0.12, 0.12), yaw, rng.randf_range(-0.12, 0.12)))
+		var post := rise + 0.13 * long
+		k.box(Vector3(0.06 * long, post, 0.06 * long), foot + side * s * wide * 0.52 + way * long * 0.4 + Vector3(0, post / 2.0, 0), Palette.WOOD, Vector3(rng.randf_range(-0.1, 0.1), yaw, rng.randf_range(-0.1, 0.1)))
+	for i in 9:
+		var along := (i + 0.5) / 9.0
+		var crooked := (tilt * Basis(Vector3.UP, rng.randf_range(-0.1, 0.1)) * Basis(Vector3(1, 0, 0), rng.randf_range(-0.05, 0.05))).get_euler()
+		k.box(Vector3(0.105 * long, 0.035 * long, wide * rng.randf_range(0.88, 1.1)), foot + way * long * (along - 0.5) + side * rng.randf_range(-0.04, 0.04) * long + Vector3(0, rise * along - 0.01 * long, 0),
+			[Palette.WOOD.lightened(0.12), Palette.THATCH.darkened(0.12), Palette.WOOD][rng.randi() % 3], crooked)
+
+
 static func _picture(k: MeshKit, what: String) -> void:
 	var turn := PI / 4.0
 	match what:
@@ -242,6 +276,15 @@ static func _picture(k: MeshKit, what: String) -> void:
 				k.cone(0.12, 0.0, 0.11, Vector3(-0.03, 0.295, -0.03), Palette.EMBER, 4, Vector3(0, turn, 0))
 				k.cone(0.022, 0.022, 0.36, Vector3(0.12, 0.33, 0.12), Palette.WOOD, 6, Vector3(0.35, 0, -0.35))
 				k.ball(0.04, Vector3(0.055, 0.15, 0.055), Palette.GOLD, Vector3.ONE, 8)
+		"pic_ramp", "pic_ramp_stone":
+			k.box(Vector3(0.18, 0.3, 0.44), Vector3(-0.19, 0.15, 0), Palette.CHALK)
+			k.box(Vector3(0.18, 0.04, 0.44), Vector3(-0.19, 0.31, 0), Palette.GRASS[1].lightened(0.3))
+			ramp(k, Vector3(0.07, 0.0, 0), Vector3(-1, 0, 0), 0.33, what == "pic_ramp_stone", 3, 0.36)
+		"pic_up":  # better!
+			var green := Color("4fb548")
+			k.box(Vector3(0.17, 0.26, 0.06), Vector3(0, 0.15, 0), green, Vector3(0, turn, 0))
+			for i in 9:
+				k.box(Vector3(0.44 - i * 0.052, 0.028, 0.06), Vector3(0, 0.285 + i * 0.027, 0), green, Vector3(0, turn, 0))
 		"pic_heart":
 			var side := Vector3(0.7071, 0, -0.7071)
 			for way: float in [-1.0, 1.0]:

@@ -11,6 +11,9 @@ var size: int
 var seed_value: int
 var level := PackedInt32Array()
 var ramp := PackedInt32Array()
+var made := {}  # ramps somebody built: tile -> WOOD or STONE. They work like any slope and only look different.
+const WOOD := 1
+const STONE := 2
 ## Boats land here: [tile, direction out to sea]
 var landings: Array = []
 
@@ -40,12 +43,18 @@ static func from_dict(d: Dictionary) -> CoreIsland:
 		isle.level.append(int(v))
 	for v: Variant in d.ramp:
 		isle.ramp.append(int(v))
+	for v: Variant in (d.made if d.get("made") is Array else []):
+		if v is Array and v.size() == 2 and isle.ramp.size() > int(v[0]) and int(v[0]) >= 0 and isle.ramp[int(v[0])] >= 0:
+			isle.made[int(v[0])] = STONE if int(v[1]) == STONE else WOOD
 	isle._find_landings()
 	return isle
 
 
 func to_dict() -> Dictionary:
-	return {"size": size, "seed": seed_value, "level": Array(level), "ramp": Array(ramp)}
+	var out := {"size": size, "seed": seed_value, "level": Array(level), "ramp": Array(ramp)}
+	if not made.is_empty():
+		out.made = made.keys().map(func(t: int) -> Array: return [t, made[t]])
+	return out
 
 
 func inside(x: int, y: int) -> bool:

@@ -137,7 +137,7 @@ func _build_low_ground() -> void:
 
 
 func _corner(t: int, sx: int, sy: int) -> float:
-	if island.ramp[t] < 0:
+	if island.ramp[t] < 0 or island.made.has(t):  # a built ramp stands on flat ground
 		return 0.28 + (island.level[t] - 1) * STEP
 	var along := sx * CoreIsland.DX[island.ramp[t]] + sy * CoreIsland.DY[island.ramp[t]]
 	return 0.28 + (island.level[t] - 1 + (1.0 if along > 0 else 0.0)) * STEP
@@ -160,14 +160,16 @@ func _build_ground() -> void:
 			var b := island.step_tile(t, dir)
 			var other := island.level[b] if b >= 0 else 0
 			beach = beach or (island.level[t] == 1 and other == 0)
-			var ramp_up_to_here := b >= 0 and island.ramp[b] == (dir + 2) % 4 and other == island.level[t] - 1
-			exposed.append((other < island.level[t] and not ramp_up_to_here) or (island.ramp[t] >= 0 and dir != island.ramp[t] and dir != (island.ramp[t] + 2) % 4))
-		if island.ramp[t] >= 0:
+			var ramp_up_to_here := b >= 0 and island.ramp[b] == (dir + 2) % 4 and other == island.level[t] - 1 and not island.made.has(b)
+			exposed.append((other < island.level[t] and not ramp_up_to_here) or (island.ramp[t] >= 0 and not island.made.has(t) and dir != island.ramp[t] and dir != (island.ramp[t] + 2) % 4))
+		if island.ramp[t] >= 0 and not island.made.has(t):
 			color = Palette.PATH
 		elif beach:
 			color = Palette.SAND.lerp(color, 0.25)
 		color = color.lightened(rng.randf() * 0.07).darkened(rng.randf() * 0.04)
 		_tile(k, t, x, z, color, exposed)
+		if island.made.has(t):
+			Models.ramp(k, Vector3(x + 0.5, _corner(t, 0, 0), z + 0.5), Vector3(CoreIsland.DX[island.ramp[t]], 0, CoreIsland.DY[island.ramp[t]]), STEP, island.made[t] == CoreIsland.STONE, t)
 	var body := MeshInstance3D.new()
 	body.mesh = k.build()
 	body.material_override = MeshKit.matte()
@@ -175,7 +177,7 @@ func _build_ground() -> void:
 
 
 func _tile(k: MeshKit, t: int, x: float, z: float, color: Color, exposed: Array[bool]) -> void:
-	var e := 0.0 if island.ramp[t] >= 0 else BEVEL
+	var e := 0.0 if island.ramp[t] >= 0 and not island.made.has(t) else BEVEL
 	var x0 := x + (e if exposed[2] else 0.0)
 	var x1 := x + 1.0 - (e if exposed[0] else 0.0)
 	var z0 := z + (e if exposed[3] else 0.0)

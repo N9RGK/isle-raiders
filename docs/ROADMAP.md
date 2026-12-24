@@ -34,16 +34,40 @@ slopes at home; gold and Star Hearts in plain sight; better rewards for helpers;
 **Done, 0.11:** squads that last with named leaders, the roster, resting and the healer, your boat on the beach, corner gaps at cliffs, a page that
 retries loading.
 
-**Done, 0.12:** helping pays best: gifts to pick at home, team gold.
+**Done, 0.11.1:** building upgrades as big picture cards.
 
-**Next** (design in `CAMPAIGN.md`; order set by Dan 2026-12-24: new things to play before polish)
+## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
 
-1. **Unlock by unlock,** the same at home and away, together with **more islands**: mage college, sheep island, siege engineer.
-2. **Bigger boats:** circling and landing, the three shipwright quests.
-3. Shoot at ships before they land. Choosing a trip's length.
-4. The three ways to get stronger, with many more cards. Data handed out by the server, so new units and tuning need no new version.
-5. The big upgrades with their quests, then the dragon chain, heroes and scary islands, each as a whole series.
-6. The wishes list in `CAMPAIGN.md`. A page older than the server should offer to reload.
+1. **One update at a time.** Dan says "go", and only that update is built.
+2. **New ideas go on the list below.** They never change the update being built.
+3. **Only a bug jumps the line,** and it is fixed before the next update starts. "Bug" means broken.
+4. **An update arrives finished:** tested, installed once, with a short note. No part-updates in between.
+5. **Then stop and wait.** Do not start the next one unasked.
+
+The family reads the same plan in the "Build plan" tab of the design doc. Keep both alike.
+
+## The seven updates (design in `CAMPAIGN.md`; order set by Dan, 2026-12-24)
+
+1. **The dragon series.** First, so dragons can be used in everything after it (Dan, 2026-12-24). **No dragons of any kind until a player has beaten this quest:** the
+   nest leaves the mage tower's upgrades until then. Ten islands at once with their own bosses, the crags and the eggs, **the mother dragon as the final boss**, the
+   nest at home with one more level, spearmen who climb on. *Decide first: the ten islands and their bosses; do players who have a nest at home keep it?*
+2. **Siege.** Siege engineer's island with the catapult ship as boss, siege workshop, catapult crews, trebuchet towers.
+3. **Your own boat.** Rescue the shipwright, a sailing ship with more squads, circling and landing, the boat as first tower, the rowboat if it sinks.
+4. **Mages and sheep.** Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decide first: do
+   players keep what they can build now? Suggested: yes.*
+5. **Bigger ships.** Lumber camp, shipyard and warship, raider camp, shooting boats before they land, choosing a trip's length.
+6. **Cards and gear.** The three ways to get stronger, a much bigger pool with cards for towers and buildings, gear from separate buildings, "More friends" toned
+   down, data handed out by the server.
+7. **Better together.** Much later (Dan, 2026-12-24). Gifts for helpers, team gold, wooden ramps at home that upgrade to a **drawbridge** (own squads cross, raiders
+   can't). *Written except the drawbridge, on branch `better-together`; not fully tested, and not part of any release.*
+
+**Bugs to check:** "no other islands in sight" while friends are playing; one three-second freeze; why pages failed to load (they retry now).
+
+**Polish, one update of its own, whenever Dan likes:** walls that bend into the cliff, taller corner towers, no brown pad under wall archers, upgrading a whole
+stretch; training ground, birds, island name, more house levels, taking down the ramps an island came with; clearer picked squad, clearer fire arrows from
+towers, alliance list top right; squad faces and names; map sizes; a page older than the server offers to reload.
+
+**Later, no order yet:** the other big upgrades and scary islands, each as a series; heroes; treasures, sets and seasons; themes; games.julicher.net.
 
 Alongside: the art upgrade, seasons, and **the site's networking library** (step 2 of `docs/porting.md` in julicher-games): games
 would survive the host leaving. It needs players keyed by a lasting id, a full saved state of `CoreSim` (today `CoreCodec` packs only

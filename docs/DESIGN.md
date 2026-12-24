@@ -87,6 +87,8 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 - **Short ways up** (2026-12-24: "things are taking the long way around"). Bigger islands had as few slopes as small ones. Now a slope is added
   wherever the top of a cliff is more than 9 steps' walk away (7 at first; "slightly fewer ramps", same day) (`CoreIsland.add_shortcuts`). Home islands keep theirs in the save (`slopes`),
   never under a building.
+- **Ramps you build look built** (2026-12-24): rickety wood for 4 gold, stone for 8 more, taken down for most of it back. The hillside slopes that came with the
+  island stay as they are.
 - **Every campaign battle pays everyone in it,** however they got there, and Leave after a battle goes to your island, not the menu.
 - **Ten waves with bosses** (2026-12-24: "four is still too short"). Quick games and trips have ten waves; defending a hall has six, then eight. Every
   battle ends with a boss, most have a mini boss before it, and each island has its own shape (`bosses` in `data/campaign.json`). Harder within
@@ -95,6 +97,8 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 - **No forge bonus** (2026-12-24): standing beside a forge no longer helps. It made people build forges everywhere.
 - **Bosses have thick skin** (`lasts`): a strong team deals thousands of damage a second, so health alone never saved them. Now each takes at least 13 to
   28 seconds to beat. Fire arrows also work for arrow and crossbow towers.
+- **Upgrades are read without reading** (2026-12-24: the kids skipped them, "just a wall of text"). Every building upgrade is a big card: the building, a green
+  arrow up, a bow, flame, staff or shield for what it does, and the price. The words are in the tooltip. Same card in battle and at home (`UiKit.upgrade_card`).
 - **The page tries again by itself** when loading fails or stalls (James needed four reloads on 2026-12-24), and says so in `problems/`.
 - **A decided battle goes quiet** (`GameSession.go_quiet`): the alliance can sail again while someone still looks at their reward, and the old battle
   must not be mistaken for the new one.

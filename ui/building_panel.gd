@@ -16,6 +16,7 @@ var _title := UiKit.label("", 26)
 var _pips := UiKit.label("", 19)
 var _about := UiKit.label("", 19)
 var _offers := GridContainer.new()
+var _plain := VBoxContainer.new()
 var _shown := ""
 var _portraits := {}
 var _sure := false  # Sell asks once more
@@ -43,6 +44,8 @@ func _ready() -> void:
 	_offers.add_theme_constant_override("h_separation", 6)
 	_offers.add_theme_constant_override("v_separation", 6)
 	stack.add_child(_offers)
+	_plain.add_theme_constant_override("separation", 6)
+	stack.add_child(_plain)
 
 
 func close() -> void:
@@ -73,7 +76,8 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 	_shown = now
 	var spec: Dictionary = GameData.all().buildings[building.kind]
 	var supplies := int(me.get("supplies", 0))
-	_offers.columns = 3 if spec.family == "forge" else 1
+	var choices := open_upgrades(building.kind, int(me.get("hearts", 0)))
+	_offers.columns = 3 if spec.family == "forge" else maxi(1, choices.size())
 	_title.text = spec.name
 	_pips.visible = int(spec.tiers) > 1
 	if spec.get("legendary", false):
@@ -85,30 +89,34 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 	var extra := ""
 	if "high" in building.bonus:
 		extra += " High ground: reaches farther."
-	_about.text = spec.blurb + extra
-	for c in _offers.get_children():
-		_offers.remove_child(c)
-		c.queue_free()
+	_about.text = spec.blurb + extra if choices.is_empty() and spec.family != "forge" else extra.strip_edges()  # the pictures say it better
+	_about.visible = _about.text != ""
+	_title.tooltip_text = UiKit._wrap(spec.blurb)
+	_title.mouse_filter = Control.MOUSE_FILTER_PASS
+	for box: Container in [_offers, _plain]:
+		for c in box.get_children():
+			box.remove_child(c)
+			c.queue_free()
+	for kind: String in choices:
+		var up: Dictionary = GameData.all().buildings[kind]
+		var price := [["", int(up.cost)]]
+		if up.get("legendary", false):
+			price.append(["star_heart", 1])
+		_offers.add_child(UiKit.upgrade_card(kind, price, supplies >= int(up.cost), _picture, func() -> void: upgrade_picked.emit(kind)))
 	if spec.family == "house" and not spec.get("home", false):
 		if int(me.get("house", -1)) != tile:
 			_small_offer("Put my flag here", "Just for fun", true, "Flies your flag on this house.", func() -> void: claim_picked.emit())
 	var mend := int(building.repair)
 	if mend > 0:
 		_small_offer("Repair   %d supplies" % mend, "Good as new" if supplies >= mend else "Mends as much as you can pay for", supplies > 0,
-			"Fixes damage right away. It costs twice as much in the middle of a fight.", func() -> void: repair_picked.emit())
+			"Fixes damage right away. It costs twice as much in the middle of a fight.", func() -> void: repair_picked.emit(), "pic_heart")
 	if spec.get("trains", "") == "dragon":
 		var price := int(GameData.all().rules.dragon_cost)
 		for s: Dictionary in squads:
 			if s.kind != "dragon":
 				var id := int(s.id)
 				_small_offer("%s: ride a dragon!" % GameData.all().units[s.kind].name, "%d supplies" % price, supplies >= price,
-					"This squad becomes a dragon and its rider.\nPick it, then tap where it should FOOM.", func() -> void: train_picked.emit(id))
-	var choices := open_upgrades(building.kind, int(me.get("hearts", 0)))
-	for kind: String in choices:
-		var up: Dictionary = GameData.all().buildings[kind]
-		var price := ("%d and your Star Heart" if up.get("legendary", false) else "%d supplies") % int(up.cost)
-		_offer(up.name, price, supplies >= int(up.cost), UiKit.building_tip(kind), kind,
-			func() -> void: upgrade_picked.emit(kind))
+					"This squad becomes a dragon and its rider.\nPick it, then tap where it should FOOM.", func() -> void: train_picked.emit(id), "dragon")
 	if spec.family == "forge":
 		_show_gear(me, supplies)
 	if spec.family != "house" and not spec.get("home", false):
@@ -122,6 +130,12 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 				show_for(same, me, squads))
 	if spec.family != "forge" and not spec.get("home", false) and spec.upgrades.is_empty() and not spec.has("trains"):
 		_about.text += " Fully upgraded."
+
+
+func _picture(kind: String) -> Texture2D:
+	if not _portraits.has(kind):
+		_portraits[kind] = UiKit.portrait(self, kind)
+	return _portraits[kind]
 
 
 func _show_gear(me: Dictionary, supplies: int) -> void:
@@ -167,21 +181,15 @@ func _gear_card(g: Dictionary, level: int, price: String, can_buy: bool, pressed
 	return b
 
 
-func _small_offer(title: String, under: String, can_buy: bool, tip: String, pressed: Callable) -> void:
-	_offer(title, under, can_buy, tip, "", pressed).custom_minimum_size = Vector2(118 if _offers.columns == 3 else 290, 58)
-
-
-func _offer(title: String, price: String, can_buy: bool, tip: String, kind: String, pressed: Callable) -> Button:
-	var b := UiKit.button("%s\n%s" % [title, price], pressed)
+func _small_offer(title: String, under: String, can_buy: bool, tip: String, pressed: Callable, icon := "") -> void:
+	var b := UiKit.button("%s\n%s" % [title, under], pressed)
 	b.disabled = not can_buy
 	b.tooltip_text = tip
-	b.custom_minimum_size = Vector2(290, 84)
+	b.custom_minimum_size = Vector2(290, 58)
 	b.add_theme_font_size_override("font_size", 18)
-	if kind != "":
-		if not _portraits.has(kind):
-			_portraits[kind] = UiKit.portrait(self, kind)
-		b.icon = _portraits[kind]
+	if icon != "":
+		b.icon = _picture(icon)
 		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width", 64)
-	_offers.add_child(b)
-	return b
+		b.add_theme_constant_override("icon_max_width", 56)
+		b.custom_minimum_size.y = 72
+	_plain.add_child(b)

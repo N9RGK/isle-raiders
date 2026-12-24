@@ -23,6 +23,7 @@
   "rest_trips": {"alone": 2, "healer": 1},
   "leaders": ["Tilda", "Bram", "Olga", "Finn", "Greta", "Magnus", "Pip", "Hazel", "Otto", "Juniper", "Rolf", "Wren", "Basil", "Astrid", "Gus", "Marigold", "Thorn", "Elsa", "Barley", "Ingrid", "Moss", "Ruby", "Hugo", "Clover", "Sven", "Poppy", "Ulf", "Nettle", "Bruno", "Saffron"],
   "slope_gold": 4,
+  "stone_ramp_gold": 8,
   "most_slopes": 40,
   "gold_per_supply": 2,
   "sail_seconds": 8,

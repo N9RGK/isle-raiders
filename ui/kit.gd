@@ -95,6 +95,66 @@ static func picture_card(picture: Texture2D, title: String, about: String, picke
 	return b
 
 
+## What a building is good for, as pictures: a bow, a flame, a staff, a shield.
+static func good_for(kind: String) -> Array[String]:
+	var spec: Dictionary = GameData.all().buildings[kind]
+	var out: Array[String] = []
+	match str(spec.get("attack", "")):
+		"arrow", "bolt": out.append("pic_bow")
+		"fire": out.append("pic_fire")
+		"beam": out.append("pic_staff")
+	match str(spec.family):
+		"wall": out.append("pic_shield")
+		"mine": out.append("chest")
+		"farm": out.append("pic_friends")
+		"house": out.append_array(["pic_shield", "pic_heart"] if not spec.get("home", false) else ["pic_shield"])
+	if spec.get("trains", "") == "dragon":
+		out.append("dragon")
+	return out
+
+
+## An upgrade you can read without reading: the building it becomes, a green arrow up, what it is good for, and the price.
+## picture: kind -> Texture2D. price: [[picture or "", number]].
+static func upgrade_card(kind: String, price: Array, can_buy: bool, picture: Callable, pressed: Callable) -> Button:
+	var b := button("", pressed)
+	b.disabled = not can_buy
+	b.tooltip_text = building_tip(kind)
+	b.custom_minimum_size = Vector2(142, 226)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var stack := VBoxContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	stack.add_theme_constant_override("separation", 0)
+	stack.add_child(big_picture(picture.call(kind), 104))
+	var signs := HBoxContainer.new()
+	signs.alignment = BoxContainer.ALIGNMENT_CENTER
+	signs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for one: String in good_for(kind):
+		signs.add_child(big_picture(picture.call(one), 46))
+	stack.add_child(signs)
+	var title := label(str(GameData.all().buildings[kind].name), 18)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(title)
+	var cost := HBoxContainer.new()
+	cost.alignment = BoxContainer.ALIGNMENT_CENTER
+	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part: Array in price:
+		if part[0] != "":
+			cost.add_child(big_picture(picture.call(part[0]), 30))
+		var number := label(str(part[1]), 25)
+		number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cost.add_child(number)
+	stack.add_child(cost)
+	stack.modulate.a = 1.0 if can_buy else 0.55
+	b.add_child(stack)
+	var up := big_picture(picture.call("pic_up"), 44)
+	up.position = Vector2(4, 4)
+	up.modulate.a = stack.modulate.a
+	b.add_child(up)
+	return b
+
+
 static func big_picture(picture: Texture2D, size: int) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = picture
