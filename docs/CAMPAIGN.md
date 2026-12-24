@@ -19,8 +19,8 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
   come from what each player invests in. Upgrades need to branch and go deep, not just add numbers. When rolling a mix, check
   that it supports at least four distinct styles, counting the ones always available from the start; add a test for this.
 
-- **Keepsakes** (the kids' decision). At the end of a playthrough each player is offered two or three prizes that match what
-  was earned in the run (see Big upgrades) and keeps one for good; the collection grows over time and becomes that player's personality. One source can offer several forms: a dragon
+- **Keepsakes** (the kids' decision). At the end of a playthrough each player is offered two or three of the things
+  they earned in the run (see Big upgrades) and picks one to keep forever; the rest stays behind with that run; the collection grows over time and becomes that player's personality. One source can offer several forms: a dragon
   egg (start with one), a dragon compass (the dragon island is on any future map), dragon lore (dragons stay unlocked). Each
   player chooses alone. A finished island may be saved as a trophy.
   - Keepsakes are the only thing that outlives a playthrough. Store them apart from the home island, with their own version.
@@ -128,9 +128,9 @@ only arrows and mage towers can hurt her; under-upgraded players are meant to lo
 
 ### Big upgrades
 
-The family's list of grand prizes (2026-12-23). **At the end of a run each player is offered two or three, matching what was
-earned during that run, and keeps one.** It belongs to that player alone. **Every big upgrade has its own island and quest**;
-finishing the quest puts the upgrade among the possible choices.
+The family's list of grand prizes (2026-12-23). **Every big upgrade has its own island and quest.
+Finish it and you have the upgrade right away; during the run you get and use everything you win.** At the end each player is
+offered two or three of the things they earned and picks one to keep forever. It belongs to that player alone.
 
 - **Super mage tower**, and **super walls**.
 - **Dragon nest**, for its owner only: a permanent dragon that does not take away a unit.
@@ -155,7 +155,7 @@ that knocks every raider down once a wave.
 | Storm lighthouse | Lighthouse rock | keep the lamp burning through a storm |
 | Giant's drum | Giant's table | take the drum back before the raiders wake the giant |
 
-Open: how many may one player bring to a battle? Suggested: one, to keep some risk.
+No limit on how many you use in one battle: you get all the rewards.
 
 ### Quests
 
