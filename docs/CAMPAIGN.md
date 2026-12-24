@@ -27,8 +27,9 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
   egg (start with one), a dragon compass (the dragon island is on any future map), dragon lore (dragons stay unlocked). Each
   player chooses alone. A finished island may be saved as a trophy.
   - **You start each campaign with everything you have kept** (2026-12-23; replaces bringing only one set). If collections get
-    too big the rewards can be reset, *maybe* as seasons. Suggested: the family decides together when a season ends, and old
-    collections stay viewable in a trophy room. Tag each keepsake with its season from the first save version.
+    too big the rewards can be reset, *maybe* as seasons. Length not decided: a week, two weeks? After a season you
+    may get a **unique skin** for the things you kept, or a buff (not decided). Suggested: a skin, since buffs would bring back the
+    head start a reset removes; count campaigns rather than days; keep old collections viewable in a trophy room. Tag each keepsake with its season from the first save version.
   - Keepsakes are the only thing that outlives a campaign. Store them apart from the home island, with their own version.
   - They are long-lived and precious: never let an update or a failed save lose one. Include them in the backup code.
   - A compass changes the shared island mix, so the mix is rolled after everyone's keepsakes are known.
@@ -49,13 +50,14 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 ## Home island
 
 - One per player, slightly larger than a battle island. Never several on one screen.
-- Middle zone for big buildings; defenses anywhere. The "everything stays reachable" rule and the lit-up tiles stay.
+- **One of each main building** (hall, dragon nest and so on), and as many mundane ones as you want. **No fixed plots:** build
+  anywhere, on an island with some larger open areas so there is always room (2026-12-23). The "everything stays reachable" rule and the lit-up tiles stay.
 - Gold mine on a gold vein: extra supplies in battles. Farm, upgradable: bigger squads. Mage tower: needed to field mages,
   unlocked at the mage college. Dragon nest: unlocked by an egg; sells dragon upgrades. Sheep farm: from sheep island.
 - **Only the main hall brings raiders** (decided 2026-12-23; it used to be every big build). Each base has one main building.
   Upgrading it draws an attack aimed at it. Mines, farms, nests and the rest are built in peace.
   A pop-up warns first; then choose help horn or alone. Win: finished. Lose: the hall keeps its old level *(suggested)*, try again.
-  What a bigger hall gives is open; suggested: more plots for big buildings.
+  What a bigger hall gives is open; suggested: other buildings can be upgraded only as high as the hall.
 - Alone pays a small bonus. Helpers earn resources for their own islands.
 
 ### Choices and flavor
@@ -64,7 +66,6 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
   want you along. Quickplay keeps every tower open to everyone *(suggested)*.
 - **Nobody can have everything.** Space and resources at home are limited, so islands differ: one player goes for trebuchets
   and catapults, another for dragons. Never add a way to max out everything.
-- The limit is a small number of plots for big buildings *(suggested)*, so it is a choice rather than a grind.
 
 ## Horns: the lobby in disguise
 
@@ -177,6 +178,7 @@ No limit on how many you use in one battle: you get all the rewards.
 
 ### Ending or going on
 
+- A campaign is **10 expeditions** for now (2026-12-23). Keep the number in `data/`.
 - When a campaign's last battle is won: **take your keepsake and start fresh, or keep going without it.** (Quickplay already
   has "Keep going".) The end of a good run needs a proper celebration and reward: the kids were chanting on wave 8.
 
@@ -187,10 +189,9 @@ No limit on how many you use in one battle: you get all the rewards.
 
 ## Open: ask the family
 
-0. When does a campaign end (suggested: a big final battle after 10 to 15 expeditions)? Do we want
-   seasons, and what are the first sets? Is a campaign
+0. How long is a season, and is the prize a skin or a buff? What are the first sets? Is a campaign
    shared, so everyone gets the same mix (suggested: yes)?
-1. Is the limit at home plots, resources or both? Can you knock down a big building and swap it, and what do you get back?
+1. Can you knock down a big building and swap it, and what do you get back?
 2. What does losing an expedition cost?
 3. Can one player sail alone?
 4. What happens when one kid is far ahead?
