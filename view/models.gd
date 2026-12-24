@@ -69,7 +69,7 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"cottage": _cottage(k)
 			"star_heart": _star_heart(k)
 			"chest": _chest(k)
-			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends": _picture(k, parts[0])
+			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends", "pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map": _picture(k, parts[0])
 			"boat": _boat(k)
 			"tree": _tree(k)
 			"bush": _bush(k)
@@ -205,6 +205,29 @@ static func _star_heart(k: MeshKit) -> void:
 static func _picture(k: MeshKit, what: String) -> void:
 	var turn := PI / 4.0
 	match what:
+		"pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map":  # little blocks of ground for the map maker
+			k.box(Vector3(0.52, 0.05, 0.52), Vector3(0, 0.025, 0), Palette.SEA.lightened(0.35))
+			if what == "pic_sea":
+				for i in 3:
+					k.box(Vector3(0.13, 0.012, 0.025), Vector3(-0.12 + i * 0.12, 0.055, 0.1 - i * 0.12), Color.WHITE)
+				return
+			k.box(Vector3(0.42, 0.06, 0.42), Vector3(0, 0.07, 0), Palette.SAND)
+			k.box(Vector3(0.34, 0.03, 0.34), Vector3(0, 0.11, 0), Palette.GRASS[0].lightened(0.3))
+			var tops: int = {"pic_hill": 1, "pic_peak": 2}.get(what, 0)
+			for i in tops:
+				var wide := 0.3 - i * 0.11
+				k.box(Vector3(wide, 0.13, wide), Vector3(-0.01 - i * 0.02, 0.19 + i * 0.16, -0.01 - i * 0.02), Palette.CHALK)
+				k.box(Vector3(wide, 0.03, wide), Vector3(-0.01 - i * 0.02, 0.27 + i * 0.16, -0.01 - i * 0.02), Palette.GRASS[i + 1].lightened(0.3))
+			if what == "pic_slope":
+				k.box(Vector3(0.15, 0.16, 0.34), Vector3(-0.095, 0.2, 0), Palette.CHALK)
+				k.box(Vector3(0.15, 0.03, 0.34), Vector3(-0.095, 0.29, 0), Palette.GRASS[1].lightened(0.3))
+				for i in 5:
+					k.box(Vector3(0.035, 0.16 - i * 0.03, 0.2), Vector3(-0.003 + i * 0.034, 0.2 - i * 0.015, 0), Palette.SAND.darkened(0.12))
+			if what == "pic_map":
+				k.box(Vector3(0.13, 0.12, 0.13), Vector3(-0.03, 0.18, -0.03), Palette.PAPER)
+				k.cone(0.12, 0.0, 0.11, Vector3(-0.03, 0.295, -0.03), Palette.EMBER, 4, Vector3(0, turn, 0))
+				k.cone(0.022, 0.022, 0.36, Vector3(0.12, 0.33, 0.12), Palette.WOOD, 6, Vector3(0.35, 0, -0.35))
+				k.ball(0.04, Vector3(0.055, 0.15, 0.055), Palette.GOLD, Vector3.ONE, 8)
 		"pic_sword":
 			k.box(Vector3(0.055, 0.34, 0.02), Vector3(0, 0.31, 0), Palette.STEEL, Vector3(0, turn, 0.0))
 			k.cone(0.03, 0.0, 0.06, Vector3(0, 0.505, 0), Palette.STEEL, 4, Vector3(0, 0, 0))

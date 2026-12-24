@@ -24,6 +24,9 @@ var my_name := "Captain"
 ## For the campaign. trip: how this battle starts, from CoreCampaign (host only). perks: what I bring from home.
 var trip := {}
 var perks := {}
+## Islands the family made. ground: play exactly this one (from the map maker). maps: a quick game sometimes lands on one of these.
+var ground: CoreMap
+var maps: Array = []
 var my_color := -1  # the color this player likes, -1 for any
 var hosting := false  # true when this computer runs the game, alone or not
 var sim: CoreSim
@@ -180,7 +183,14 @@ func new_island(seed_value: int = 0) -> void:
 		sim.dispose()
 	if not trip.is_empty():
 		seed_value = int(trip.seed)
-	sim = CoreSim.new(GameData.all(), seed_value if seed_value > 0 else randi_range(1, 999999), trip)
+	var setup := trip
+	if trip.is_empty():
+		var made := ground
+		if made == null and not maps.is_empty() and randf() < float(GameData.all().maps.quick_chance):
+			made = maps.pick_random()
+		if made != null:
+			setup = made.setup()
+	sim = CoreSim.new(GameData.all(), seed_value if seed_value > 0 else randi_range(1, 999999), setup)
 	for id: int in people:
 		sim.add_player(id, people[id][0], people[id][1], people[id][2])
 	_events.clear()

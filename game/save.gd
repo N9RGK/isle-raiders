@@ -61,18 +61,30 @@ static func _write(path: String, what: Dictionary) -> void:
 
 
 static func to_code(c: CoreCampaign) -> String:
-	var raw := JSON.stringify(c.to_dict()).to_utf8_buffer()
-	return "%s%d-%s" % [MARK, raw.size(), Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_DEFLATE))]
+	return pack(MARK, c.to_dict())
+
+
+## Anything small as text to copy and paste.
+static func pack(mark: String, what: Dictionary) -> String:
+	var raw := JSON.stringify(what).to_utf8_buffer()
+	return "%s%d-%s" % [mark, raw.size(), Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_DEFLATE))]
+
+
+## {} when it is not one of ours, or damaged.
+static func unpack(mark: String, code: String) -> Dictionary:
+	code = code.strip_edges().replace(" ", "").replace("\n", "")
+	var parts := code.trim_prefix(mark).split("-", true, 1)
+	if not code.begins_with(mark) or parts.size() != 2 or not parts[0].is_valid_int() or int(parts[0]) > 200000 or int(parts[0]) <= 0:
+		return {}
+	var raw := Marshalls.base64_to_raw(parts[1]).decompress(int(parts[0]), FileAccess.COMPRESSION_DEFLATE)
+	var json := JSON.new()
+	return json.data if not raw.is_empty() and json.parse(raw.get_string_from_utf8()) == OK and json.data is Dictionary else {}
 
 
 ## "" when it worked, else what to tell the player.
 static func from_code(c: CoreCampaign, code: String) -> String:
-	code = code.strip_edges().replace(" ", "").replace("\n", "")
-	var parts := code.trim_prefix(MARK).split("-", true, 1)
-	if not code.begins_with(MARK) or parts.size() != 2 or not parts[0].is_valid_int() or int(parts[0]) > 200000 or int(parts[0]) <= 0:
+	if not code.strip_edges().begins_with(MARK):
 		return "That's not an island code"
-	var raw := Marshalls.base64_to_raw(parts[1]).decompress(int(parts[0]), FileAccess.COMPRESSION_DEFLATE)
-	var json := JSON.new()
-	if raw.is_empty() or json.parse(raw.get_string_from_utf8()) != OK or not json.data is Dictionary or not c.from_dict(json.data):
+	if not c.from_dict(unpack(MARK, code)):
 		return "That code is damaged. Copy all of it and try again"
 	return ""

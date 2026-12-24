@@ -1,0 +1,15 @@
+{
+  "size": 17,
+  "min_land": 40,
+  "min_beaches": 6,
+  "most_houses": 6,
+  "houses": 4,
+  "villagers": ["spear", "guard", "archer"],
+  "name_length": 20,
+  "most_kept": 40,
+  "undo_steps": 60,
+  "quick_chance": 0.34,
+  "trip_chance": 0.4,
+  "first_names": ["Puffin", "Biscuit", "Thunder", "Mossy", "Whale", "Pebble", "Dragon", "Muffin", "Lantern", "Stormy", "Pancake", "Goose"],
+  "last_names": ["Rock", "Isle", "Bay", "Point", "Hill", "Cove", "Landing", "Harbor"]
+}

@@ -39,6 +39,8 @@ func _init() -> void:
 	_test_lazy_dragon()
 	_test_cards_and_levels()
 	_test_shared_cards()
+	_test_maps()
+	_test_family_islands()
 	_test_short_ways()
 	_test_sell()
 	_test_tower_gear()
@@ -739,6 +741,95 @@ func _test_short_ways() -> void:
 	ok(again.home.buildings.all(func(b: Dictionary) -> bool: return isle.ramp[int(b.tile)] < 0), "but never under a building")
 	var third := CoreCampaign.new(GameData.all())
 	ok(third.from_dict(JSON.parse_string(JSON.stringify(again.to_dict()))) and third.island().ramp == isle.ramp, "and they stay put when saved")
+
+
+func _test_maps() -> void:
+	var book: Dictionary = GameData.all().maps
+	var m := CoreMap.new(book)
+	var c := m.island.level.size() / 2
+	ok(m.problems().any(func(p: Dictionary) -> bool: return p.what == "no_houses"), "a new map wants houses")
+	ok(m.paint("land", 0) != "" and m.paint("land", 9999) != "", "water all around")
+	ok(m.paint("slope", c) != "" and m.paint("house", 0) != "", "no slope on flat ground, no house in the sea")
+	m.remember()
+	m.paint("hill", c)
+	ok(m.problems().any(func(p: Dictionary) -> bool: return p.what == "cut_off" and p.tiles == [c]), "a hill needs a way up")
+	ok(m.paint("slope", c - 1) == "" and m.problems().size() == 1, "a slope beside it will do")
+	m.undo()
+	ok(m.island.level[c] == 1 and m.can_redo(), "undo")
+	m.redo()
+	ok(m.island.level[c] == 2 and m.island.ramp[c - 1] == 0, "redo")
+	m.paint("land", c)
+	ok(m.island.ramp[c - 1] == -1, "a slope to nowhere goes away")
+	ok(m.paint("villagers", c) == "" and m.villagers == "spear" and m.paint("villagers", c) == "" and m.villagers == "guard", "villagers of another kind")
+	m.paint("house", c)
+	ok(m.villagers == "" and m.houses == [c], "one thing on a tile")
+	m.paint("sea", c)
+	ok(m.houses.is_empty(), "no house in the sea")
+	# Scribble all over it, the way small kids do. Fixing must always work, and the result must really play.
+	var rng := CoreRng.new(77)
+	for round_index in 20:
+		var wild := CoreMap.new(book)
+		if round_index % 2 == 0:
+			wild.surprise(round_index + 1)
+			ok(wild.problems().is_empty(), "a surprise can be played")
+		for i in 20 + rng.below(160):
+			wild.paint(["sea", "land", "hill", "peak", "slope", "house", "villagers"][rng.below(7)], rng.below(wild.island.level.size()))
+		if round_index == 7:
+			for t in wild.island.level.size():
+				wild.paint("sea", t)
+		if round_index == 9:
+			for t in wild.island.level.size():
+				wild.paint("peak", t)
+		wild.fix()
+		ok(wild.problems().is_empty(), "fixed scribble %d: %s" % [round_index, wild.problems()])
+		var before := wild._tiles()
+		wild.fix()
+		ok(wild._tiles() == before, "nothing to fix twice")
+		wild.title = "Puffin Rock"
+		wild.maker = "Maddie"
+		var again := CoreMap.from_dict(book, JSON.parse_string(JSON.stringify(wild.to_dict())))
+		ok(again != null and again.to_dict() == wild.to_dict(), "saved and loaded")
+		var sim := CoreSim.new(GameData.all(), 5, again.setup())
+		sim.add_player(0, "Ann")
+		ok(sim.houses_standing() == wild.houses.size() and sim.meta().place.maker == "Maddie", "it can be played")
+		ok(sim.squads.any(func(s: CoreSquad) -> bool: return s.villagers) == (wild.villagers != ""), "villagers live there")
+		if round_index < 6:
+			sim.apply(0, {"c": "next_wave"})
+			var ticks := 0
+			while sim.phase == CoreSim.FIGHT and ticks < 20 * 200:
+				sim.step()
+				ticks += 1
+			ok(sim.phase != CoreSim.FIGHT, "a wave on it comes to an end")
+		sim.dispose()
+	for junk: Variant in [null, 5, {}, {"size": 17, "tiles": "1"}, {"size": 99, "tiles": ""}, {"size": 17, "tiles": "1".repeat(289)}, {"size": 17, "tiles": "z".repeat(289)}]:
+		ok(CoreMap.from_dict(book, junk) == null, "not a map")
+	var odd := CoreMap.from_dict(book, {"size": 17, "tiles": "0".repeat(289), "houses": [4, "x", NAN, -3], "villagers": "dragon", "title": "a\nb".repeat(30), "id": 7})
+	ok(odd != null and odd.houses.is_empty() and odd.villagers == "" and odd.title.length() <= 20 and not "\n" in odd.title, "junk inside a map is dropped")
+
+
+func _test_family_islands() -> void:
+	var m := CoreMap.new(GameData.all().maps)
+	m.surprise(4)
+	m.title = "Goose Bay"
+	m.maker = "James"
+	var landed := 0
+	for sd in range(1, 41):
+		var c := _campaign(sd)
+		c.home.trips = 4
+		c._learn("spear")
+		var plain := c.trip_setup("normal")
+		c.maps = [m]
+		var t := c.trip_setup("normal")
+		if t.has("place"):
+			landed += 1
+			ok(t.trip.island == plain.trip.island and t.trip.title == "Goose Bay" and "James" in t.trip.story, "same rewards, James's island")
+			ok(plain.trip.island != "village" and t.island.level == m.island.level, "it is the island he made")
+	ok(landed > 3 and landed < 25, "some trips land on a family island: %d of 40" % landed)
+	var c := _campaign(5)
+	var gold := int(c.home.gold)
+	var visit := c.visit_setup(m)
+	c.finish(visit.trip, {"won": true})
+	ok(int(c.home.gold) == gold + 15 and int(c.home.trips) == 0, "visiting pays a little and uses no trip")
 
 
 func _test_lone_witch() -> void:

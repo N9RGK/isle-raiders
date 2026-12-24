@@ -2,7 +2,7 @@ class_name Party
 extends Node
 ## An alliance of islands: friends playing the campaign together. One room for the whole evening: everyone builds at home at the same time, blows their
 ## horn to say "ready" and to vote where to go, sails together, and comes home together. Lives longer than any one battle.
-## The host keeps the clock, the list and the votes. Battles run in GameSession over the same connection.
+## The host keeps the list and the votes. Nobody is hurried: we sail when every horn has sounded, or when the host says go. Battles run in GameSession over the same connection.
 ## Everyone knows the whole (small) state, so when the host goes, the player the relay picks simply carries on. Whoever is alone
 ## keeps an ear out for friends (found), and a friend can drop in at any time.
 
@@ -26,8 +26,6 @@ var my_id := 0
 var host_id := 0
 var code := ""
 var phase := "home"  # or "battle"
-var left := 0.0  # seconds of building time
-var ticking := false  # nobody is hurried while they are alone
 var members := {}  # id -> {id, name, color, vote, trips, spear, hall}. A vote means ready.
 var choices: Array = []  # [{id, title, about, icon}]
 var speed := 1.0  # tests use this to hurry
@@ -38,6 +36,7 @@ var _devices := {}
 var _told := {}
 var _over := false
 var _asked_hall := false
+var _asked_map := {}  # my own island, when I asked everyone to play it
 var _wait := LISTEN_EVERY
 var _checked := false
 
@@ -47,7 +46,6 @@ func host_on(p_net: Meetpoint, p_campaign: CoreCampaign) -> void:
 	_take(p_net, p_campaign)
 	net.rooms_listed.connect(_on_rooms)
 	members[0] = _about_me()
-	left = float(campaign.book.first_build_seconds)
 	net.hosted.connect(func(room: String) -> void:
 		code = room
 		changed.emit())
@@ -103,11 +101,10 @@ func _on_new_host(id: int) -> void:
 	net.rooms_listed.connect(_on_rooms)
 	if phase == "battle":  # that battle lived on their computer
 		phase = "home"
-		left = float(campaign.book.build_seconds)
 		for m: Dictionary in members.values():
 			m.vote = ""
 	for m: Dictionary in members.values():
-		m.merge({"spear": true, "hall": {}, "trips": 0})  # until each says hello again
+		m.merge({"spear": true, "hall": {}, "map": {}, "trips": 0})  # until each says hello again
 	if not members.has(my_id):
 		members[my_id] = _about_me()
 	members[my_id].merge(_about_me(), true)
@@ -144,7 +141,7 @@ func _about_me() -> Dictionary:
 	if _asked_hall:
 		hall = {"seed": campaign.home.seed, "buildings": campaign.home.buildings, "slopes": campaign.home.slopes, "units": {}}
 	return {"id": my_id, "name": Menu.player_name(), "color": Menu.saved_color(), "vote": me().get("vote", ""), "trips": int(campaign.home.trips),
-		"spear": campaign.home.units.has("spear"), "hall": hall}
+		"spear": campaign.home.units.has("spear"), "hall": hall, "map": _asked_map}
 
 
 func me() -> Dictionary:
@@ -166,6 +163,12 @@ func vote(choice: String) -> void:
 func ask_for_hall() -> void:
 	_asked_hall = true
 	_say("hall:%d" % my_id)
+
+
+## Ask everyone to come and play an island I made.
+func ask_for_map(map: CoreMap) -> void:
+	_asked_map = map.to_dict()
+	_say("map:%d" % my_id)
 
 
 ## Something about me changed: my color, or what my campaign knows.
@@ -191,14 +194,13 @@ func _hear(id: int, d: Dictionary) -> void:
 		if id != my_id:
 			said.emit("%s joined the alliance!" % str(d.get("name", "A friend")).left(16))
 		members[id] = {"id": id, "vote": ""}
-		if members.size() == 2:  # the clock starts when the first friend arrives
-			left = maxf(left, float(campaign.book.build_seconds))
 	var m: Dictionary = members[id]
 	m.name = str(d.get("name", "Friend")).left(16)
 	m.color = _free_color(id, _whole(d.get("color")))
 	m.trips = clampi(_whole(d.get("trips")), 0, int(campaign.book.trips))
 	m.spear = d.get("spear") == true
 	m.hall = _good_hall(d.get("hall"))
+	m.map = _good_map(d.get("map"))
 	_make_choices()
 	var wish := str(d.get("vote", ""))
 	m.vote = wish if phase == "home" and choices.any(func(c: Dictionary) -> bool: return c.id == wish) else ""
@@ -228,6 +230,11 @@ func _good_hall(hall: Variant) -> Dictionary:
 	return {"seed": c.home.seed, "buildings": c.home.buildings, "slopes": c.home.slopes, "units": {}}
 
 
+func _good_map(map: Variant) -> Dictionary:
+	var m := CoreMap.from_dict(campaign.data.maps, map)
+	return m.to_dict() if m != null and m.problems().is_empty() else {}
+
+
 func _make_choices() -> void:
 	var gold: Dictionary = campaign.book.gold
 	var hearts: Dictionary = campaign.book.hearts
@@ -241,6 +248,8 @@ func _make_choices() -> void:
 	for m: Dictionary in members.values():
 		if not m.get("hall", {}).is_empty():
 			choices.append({"id": "hall:%d" % m.id, "title": "Defend %s's hall" % m.name, "about": "Raiders are coming for it! Helpers win %d gold" % int(gold.helped), "icon": "keep2"})
+		if not m.get("map", {}).is_empty():
+			choices.append({"id": "map:%d" % m.id, "title": "Play %s" % m.map.title, "about": "%s made this island! Win %d gold" % [m.map.maker, int(gold.helped)], "icon": "pic_map"})
 
 
 func _refresh() -> void:
@@ -248,7 +257,6 @@ func _refresh() -> void:
 	for m: Dictionary in members.values():
 		if m.vote != "" and not choices.any(func(c: Dictionary) -> bool: return c.id == m.vote):
 			m.vote = ""
-	ticking = phase == "home" and members.size() > 1
 	if phase != "home" or ready_count() < members.size():
 		_go_in = -1.0
 	elif _go_in < 0.0:
@@ -268,16 +276,35 @@ func _publish() -> void:
 
 func _tell(who: int) -> void:
 	_send(who, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "trips": m.trips}),
-		"choices": choices, "phase": phase, "round": _round, "left": left, "ticking": ticking})
+		"choices": choices, "phase": phase, "round": _round})
 
 
 func _facts() -> Dictionary:
 	return {"isPlaying": phase == "battle", "freeSeats": maxi(0, _most() - members.size()), "canWatch": false, "party": true, "who": ", ".join(members.values().map(func(m: Dictionary) -> String: return str(m.name))).left(100)}
 
 
-func more_time() -> void:
-	left += float(campaign.book.more_seconds)
-	_refresh()
+## What the votes say right now: [{title, count}], most votes first.
+func tally() -> Array:
+	var out: Array = []
+	for c: Dictionary in choices:
+		var n := members.values().filter(func(m: Dictionary) -> bool: return m.vote == c.id).size()
+		if n > 0:
+			out.append({"title": str(c.title), "count": n})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.count > b.count)
+	return out
+
+
+func title_of(choice: String) -> String:
+	for c: Dictionary in choices:
+		if c.id == choice:
+			return str(c.title)
+	return ""
+
+
+## Host only: someone is away from their computer, so sail without waiting for their horn. They come along.
+func go_now() -> void:
+	if hosting and phase == "home" and ready_count() > 0:
+		_go()
 
 
 func _process(delta: float) -> void:
@@ -285,24 +312,15 @@ func _process(delta: float) -> void:
 	if hosting and code != "" and members.size() == 1 and _wait > LISTEN_EVERY:
 		_wait = 0.0
 		net.list_rooms()
-	if ticking and phase == "home":
-		var before := ceili(left)
-		left = maxf(0.0, left - delta * speed)
-		if ceili(left) != before:
-			changed.emit()
-			if hosting and ceili(left) % 5 == 0:
-				_publish()  # keeps every clock together
 	if not hosting or phase != "home":
 		return
 	if _go_in >= 0.0:
 		_go_in -= delta * speed
 		if _go_in < 0.0:
 			_go()
-	elif ticking and left <= 0.0:
-		_go()
 
 
-## Most votes wins; a tie is settled by luck. If time ran out before anyone voted, it is a normal trip.
+## Most votes wins; a tie is settled by luck.
 func _go() -> void:
 	_go_in = -1.0
 	var votes := {}
@@ -312,7 +330,6 @@ func _go() -> void:
 	var best: Array = votes.keys().filter(func(v: String) -> bool: return votes[v] == votes.values().max())
 	var pick: String = best.pick_random() if not best.is_empty() else str(choices[0].id)
 	phase = "battle"
-	ticking = false
 	_round += 1
 	var setup := _setup_for(pick)
 	sail.emit(setup)  # our own battle must be running before the others knock
@@ -328,6 +345,8 @@ func _setup_for(pick: String) -> Dictionary:
 		fight.trip.owner = id
 		fight.trip.title = "Defend %s's hall" % members[id].name
 		return fight
+	if pick.begins_with("map:"):
+		return campaign.visit_setup(CoreMap.from_dict(campaign.data.maps, members[int(pick.trim_prefix("map:"))].map))
 	var someone_new := members.values().any(func(m: Dictionary) -> bool: return not m.spear and int(m.trips) < 3)
 	return campaign.trip_setup(pick, someone_new)
 
@@ -335,13 +354,14 @@ func _setup_for(pick: String) -> Dictionary:
 ## The battle is decided: building time again.
 func battle_over() -> void:
 	_asked_hall = false
+	_asked_map = {}
 	if not hosting:
 		return
 	phase = "home"
-	left = float(campaign.book.build_seconds)
 	for m: Dictionary in members.values():
 		m.vote = ""
 		m.hall = {}
+		m.map = {}
 	members[my_id].merge(_about_me(), true)
 	members[my_id].vote = ""
 	_refresh()
@@ -408,8 +428,6 @@ func _learn(d: Dictionary) -> void:
 		if not before.is_empty() and not before.has(m.id) and m.id != my_id:
 			said.emit("%s joined the alliance!" % m.name)
 	choices = d.choices
-	left = float(d.left)
-	ticking = d.ticking
 	phase = str(d.phase)
 	if phase == "battle" and int(d.round) != _round:
 		_round = int(d.round)

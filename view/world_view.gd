@@ -117,6 +117,31 @@ func show_island(p_island: CoreIsland, my_id: int) -> void:
 	_make_marks()
 
 
+## The same island after a stroke in the map maker: new ground, everything else as it was.
+func redraw_ground(p_island: CoreIsland) -> void:
+	island = p_island
+	terrain.queue_free()
+	for b: Dictionary in _buildings.values():
+		b.node.queue_free()
+	_buildings.clear()
+	terrain = Terrain.new()
+	add_child(terrain)
+	terrain.setup(island)
+	units.terrain = terrain
+	_make_marks()
+
+
+## Like pick_tile, but the sea counts too. For painting.
+func pick_any_tile(at: Vector2) -> int:
+	var t := pick_tile(at, false)
+	if t >= 0:
+		return t
+	var from := rig.camera.project_ray_origin(at)
+	var way := rig.camera.project_ray_normal(at)
+	var p := from + way * ((from.y - 0.05) / -way.y)
+	return island.tile_at(p.x, p.z)
+
+
 func show_meta(p_meta: Dictionary) -> void:
 	meta = p_meta
 	var colors := {}

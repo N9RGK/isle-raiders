@@ -24,16 +24,15 @@ raiders, brutes and captains, self-FOOMing dragons, Join links for the site's lo
 **Done, 0.7.1:** the island alliance (list in the corner, one tap to link, calls for help reach islands nearby), upgrade cards shared by the team,
 joining works with an old home server, slopes where the walk was long, one island behind the menu (the washed-out picture; fix by n9wxu).
 
+**Done, 0.8.0:** the map maker and the family's pool of islands, no build timer, votes everyone can see.
+
 **Next** (design in `CAMPAIGN.md`)
 
-0. **Ten waves with bosses,** and one main dial for how hard it is.
+1. **Ten waves with mini bosses and bosses,** a shape for each island.
    Also: a page that is older than the server should say so and offer to reload. Pages of different versions cannot see each other's islands, and
    nothing tells the players (Helen's island was missing from the list, 2026-12-24; cause not confirmed).
-1. **Map editor** (one of the kids loves these; agreed 2026-12-23): paint land, heights, ramps, houses and a villager squad; check
-   that it can be played; "Play it now"; a name and a code to share; saved islands join a family pool the horn can pick from, with
-   the maker's name shown on landing. `CoreIsland.to_dict` already holds everything. Reshaping the home island comes later, for gold.
 2. **Squads that last,** managed at home beside the boat, and the three ways to get stronger (CAMPAIGN.md).
-3. Rickety towers for helpers. Data handed out by the server, so new units and tuning need no new version.
+3. Rickety towers for helpers. Upgrading towers on your own island (asked for 2026-12-24; today only hall, mine and farm can be). Data handed out by the server, so new units and tuning need no new version.
 4. Shoot at ships before they land.
 5. The first big upgrades with their own islands and quests; then the rest of the list.
 6. Boats: circling, landing, storming the raider camp, and the shipwright, lumber camp and shipyard quests that upgrade your ship.

@@ -158,7 +158,6 @@ func _expedition() -> void:
 	await _until("it is on the list as a campaign", func() -> bool: return rooms[0].any(func(r: Dictionary) -> bool: return r.code == ann._party.code and r.info.party == true))
 	ben._screen.join.emit(b, ann._party.code)
 	await _until("Ben builds at his home, in the same game", func() -> bool: return ben._party != null and ben._screen is HomeScreen and ben._party.members.size() == 2 and ann._party.members.size() == 2)
-	ok_or_quit(ann._party.ticking and ben._party.ticking and ben._party.left > 60.0, "there is time to build")
 	var home: Node = ann._screen
 	ann._screen.hud.horn.emit("normal")
 	await _until("Ben sees that Ann is ready", func() -> bool: return ben._party.members[0].vote == "normal")
@@ -169,7 +168,7 @@ func _expedition() -> void:
 	ok_or_quit(ben._screen._meta.trip.island == "village" and ben._screen._meta.squads.any(func(s: Dictionary) -> bool: return s.villagers), "it is the village, and its spearmen are there")
 	_win(ann)
 	await _until("both learned spearmen", func() -> bool: return ann._campaign.home.units.has("spear") and ben._campaign.home.units.has("spear"))
-	ok_or_quit(ann._party.phase == "home" and ann._party.left > 100.0, "building time again")
+	ok_or_quit(ann._party.phase == "home", "building time again")
 	ann._screen.hud.leave.emit()
 	await create_timer(1.0).timeout
 	ok_or_quit(ann._screen is HomeScreen and ann._party != null, "Leave after a battle goes home, not out of the game")
@@ -189,8 +188,25 @@ func _expedition() -> void:
 	ann._screen.hud.sail_home.emit()
 	ben._screen.hud.sail_home.emit()
 	await _until("home once more", func() -> bool: return ann._screen is HomeScreen and ben._screen is HomeScreen)
-	ann._party.left = 1.0
-	await _until("time runs out and the boats leave anyway", func() -> bool: return ann._screen is MatchScreen and ben._screen is MatchScreen and not ben._screen._meta.is_empty())
+	var made := CoreMap.new(GameData.all().maps)
+	made.surprise(12)
+	made.title = "Goose Bay"
+	made.maker = "Ben"
+	ben._party.ask_for_map(made)
+	await _until("Ben asks everyone to play an island he made", func() -> bool: return ann._party.choices.any(func(c: Dictionary) -> bool: return c.title == "Play Goose Bay"))
+	ann._party.vote("map:%d" % ben._party.my_id)
+	await _until("and they land on it", func() -> bool: return ann._screen is MatchScreen and ben._screen is MatchScreen and not ben._screen._meta.is_empty() and ben._screen._meta.place.get("maker") == "Ben")
+	ok_or_quit(ben._screen.world.island.level == made.island.level, "it is the very same ground")
+	_win(ann)
+	await _until("the visit pays", func() -> bool: return ben._screen.reported())
+	ann._screen.hud.sail_home.emit()
+	ben._screen.hud.sail_home.emit()
+	await _until("home from the visit", func() -> bool: return ann._screen is HomeScreen and ben._screen is HomeScreen and ann._party.phase == "home")
+	ann._party.vote("normal")
+	await create_timer(2.5).timeout
+	ok_or_quit(ann._screen is HomeScreen, "no clock: nobody sails while Ben is building")
+	ann._screen.hud.go_now.emit()
+	await _until("the host says go, and the boats leave without Ben's horn", func() -> bool: return ann._screen is MatchScreen and ben._screen is MatchScreen and not ben._screen._meta.is_empty())
 	ann._leave_party()
 	await _until("Ann leaves in the middle: Ben is home, safe, and runs the game now", func() -> bool: return ben._screen is HomeScreen and ben._party != null and ben._party.hosting and ben._party.phase == "home" and ben._party.members.size() == 1)
 	ann._show_home("")

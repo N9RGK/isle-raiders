@@ -61,9 +61,9 @@ func _ready() -> void:
 		else:
 			sail.emit(campaign.attack_setup()))
 	hud.friend_found.connect(func() -> void: sfx.play("horn", -4.0))
-	hud.more_time.connect(func() -> void:
+	hud.go_now.connect(func() -> void:
 		if party != null:
-			party.more_time())
+			party.go_now())
 	hud.kick.connect(func(id: int) -> void:
 		if party != null:
 			party.kick(id))

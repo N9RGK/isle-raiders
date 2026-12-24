@@ -42,12 +42,19 @@ one line in `core/sim.gd` where it takes effect.
 `core/campaign.gd` (`CoreCampaign`) is one player's campaign: home island, gold, Star Hearts, units, keepsakes. It makes the `setup` a
 `CoreSim` starts from and turns a finished battle into rewards. `game/home_screen.gd` and `ui/home_hud.gd` show it, drawing the island
 from a `CoreSim` that never starts. `game/party.gd` (`Party`) keeps friends together
-across battles: the list, the clock, the votes, finding each other, and taking over from a host who left. `game/save.gd` stores it in two files (home, and what is kept forever), each with a `.bak`, and
+across battles: the list, the votes, finding each other, and taking over from a host who left. `game/save.gd` stores it in two files (home, and what is kept forever), each with a `.bak`, and
 makes the island code. In a browser it also writes `localStorage`, which is saved at once and trusted first. Raise `save_version` in `data/campaign.json` and teach `from_dict` the old shape before changing a save.
+
+## The map maker
+
+`core/map.gd` (`CoreMap`): painting, undo, what is wrong with a map (`problems`), making it playable (`fix`), and `setup()` for `CoreSim`. Nothing read from a
+code, a friend or the server is trusted (`from_dict`). `game/editor_screen.gd` and `ui/editor_hud.gd` show it; `CameraRig.paint` gives one finger to the brush.
+`game/map_shelf.gd` (`MapShelf`) keeps my maps in the browser and trades shared ones with `/maps` on the home server. `pool()` is what trips and quick
+games may land on. Numbers are in `data/maps.json`.
 
 ## Problem reports
 
 `tools/shell.html` watches the page: graphics lost, script errors, freezes over 2.5 seconds, sudden brightness (with a
 small picture), and pages that hung. `tools/play.mjs` saves each as a file in `problems/` (not in git). Read those first
-when someone says the game froze. The public site gets no reports. **Open:** on 2026-12-23 Dan saw the screen go very
+when someone says the game froze. The public site gets no reports. **Probably solved in 0.7.1** (one extra island and sun behind the menu for every wrong code, found by n9wxu): on 2026-12-23 Dan saw the screen go very
 bright and hang now and then. Long bot games did not reproduce it, native or in Chrome with software graphics.

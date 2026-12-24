@@ -52,6 +52,7 @@ var _wave_kills := 0
 var _wave_loot := 0  # supplies already paid out for them
 ## Empty in quickplay. In the campaign, what kind of battle this is: {kind: "trip" or "attack", island, title, story, danger, last}.
 var trip := {}
+var place := {}  # {name, maker} when someone made this island in the map maker
 var _foe_scale := 1.0
 var _gift := 0
 var _left := {}  # name -> {supplies, gear, hearts} of players who dropped out, in case they come back
@@ -67,7 +68,7 @@ var _sheep_field_until := 0
 
 ## data: {rules, units, buildings, waves}, parsed from the files in data/.
 ## setup, all optional, for the campaign (made by CoreCampaign): trip, island, size, buildings [{kind, tile}], villagers (a unit
-## kind), waves (which ones, counted from 1), scale (more or fewer raiders), supplies (extra for everyone at the start).
+## kind), villager_tile, place (see CoreMap.setup), waves (which ones, counted from 1), scale (more or fewer raiders), supplies (extra for everyone at the start).
 func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	rules = data.rules
 	unit_specs = data.units
@@ -78,6 +79,7 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	kinds = unit_specs.keys()
 	dt = 1.0 / float(rules.tick_rate)
 	trip = setup.get("trip", {})
+	place = setup.get("place", {})
 	_foe_scale = float(setup.get("scale", 1.0))
 	_gift = int(setup.get("supplies", 0))
 	if setup.has("waves"):
@@ -93,7 +95,7 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	else:
 		_place_houses()
 	if setup.has("villagers"):
-		_add_squad(-1, str(setup.villagers))
+		_add_squad(-1, str(setup.villagers), int(setup.get("villager_tile", -1)))
 		squads[-1].villagers = true
 	_rebuild_buckets()
 
@@ -862,12 +864,12 @@ func _add_unit(kind: String, x: float, y: float) -> CoreUnit:
 	return u
 
 
-func _add_squad(owner: int, kind: String) -> void:
+func _add_squad(owner: int, kind: String, near := -1) -> void:
 	var s := CoreSquad.new()
 	s.id = _new_id()
 	s.owner = owner
 	s.kind = kind
-	var house: int = buildings.keys()[0] if not buildings.is_empty() else island.landings[0][0]
+	var house: int = near if near >= 0 else (buildings.keys()[0] if not buildings.is_empty() else island.landings[0][0])
 	s.tile = _free_tile_near(house)
 	squads.append(s)
 	for i in squad_size(s):
@@ -1816,7 +1818,7 @@ func _sweep_dead() -> void:
 
 func meta() -> Dictionary:
 	return {
-		"phase": phase, "trip": trip, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "next_in": ceili(lull_left),
+		"phase": phase, "trip": trip, "place": place, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "next_in": ceili(lull_left),
 		"squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
 		"early": early_bonus(), "endless": endless, "stay": votes_for("stay"), "sail": votes_for("sail"), "enough": players.size() / 2 + 1,
 		"players": players.values().map(func(p: Dictionary) -> Dictionary:

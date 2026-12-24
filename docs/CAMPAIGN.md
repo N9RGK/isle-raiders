@@ -71,9 +71,10 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 
 ## Playing together (rebuilt 2026-12-23, after the family tried horns that called people from separate games: nobody saw them)
 
-- **Everyone is in the same campaign from the start.** All build at the same time, with a couple of minutes on the clock.
-- **The horn means "I'm ready" and is a vote** for where to go: normal, super scary, the last battle, or defending someone's hall. Sail when all
-  horns have sounded or time is up. The host can add a minute.
+- **Everyone is in the same campaign from the start.** All build at the same time, and nobody is hurried.
+- **The horn means "I'm ready" and is a vote** for where to go: normal, super scary, the last battle, defending someone's hall, or playing an
+  island someone made. Sail when all horns have sounded. **No timer** (2026-12-24: it meant nothing next to the ready button); the host can say
+  "Go now" when someone is away. Everyone sees who voted for what, and where the votes point.
 - **The game opens on your island** (2026-12-23), as you left it. There is no "campaign" to choose; quick games are behind Menu.
 - **Your island is always yours.** Anyone can leave or lose the connection and carry on alone; the others go on too, and someone takes over
   when the host goes.
@@ -122,8 +123,8 @@ Today squad levels, upgrade cards and the forge do nearly the same thing, and th
 ### New things without a new version (agreed 2026-12-24, not built)
 
 - The aim: a room full of kids is playing, and a new unit or an easier setting reaches them **without changing the game**.
-- *Numbers* (health, damage, costs, waves, bosses, card odds): live. This must cover **everything needed to tune how hard it is,** with **one main dial**
-  for easier or harder on top.
+- *Numbers* (health, damage, costs, waves, bosses, card odds): live. This must cover **everything needed to tune how hard it is.** No dial for
+  players: Dan says "too hard" or "too easy" and the numbers change (2026-12-24).
 - *New mixes of known parts* (a unit from an existing body, a color and an existing attack; a card from existing effects; an island): live too.
 - *Truly new* models, moves or behavior: a new version. So build a good box of parts early.
 - How: the server hands out the `data/` files, the host's copy is sent to guests with the island, and a battle keeps the one it started with. Data that
@@ -134,6 +135,17 @@ Today squad levels, upgrade cards and the forge do nearly the same thing, and th
 - Helpers build **rickety wooden towers**. They can become a mage tower, but not reach high levels.
 - When the battle is over they stay on the owner's island, a bit broken down, and the owner can sell them. So helpers really take part and never
   mess up someone's island. (Until this is built, helpers build normal towers that vanish after the battle.)
+
+## Making islands (built in 0.8.0)
+
+- "Make an island" on the home screen and in the menu. Brushes: land, water, hill, high hill, slope, house, villagers. Undo, a big brush, two
+  fingers (or the right mouse button) to turn.
+- **Small kids can't get stuck:** "Fix it for me" makes any scribble playable, and changes as little as it can.
+- Every stroke is kept. "Play it now" tries it alone, "Play it together" asks the alliance, which pays a little and uses no trip.
+- **"Add to our islands" puts it in the family pool** on the home server. Trips (`trip_chance`) and quick games (`quick_chance`, `data/maps.json`) land
+  there sometimes, with the maker's name. Never the first trip or the last battle. Rewards are the same as on a random island.
+- On the public site there is no family pool; "Map code" carries an island anywhere.
+- Next, maybe: reshaping your own home island, for gold.
 
 ## Expedition islands
 

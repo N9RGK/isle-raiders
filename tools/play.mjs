@@ -53,7 +53,47 @@ function problem(req, res) {
   });
 }
 
+// Islands the family made, one small file each in the maps folder. Everyone at home gets them all; only the browser that
+// made one may change it or take it out.
+const MAPS = path.join(ROOT, '..', '..', 'maps');
+const words = (v, most) => String(v ?? '').replace(/[\u0000-\u001f]/g, '').slice(0, most);
+function goodMap(m) {
+  const size = Number(m?.size), land = size * size;
+  if (!Number.isInteger(size) || size < 9 || size > 25 || !/^[0-9a-f]{12}$/.test(m.id) || typeof m.tiles !== 'string' || m.tiles.length !== land || !/^[0-9ab]+$/.test(m.tiles)) return null;
+  const spot = t => Number.isInteger(t) && t >= 0 && t < land;
+  return { id: m.id, title: words(m.title, 24), maker: words(m.maker, 16), size, tiles: m.tiles,
+    houses: (Array.isArray(m.houses) ? m.houses : []).filter(spot).slice(0, 12), villagers: /^[a-z_]{1,16}$/.test(m.villagers) ? m.villagers : '', at: spot(m.at) ? m.at : -1 };
+}
+const readMap = id => { try { return JSON.parse(fs.readFileSync(path.join(MAPS, id + '.json'), 'utf8')); } catch { return null; } };
+function maps(req, res) {
+  const answer = (code, what) => res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).end(JSON.stringify(what));
+  if (req.method === 'GET') {
+    const files = fs.existsSync(MAPS) ? fs.readdirSync(MAPS).filter(f => /^[0-9a-f]{12}\.json$/.test(f)).slice(0, 300) : [];
+    return answer(200, { maps: files.map(f => goodMap(readMap(f.slice(0, 12))?.map)).filter(Boolean) });
+  }
+  // A page from some other site must not be able to write here.
+  if (req.method !== 'POST' || (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) return answer(403, {});
+  let text = '';
+  req.setEncoding('utf8');
+  req.on('data', d => { text += d; if (text.length > 4000) req.destroy(); });
+  req.on('end', () => {
+    try {
+      const ask = JSON.parse(text), map = goodMap(ask.map), owner = words(ask.owner, 40);
+      if (!map || !owner) return answer(400, {});
+      const file = path.join(MAPS, map.id + '.json'), old = readMap(map.id);
+      if (old && old.owner !== owner) return answer(403, {});
+      if (ask.gone) { if (old) fs.unlinkSync(file); return answer(200, {}); }
+      fs.mkdirSync(MAPS, { recursive: true });
+      if (!old && fs.readdirSync(MAPS).length >= 300) return answer(507, {});
+      fs.writeFileSync(file + '.tmp', JSON.stringify({ owner, map }));
+      fs.renameSync(file + '.tmp', file);
+      answer(200, {});
+    } catch { answer(400, {}); }
+  });
+}
+
 const server = http.createServer((req, res) => {
+  if (req.url.split('?')[0] === '/maps') return maps(req, res);
   if (req.url.split('?')[0] === '/problem') return problem(req, res);
   let rel;
   try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).slice(1) || 'index.html'; } catch { rel = '?'; }

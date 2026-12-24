@@ -10,6 +10,7 @@ var data: Dictionary  # everything from data/
 var book: Dictionary  # data/campaign.json
 var home := {}  # this campaign: ends when it is won and a keepsake is chosen
 var forever := {"version": 1, "keepsakes": []}  # outlives every campaign: [{id, season}]
+var maps: Array = []  # CoreMaps the family made: a trip sometimes lands on one. Not saved here
 
 
 func _init(p_data: Dictionary) -> void:
@@ -317,6 +318,23 @@ func trip_setup(choice: String, someone_new := false) -> Dictionary:
 		out.supplies = int(isle.supplies)
 	if isle.has("villagers"):
 		out.villagers = isle.villagers
+	if not maps.is_empty() and not where in ["village", "last"] and _roll(13) % 1000 < float(data.maps.trip_chance) * 1000.0:
+		_land_on(maps[_roll(17) % maps.size()], out)
+	return out
+
+
+## Same kind of trip, same rewards, on ground that someone in the family made.
+func _land_on(map: CoreMap, out: Dictionary) -> void:
+	out.merge(map.setup(), true)
+	out.trip.title = map.title
+	out.trip.story = "%s made this island! %s" % [map.maker, out.trip.story]
+
+
+## Someone asked everyone to play their own island. It pays a little and never uses up a trip.
+func visit_setup(map: CoreMap) -> Dictionary:
+	var out := {"seed": _roll(19) % 900000 + 1, "waves": _waves_for("normal"), "scale": book.trip_scale.normal,
+		"trip": {"kind": "visit", "island": "map", "title": "", "story": "Can you defend it?", "danger": "normal", "last": false}}
+	_land_on(map, out)
 	return out
 
 
@@ -346,6 +364,9 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 			said.append({"icon": home.buildings[0].kind, "text": "Your hall is now a %s!" % str(data.buildings[home.buildings[0].kind].name).to_lower()})
 		else:
 			said.append({"icon": home.buildings[0].kind, "text": "The hall stays as it was. Try again any time"})
+	elif str(trip.get("kind")) == "visit":
+		if won:
+			home.gold += int(book.gold.helped)
 	else:
 		var danger := str(trip.get("danger", "normal"))
 		if not book.trip_waves.has(danger):

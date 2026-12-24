@@ -97,7 +97,10 @@ func _on_meta(meta: Dictionary) -> void:
 		_open_panel(hud.panel.tile)
 	if not meta.trip.is_empty() and _phase == "" and meta.phase == "prep":
 		hud.banner(str(meta.trip.title))
-		hud.toast(str(meta.trip.story), 7.0)
+		hud.toast({"scary": "Super scary trip! ", "last": "", "normal": ""}.get(str(meta.trip.get("danger")), "") + str(meta.trip.story), 7.0)
+	elif not meta.place.is_empty() and _phase == "" and meta.phase == "prep":
+		hud.banner(str(meta.place.name))
+		hud.toast("%s made this island!" % str(meta.place.maker), 6.0)
 	if meta.stay + meta.sail > 0 and _phase == "won" and not hud._end.visible:
 		hud.finish(true, int(meta.wave), int(meta.houses_lost) == 0, meta.players)  # a friend is already voting
 	if meta.phase != _phase:
@@ -128,7 +131,7 @@ func _end_trip() -> void:
 	trip_over.emit(_meta.trip, {"won": won, "mine": int(_meta.trip.get("owner", 0)) == session.my_id, "alone": _meta.players.size() == 1, "hearts": int(_me().get("hearts", 0))}, said)
 	hud.hint("")
 	if won:
-		hud.banner("Perfect! Not one house lost!" if int(_meta.houses_lost) == 0 and _meta.trip.kind == "trip" else "Victory!")
+		hud.banner("Perfect! Not one house lost!" if int(_meta.houses_lost) == 0 and _meta.trip.kind != "attack" else "Victory!")
 	get_tree().create_timer(4.0 if won else 1.5).timeout.connect(func() -> void: hud.finish_trip(won, _meta.trip, said))
 
 

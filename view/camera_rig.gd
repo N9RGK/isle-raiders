@@ -3,6 +3,8 @@ extends Node3D
 ## Orbits the island. Drag to turn, wheel or pinch to zoom, arrow keys or Q and E to turn.
 
 signal tapped(at: Vector2)
+signal painted(at: Vector2)  # while paint is on: the finger or mouse is down here
+signal paint_lifted(keep: bool)  # keep is false when it turned out to be two fingers turning the island
 
 const DRAG_START := 10.0
 
@@ -18,6 +20,8 @@ var _dragging := false
 var _touches := {}
 var _pinch := 0.0
 var _shake := 0.0
+var paint := false  # one finger paints and two turn the island (or the right mouse button)
+var _painting := false
 var farthest := 36.0
 var _framed := 0
 var aside := 0.0  # slides the picture sideways, to leave room for the menu
@@ -49,6 +53,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_touches.erase(event.index)
 		_pinch = 0.0
+		if paint and _touches.size() == 2:
+			_pressed_at = Vector2.INF
+			if _painting:
+				_painting = false
+				paint_lifted.emit(false)
 	elif event is InputEventScreenDrag:
 		_touches[event.index] = event.position
 		if _touches.size() == 2:
@@ -58,13 +67,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				distance = clampf(distance * _pinch / maxf(gap, 1.0), 13.0, farthest)
 			_pinch = gap
 			_dragging = true
+			if paint:
+				yaw += event.relative.x * 0.003
+				pitch = clampf(pitch + event.relative.y * 0.002, 0.38, 1.45)
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			distance = maxf(13.0, distance * 0.92)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			distance = minf(farthest, distance * 1.08)
 		elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
-			if event.pressed:
+			if paint and event.button_index == MOUSE_BUTTON_LEFT:
+				if event.pressed and _touches.size() < 2:
+					_painting = true
+					painted.emit(event.position)
+				elif not event.pressed and _painting:
+					_painting = false
+					paint_lifted.emit(true)
+			elif event.pressed:
 				_pressed_at = event.position
 				_dragging = event.button_index != MOUSE_BUTTON_LEFT
 			else:
@@ -72,19 +91,22 @@ func _unhandled_input(event: InputEvent) -> void:
 					tapped.emit(event.position)
 				_pressed_at = Vector2.INF
 				_dragging = false
+	elif event is InputEventMouseMotion and _painting:
+		painted.emit(event.position)
 	elif event is InputEventMouseMotion and _pressed_at != Vector2.INF:
 		if not _dragging and event.position.distance_to(_pressed_at) > DRAG_START:
 			_dragging = true
 		if _dragging and _touches.size() < 2:
 			yaw += event.relative.x * 0.006
-			pitch = clampf(pitch + event.relative.y * 0.004, 0.38, 1.25)
+			pitch = clampf(pitch + event.relative.y * 0.004, 0.38, 1.45)
 
 
 func _process(delta: float) -> void:
 	var turn := 0.0
-	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_Q):
+	var typing := get_viewport().gui_get_focus_owner() is LineEdit
+	if not typing and (Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_Q)):
 		turn -= 1.0
-	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_E):
+	if not typing and (Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_E)):
 		turn += 1.0
 	yaw += turn * delta * 1.8
 	var k := 1.0 - exp(-delta * 12.0)

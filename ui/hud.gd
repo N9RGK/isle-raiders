@@ -61,6 +61,7 @@ var _end_title := UiKit.label("", 44)
 var _end_text := UiKit.label("", 22)
 var _end_prizes := HBoxContainer.new()
 var _end_again: Button
+var again_words := "Sail to a new island"
 var _end_home: Button
 var _end_leave: Button
 var _my_id := 0
@@ -479,7 +480,7 @@ func _show_votes(meta: Dictionary) -> void:
 	_end_votes.text = "Everyone votes. %d votes decide." % int(meta.enough) if many else ""
 	_end_votes.visible = many and meta.trip.is_empty()
 	_end_more.text = "Keep going" + str(tally.call("stay", int(meta.stay)))
-	_end_again.text = "Sail to a new island" + str(tally.call("sail", int(meta.sail)))
+	_end_again.text = again_words + str(tally.call("sail", int(meta.sail)))
 	_sail.visible = meta.endless and not _end.visible
 	_sail.text = "New island" + str(tally.call("sail", int(meta.sail)))
 
@@ -619,9 +620,9 @@ func finish(won: bool, wave: int, perfect: bool, players: Array) -> void:
 
 ## The end of an expedition: what you bring home.
 func finish_trip(won: bool, trip: Dictionary, said: Array[Dictionary]) -> void:
-	_end_title.text = ("The last battle is won!" if trip.get("last", false) else "You saved %s!" % str(trip.title) if trip.kind == "trip" else "The hall stands!") if won \
-		else ("The raiders took it" if trip.kind == "trip" else "The hall fell")
-	_end_text.text = "You bring home:" if won else "You still bring home a small prize:"
+	_end_title.text = ("The last battle is won!" if trip.get("last", false) else "You saved %s!" % str(trip.title) if trip.kind != "attack" else "The hall stands!") if won \
+		else ("The raiders took it" if trip.kind != "attack" else "The hall fell")
+	_end_text.text = "You bring home:" if won else ("You still bring home a small prize:" if not said.is_empty() else "You can try it again any time.")
 	for c in _end_prizes.get_children():
 		c.queue_free()
 	for prize: Dictionary in said:

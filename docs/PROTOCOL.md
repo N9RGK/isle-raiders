@@ -1,4 +1,4 @@
-# Network protocol, version 11
+# Network protocol, version 12
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
@@ -30,8 +30,10 @@ has `gear` (levels by item name, the same for everyone since 0.5.2), `hearts` (S
 pick from) and `perks` (what they brought from their campaign). A squad's `level` grows in battle; `villagers` marks locals
 anyone may lead.
 
-`meta.trip` is `{}` in quickplay. In the campaign: `kind` (`trip` or `attack`), `island`, `title`, `story`, `danger`, `last`. Each player's
+`meta.trip` is `{}` in quickplay. In the campaign: `kind` (`trip`, `attack`, or `visit` for an island someone asked everyone to play), `island`, `title`, `story`, `danger`, `last`. Each player's
 own game works out their reward from it when `phase` becomes `won` or `lost` (`CoreCampaign.finish`); nothing about homes is sent.
+
+`meta.place` is `{name, maker}` on an island someone made in the map maker, else `{}`.
 
 **Room info** (relay `info`, 512 bytes): `isPlaying`, `freeSeats` and `canWatch` for the site's lobby of all games; `party: true` and `who` (names)
 when it is an alliance (shared campaign), and `help: true` while a hall is being attacked. Old home servers drop these facts, so the room's name also ends in
@@ -46,9 +48,9 @@ One room for the whole evening; battles use the messages above inside it. All JS
 
 | Type | From | Body |
 |---|---|---|
-| 20 HI | guest | `{name, color, device, vote, trips, spear, hall}` on arrival |
-| 21 PARTY | host | `{members: [{id, name, color, vote, trips}], choices: [{id, title, about, icon}], phase: "home" or "battle", round, left, ticking}` on every change and every 5 seconds of building time |
-| 22 SAY | guest | the same as HI without `device`, whenever something changes. A `vote` means "ready"; `hall` is `{seed, buildings, slopes, units}` when asking friends to defend it |
+| 20 HI | guest | `{name, color, device, vote, trips, spear, hall, map}` on arrival |
+| 21 PARTY | host | `{members: [{id, name, color, vote, trips}], choices: [{id, title, about, icon}], phase: "home" or "battle", round}` on every change |
+| 22 SAY | guest | the same as HI without `device`, whenever something changes. A `vote` means "ready"; `hall` is `{seed, buildings, slopes, units}` when asking friends to defend it, and `map` is a `CoreMap.to_dict()` when asking them to play an island I made |
 
 `round` going up in phase `battle` means "sail": the host's battle is already running, so each guest sends HELLO. When the host goes, the
 relay names a new one (`owner`); that player already has the list and carries on. A battle that was running is over and counts for nobody.
@@ -56,3 +58,9 @@ A host who loses the relay finishes the battle alone.
 
 **Making sure a guest is heard:** a host at home answers HELLO with PARTY, so a guest who took the room for a quick game switches over. A guest who
 is missing from `meta.players` sends HELLO again. A HELLO from someone already in the battle gets FULL and META again.
+
+## The family's islands (home server only, not the relay)
+
+`GET /maps` gives `{maps: [CoreMap.to_dict()]}`. `POST /maps` with `{owner, map}` adds or replaces one, and `{owner, map, gone: true}` takes it out.
+`owner` is the browser's own random id: only the maker's browser may change a map, and the id is never given out. Files are in `maps/`, which git
+ignores because they hold children's names. On the public site none of this exists, and maps travel as `ISLEMAP1-` codes.

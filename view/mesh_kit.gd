@@ -97,6 +97,8 @@ func build() -> ArrayMesh:
 	arrays[Mesh.ARRAY_COLOR] = _c
 	arrays[Mesh.ARRAY_TEX_UV2] = _u
 	var mesh := ArrayMesh.new()
+	if _v.is_empty():  # an island without a single hill
+		return mesh
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 

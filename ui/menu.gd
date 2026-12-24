@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal campaign(player_name: String)
 signal alone(player_name: String)
+signal make_maps
 signal host(net: Meetpoint, together: bool)  # together: a shared campaign, else a quick game
 signal join(net: Meetpoint, code: String)
 
@@ -67,6 +68,9 @@ func _ready() -> void:
 	stack.add_child(UiKit.button("Quick game alone", func() -> void:
 		_save_name()
 		alone.emit(_player_name())))
+	stack.add_child(UiKit.button("Make an island", func() -> void:
+		_save_name()
+		make_maps.emit()))
 	_online.visible = false
 	_online.add_theme_constant_override("separation", 8)
 	_online.add_child(_status)

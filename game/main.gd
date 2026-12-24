@@ -10,10 +10,13 @@ var _party: Party
 var _joining: Meetpoint
 var _retry := 0.0  # seconds until we look for the relay again
 var _not_now := {}  # campaigns we said no to
+var _maps := MapShelf.new()
 
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = true
+	add_child(_maps)
+	_maps.changed.connect(func() -> void: _campaign.maps = _maps.pool())
 	_campaign = Save.load_campaign()
 	if _campaign.begun() and not Menu.has_link() and opens_at_home:
 		_show_home("")  # your island is simply there
@@ -60,6 +63,7 @@ func _show_menu(note: String) -> void:
 		m.add_child(net)
 		m.session.host_online(net, Menu.player_name()))
 	menu.join.connect(_join)
+	menu.make_maps.connect(func() -> void: _show_editor(null, func() -> void: _show_menu("")))
 	if note != "":
 		menu.say(note)
 
@@ -136,7 +140,9 @@ func _party_ended(why: String) -> void:
 	_retry = 6.0
 	if _screen is HomeScreen:
 		_screen.drop_party(why)
-	elif _screen is MatchScreen and not was_hosting and not _screen.reported():
+	elif _screen is EditorScreen:
+		_screen.hud.together = false
+	elif _screen is MatchScreen and _screen.session.party and not was_hosting and not _screen.reported():
 		_show_home(why + " That trip doesn't count.")
 
 
@@ -188,6 +194,7 @@ func _show_home(note: String) -> void:
 	home.note = note
 	home.changed.connect(func() -> void: Save.store(_campaign))
 	home.quit.connect(_leave_party)
+	home.hud.make_maps.connect(func() -> void: _show_editor(null, func() -> void: _show_home("")))
 	home.hud.join_found.connect(_go_to)
 	home.hud.invite.connect(_open_up)
 	home.sail.connect(func(setup: Dictionary) -> void:
@@ -224,6 +231,31 @@ func _start_trip() -> MatchScreen:
 	return m
 
 
+## The map maker. after: where "Done" leads.
+func _show_editor(map: CoreMap, after: Callable) -> void:
+	_load_campaign()
+	var e := EditorScreen.new()
+	e.shelf = _maps
+	e.map = map
+	e.together = _party != null
+	e.done.connect(func() -> void:
+		_campaign.maps = _maps.pool()
+		after.call())
+	e.play.connect(func(m: CoreMap) -> void:
+		var again := func(_why := "") -> void: _show_editor(m if _maps.is_mine(m.id) else null, after)
+		var trial := _start(again)
+		trial.left.disconnect(_leave_match)
+		trial.left.connect(again)
+		trial.hud.again_words = "Play it again"
+		trial.session.ground = m
+		trial.session.play_alone(Menu.player_name()))
+	e.ask_everyone.connect(func(m: CoreMap) -> void:
+		_show_home("Waiting for the other horns")
+		if _party != null:
+			_party.ask_for_map(m))
+	_swap(e)
+
+
 func _leave_match() -> void:
 	_show_menu("")
 
@@ -231,6 +263,7 @@ func _leave_match() -> void:
 func _start(after := _show_menu) -> MatchScreen:
 	var m := MatchScreen.new()
 	m.session.my_color = Menu.saved_color()
+	m.session.maps = _maps.pool()
 	_swap(m)
 	m.left.connect(_leave_match)
 	m.trip_over.connect(func(trip: Dictionary, facts: Dictionary, said: Array[Dictionary]) -> void:  # however someone got here, they earned it
