@@ -44,6 +44,7 @@ var _devices := {}
 var _told := {}
 var _over := false
 var _asked_hall := false
+var _asked_dare := false  # raiders called just for fun
 var _asked_map := {}  # my own island, when I asked everyone to play it
 var _wait := LISTEN_EVERY
 var _checked := false
@@ -153,7 +154,7 @@ func _most() -> int:
 func _about_me() -> Dictionary:
 	var hall := {}
 	if _asked_hall:
-		hall = {"seed": campaign.home.seed, "buildings": campaign.home.buildings, "slopes": campaign.home.slopes, "quest": campaign.home.quest, "units": {}}
+		hall = {"seed": campaign.home.seed, "buildings": campaign.home.buildings, "slopes": campaign.home.slopes, "quest": campaign.home.quest, "dares": campaign.home.get("dares", 0), "units": {}, "dare": _asked_dare}
 	return {"id": my_id, "name": Menu.player_name(), "color": Menu.saved_color(), "vote": me().get("vote", ""), "trips": int(campaign.home.trips), "quest": campaign.home.quest,
 		"spear": campaign.home.units.has("spear"), "hall": hall, "map": _asked_map, "in": _in}
 
@@ -220,8 +221,9 @@ func go_now() -> void:
 
 
 ## Ask everyone to come and defend my hall, so it can be made better.
-func ask_for_hall() -> void:
+func ask_for_hall(dare := false) -> void:
 	_asked_hall = true
+	_asked_dare = dare
 	_say("hall:%d" % my_id)
 
 
@@ -297,9 +299,9 @@ func _good_hall(hall: Variant) -> Dictionary:
 	if not hall is Dictionary or hall.is_empty():
 		return {}
 	var c := CoreCampaign.new(campaign.data)
-	if not c.from_dict({"home": hall, "forever": {"keepsakes": []}}) or c.next_level(str(c.home.buildings[0].kind)).is_empty():
+	if not c.from_dict({"home": hall, "forever": {"keepsakes": []}}) or (c.next_level(str(c.home.buildings[0].kind)).is_empty() and hall.get("dare") != true):
 		return {}
-	return {"seed": c.home.seed, "buildings": c.home.buildings, "slopes": c.home.slopes, "quest": c.home.quest, "units": {}}
+	return {"seed": c.home.seed, "buildings": c.home.buildings, "slopes": c.home.slopes, "quest": c.home.quest, "dares": c.home.dares, "units": {}, "dare": hall.get("dare") == true}
 
 
 func _good_map(map: Variant) -> Dictionary:
@@ -330,7 +332,8 @@ func _make_choices() -> void:
 			choices.append({"id": "%s:%d" % [id, stage], "title": str(isle.title), "about": "%s%s. %s" % [quest.name, ", %d of %d" % [stage, many] if many > 1 else "", isle.about], "icon": str(quest.get("last_icon", quest.icon)) if stage == many else str(quest.icon)})
 	for m: Dictionary in members.values():
 		if not m.get("hall", {}).is_empty():
-			choices.append({"id": "hall:%d" % m.id, "title": "Defend %s's hall" % m.name, "about": "Raiders are coming for it! Helpers win %d gold and a Star Heart" % int(gold.helped), "icon": "keep2"})
+			var dare: bool = m.hall.get("dare", false)
+			choices.append({"id": "hall:%d" % m.id, "title": ("Raiders at %s's island" if dare else "Defend %s's hall") % m.name, "about": "%s called them for a fight! Helpers win %d gold" % [m.name, int(gold.visit)] if dare else "Raiders are coming for it! Helpers win %d gold and a Star Heart" % int(gold.helped), "icon": str(m.hall.buildings[0].kind) if dare else "keep2"})
 		if not m.get("map", {}).is_empty():
 			choices.append({"id": "map:%d" % m.id, "title": "Play %s" % m.map.title, "about": "%s made this island! Win %d gold" % [m.map.maker, int(gold.visit)], "icon": "pic_map"})
 
@@ -432,9 +435,9 @@ func _setup_for(pick: String) -> Dictionary:
 		var id := int(pick.trim_prefix("hall:"))
 		var theirs := CoreCampaign.new(campaign.data)
 		theirs.from_dict({"home": members[id].hall, "forever": {"keepsakes": []}})
-		var fight := theirs.attack_setup()
+		var fight := theirs.attack_setup(members[id].hall.get("dare", false))
 		fight.trip.owner = id
-		fight.trip.title = "Defend %s's hall" % members[id].name
+		fight.trip.title = ("Raiders at %s's island" if fight.trip.get("dare", false) else "Defend %s's hall") % members[id].name
 		return fight
 	if pick.begins_with("map:"):
 		return campaign.visit_setup(CoreMap.from_dict(campaign.data.maps, members[int(pick.trim_prefix("map:"))].map))
@@ -445,6 +448,7 @@ func _setup_for(pick: String) -> Dictionary:
 ## The battle is decided: building time again.
 func battle_over() -> void:
 	_asked_hall = false
+	_asked_dare = false
 	_asked_map = {}
 	if not hosting:
 		return

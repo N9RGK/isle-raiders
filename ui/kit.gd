@@ -97,6 +97,15 @@ static func picture_card(picture: Texture2D, title: String, about: String, picke
 	return b
 
 
+## A golden edge round a card that is something special.
+static func gold_edge(b: Button) -> void:
+	var box: StyleBoxFlat = b.get_theme_stylebox("normal").duplicate()
+	box.border_color = Palette.GOLD
+	box.bg_color = Color("fff6dc")
+	box.set_border_width_all(6)
+	b.add_theme_stylebox_override("normal", box)
+
+
 ## What a building is good for, as pictures: a bow, a flame, a staff, a shield.
 static func good_for(kind: String) -> Array[String]:
 	var spec: Dictionary = GameData.all().buildings[kind]

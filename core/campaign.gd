@@ -26,7 +26,7 @@ func begun() -> bool:
 
 ## A fresh island, with whatever your keepsakes give you.
 func start(seed_value: int) -> void:
-	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0,
+	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0, "dares": 0,
 		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": {"dragon": 0, "siege": 0}, "egg": false, "dragon": {}}
 	home.slopes = _fresh_slopes(home)
 	for kind: String in book.start_units:
@@ -302,10 +302,10 @@ func has_healer() -> bool:
 
 
 ## After a battle: levels are kept, and whoever was beaten goes home to rest. fought: [{sid, level, deeds, beaten}] from meta.squads.
-func _come_home(fought: Array) -> Array[Dictionary]:
+func _come_home(fought: Array, for_fun := false) -> Array[Dictionary]:
 	var said: Array[Dictionary] = []
 	for s: Dictionary in home.squads:
-		s.rest = maxi(0, int(s.rest) - 1)
+		s.rest = maxi(0, int(s.rest) - (0 if for_fun else 1))
 	for f: Variant in fought:
 		var s := squad(_number(f.get("sid"), 0)) if f is Dictionary else {}
 		if s.is_empty():
@@ -315,11 +315,13 @@ func _come_home(fought: Array) -> Array[Dictionary]:
 		if level > int(s.level):
 			s.level = level
 			said.append({"icon": s.kind, "text": "%s's %s are level %d!" % [s.name, people, level]})
+		if int(s.sid) == rider():
+			home.dragon.auto = f.get("auto") != false  # it remembers how you like it
 		if int(s.sid) == rider() and int(home.dragon.grown) < data.rules.dragon_grows.size() - 1:
 			home.dragon.grown = int(home.dragon.grown) + 1
 			said.append({"icon": "dragon", "text": "%s grew bigger!" % home.dragon.name})
 		s.deeds = maxi(int(s.deeds), clampi(_number(f.get("deeds"), 0), 0, 99999))
-		if f.get("beaten") == true:
+		if f.get("beaten") == true and not for_fun:
 			s.rest = int(book.rest_trips.healer if has_healer() else book.rest_trips.alone)
 			s.aboard = false
 			said.append({"icon": "healer", "text": "%s is hurt and rests for %d trip%s" % [s.name, s.rest, "" if s.rest == 1 else "s"]})
@@ -428,7 +430,7 @@ func build(sim: CoreSim, kind: String, tile: int) -> String:
 	if kind == "dragon_nest":  # it hatches at once
 		home.egg = false
 		if home.dragon.is_empty():
-			home.dragon = {"name": book.dragon_names[_roll(29) % book.dragon_names.size()], "grown": 0, "sid": 0}
+			home.dragon = {"name": book.dragon_names[_roll(29) % book.dragon_names.size()], "grown": 0, "sid": 0, "auto": true}
 	return ""
 
 
@@ -596,7 +598,7 @@ func move(sim: CoreSim, from: int, to: int) -> String:
 
 ## What you bring to any campaign battle, yours or a friend's.
 func perks() -> Dictionary:
-	var aboard := boat_squads().map(func(s: Dictionary) -> Dictionary: return {"sid": s.sid, "name": s.name, "kind": s.kind, "level": s.level, "deeds": s.deeds}.merged({"dragon": {"name": home.dragon.name, "grown": home.dragon.grown}} if rider() == int(s.sid) else ({"crew": true} if is_crew(s) else {})))
+	var aboard := boat_squads().map(func(s: Dictionary) -> Dictionary: return {"sid": s.sid, "name": s.name, "kind": s.kind, "level": s.level, "deeds": s.deeds}.merged({"dragon": {"name": home.dragon.name, "grown": home.dragon.grown, "auto": home.dragon.get("auto", true)}} if rider() == int(s.sid) else ({"crew": true} if is_crew(s) else {})))
 	var kinds: Array = []
 	for s: Dictionary in aboard + [{"kind": "guard"}, {"kind": "archer"}]:
 		if not s.kind in kinds and kinds.size() < 2:
@@ -689,9 +691,15 @@ func visit_setup(map: CoreMap) -> Dictionary:
 
 
 ## Upgrading the hall brings raiders to the home island. Nothing is paid until the fight is won.
-func attack_setup() -> Dictionary:
-	return {"seed": _roll(11) % 900000 + 1, "waves": book.attack_waves[level_of("keep") - 1], "bosses": book.attack_bosses[level_of("keep") - 1], "boss_power": book.boss_power.normal[level_of("keep") - 1], "island": island(), "buildings": home.buildings.duplicate(true),
+## dare: you called them yourself, for fun and a little gold. Nothing is built, and nothing can be lost.
+func attack_setup(dare := false) -> Dictionary:
+	var hall := mini(level_of("keep"), book.attack_waves.size()) - 1
+	var out := {"seed": _roll(11) % 900000 + 1, "waves": book.attack_waves[hall], "bosses": book.attack_bosses[hall], "boss_power": book.boss_power.normal[level_of("keep") - 1], "island": island(), "buildings": home.buildings.duplicate(true),
 		"trip": {"kind": "attack", "island": "home", "title": "Defend the hall", "story": "Raiders want this hall. Don't let it fall!", "owner": 0, "danger": "normal", "last": false}}
+	if dare:
+		out.seed = _roll(43 + int(home.get("dares", 0))) % 900000 + 1
+		out.trip.merge({"dare": true, "title": "Raiders attack!", "story": "You called, and here they come!"}, true)
+	return out
 
 
 # ---------------------------------------------------------------- battles: what comes of them
@@ -704,7 +712,13 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 	var before := int(home.gold)
 	var found := clampi(int(facts.get("hearts", 0)), 0, 2)
 	if str(trip.get("kind")) == "attack":
-		if not facts.get("mine", false):
+		var dare: bool = trip.get("dare") == true
+		if dare:
+			home.gold += int(book.gold.dare if facts.get("mine", false) else book.gold.visit) if won else 0
+			if facts.get("mine", false):
+				home.dares = int(home.get("dares", 0)) + 1
+			said.append({"icon": home.buildings[0].kind, "text": ("You beat them back!" if won else "They got through this time. Nothing is lost") if facts.get("mine", false) else "Thank you for helping!"})
+		elif not facts.get("mine", false):
 			home.gold += int(book.gold.helped) if won else int(book.gold.lost)
 			found += int(book.hearts.helped) if won else 0
 			said.append({"icon": "keep1", "text": "Thank you for helping!"})
@@ -737,9 +751,12 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 			var unit := str(isle.get("unit", ""))
 			if unit != "":
 				var known: bool = home.units.has(unit)
+				if known:  # nothing new to learn: any kind you can lead may join, so the next squad is a surprise
+					var kinds: Array = home.units.keys().filter(func(k: String) -> bool: return not data.units[k].get("special", false))
+					unit = kinds[_roll(41) % kinds.size()]
 				var fresh := _learn(unit)
 				var people := str(data.units[unit].name).to_lower()
-				said.append({"icon": unit, "text": ("%s and a squad of %s join you!" % [fresh.name, people] if not fresh.is_empty() else "The %s thank you with gold" % people) if known
+				said.append({"icon": unit, "text": ("A new squad! %s and the %s join you" % [fresh.name, people] if not fresh.is_empty() else "The %s have no room to stay, so they leave you gold" % people) if known
 					else "You learned to lead %s!%s" % [people, " %s joins you" % fresh.name if not fresh.is_empty() else ""]})
 		else:
 			home.gold += int(book.gold.lost)
@@ -752,7 +769,7 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 			home.trips = mini(int(home.trips) + 1, int(book.trips) - 1)
 		var cottages: int = home.buildings.filter(func(b: Dictionary) -> bool: return b.kind == "cottage").size()
 		home.gold += cottages * int(book.cottage_gold)
-	said.append_array(_come_home(facts.squads if facts.get("squads") is Array else []))
+	said.append_array(_come_home(facts.squads if facts.get("squads") is Array else [], trip.get("dare") == true))
 	home.hearts += found
 	home.hearts_won += found
 	if home.gold > before:
@@ -857,14 +874,14 @@ func from_dict(d: Dictionary) -> bool:
 	if not h.get("buildings") is Array or not h.get("units") is Dictionary or _number(h.get("seed"), 0) <= 0:
 		return false
 	var fresh := {"version": int(book.save_version), "seed": _number(h.seed, 1), "trips": clampi(_number(h.get("trips"), 0), 0, int(book.trips)),
-		"gold": maxi(0, _number(h.get("gold"), 0)), "hearts": maxi(0, _number(h.get("hearts"), 0)), "hearts_won": maxi(0, _number(h.get("hearts_won"), 0)),
+		"gold": maxi(0, _number(h.get("gold"), 0)), "hearts": maxi(0, _number(h.get("hearts"), 0)), "hearts_won": maxi(0, _number(h.get("hearts_won"), 0)), "dares": clampi(_number(h.get("dares"), 0), 0, 99999),
 		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": {"dragon": 0, "siege": 0}, "egg": h.get("egg") == true, "dragon": {}}
 	if h.get("quest") is Dictionary:
 		for q: String in fresh.quest:
 			fresh.quest[q] = clampi(_number(h.quest.get(q), 0), 0, book.quests[q].islands.size())
 	fresh.egg = fresh.egg and int(fresh.quest.dragon) >= book.quests.dragon.islands.size()
 	if h.get("dragon") is Dictionary and not h.dragon.is_empty():
-		fresh.dragon = {"name": str(h.dragon.get("name", "Ember")).left(14), "grown": clampi(_number(h.dragon.get("grown"), 0), 0, data.rules.dragon_grows.size() - 1), "sid": _number(h.dragon.get("sid"), 0)}
+		fresh.dragon = {"name": str(h.dragon.get("name", "Ember")).left(14), "grown": clampi(_number(h.dragon.get("grown"), 0), 0, data.rules.dragon_grows.size() - 1), "sid": _number(h.dragon.get("sid"), 0), "auto": h.dragon.get("auto") != false}
 	for kind: String in book.start_units:
 		fresh.units[kind] = 1
 	for kind: Variant in h.units:

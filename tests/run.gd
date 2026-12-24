@@ -57,6 +57,12 @@ func _init() -> void:
 	_test_lasting_squads()
 	_test_dragon_quest()
 	_test_siege()
+	_test_cards()
+	_test_auto_foom()
+	_test_new_squads()
+	_test_map_pieces()
+	_test_dare()
+	_test_crew_arrives()
 	_test_siege_ship()
 	_test_nets_and_eggs()
 	_test_mother()
@@ -654,6 +660,8 @@ func _test_own_house() -> void:
 	sim._end_wave()
 	var had: int = sim.players[0].supplies
 	ok(sim.players[0].score == 175 and sim.players[1].score == 175, "every house saved scores for everyone")
+	for p: Dictionary in sim.players.values():
+		p.offer = []  # or a crate of supplies might be picked for them
 	sim._start_wave()
 	sim._hurt_building(sim.buildings[houses[0]], 9999.0)
 	sim._end_wave()
@@ -703,7 +711,7 @@ func _test_cards_and_levels() -> void:
 	sim._train(0, "shield")
 	var before: float = s.members[0].hp
 	sim._hurt(s.members[0], 10.0)
-	ok(is_equal_approx(before - s.members[0].hp, 7.5), "a shield wall takes some of every blow")
+	ok(is_equal_approx(before - s.members[0].hp, 8.5), "a shield wall takes some of every blow")
 	foe.hp = 1.0
 	sim._hurt(foe, 5.0, s)
 	ok(foe.dead and s.deeds == 7, "a squad gets the credit")
@@ -1361,6 +1369,193 @@ func _test_dragon_quest() -> void:
 	c.home.offer = ["dragon_egg"]
 	c.keep_forever("dragon_egg", 77)
 	ok(c.home.egg and c.home.quest.dragon == 3 and c.home.dragon.is_empty(), "and the next island starts with one")
+
+
+func _test_cards() -> void:
+	var cards: Dictionary = GameData.all().training
+	ok(cards.size() >= 18, "plenty of different cards")
+	var sim := CoreSim.new(GameData.all(), 12)
+	sim.add_player(0, "Ann")
+	var home := sim._some_house()
+	var seen := {}
+	var deals := 400
+	for n in deals:
+		sim._deal_cards()
+		sim.training.clear()
+		for c: String in sim.players[0].offer:
+			seen[c] = int(seen.get(c, 0)) + 1
+		sim.players[0].offer = []
+	ok(int(seen.get("more", 0)) * 3 < int(seen.strong), "bigger squads turn up far less often: %d against %d" % [int(seen.get("more", 0)), int(seen.strong)])
+	ok(not seen.has("breath") and not seen.has("boulders") and not seen.has("refill"), "no cards for what the team doesn't have")
+	var b: CoreBuilding = sim.buildings[home]
+	b.hp = 10.0
+	sim._train(0, "patch")
+	ok(b.hp == b.max_hp, "fresh mortar mends everything")
+	var was := b.max_hp
+	sim._train(0, "thick")
+	ok(absf(b.max_hp - was * 1.3) < 0.1, "thicker walls")
+	var purse: int = sim.players[0].supplies
+	sim._train(0, "crate")
+	ok(sim.players[0].supplies == purse + 5, "a crate pays at once")
+	sim._train(0, "flock")
+	ok(sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == "sheep").size() == 3, "three sheep")
+	var s := sim.squads_of(0)[0]
+	for m in s.members:
+		m.dead = true
+	sim._sweep_dead()
+	ok(s.members.is_empty() and sim._is_of_use("refill"), "a fallen squad makes the card worth having")
+	sim._train(0, "refill")
+	ok(s.members.size() == sim.squad_size(s), "and brings it back")
+	sim._train(0, "lucky")
+	sim._hurt_building(b, 99999.0)
+	ok(sim.buildings.has(home) and b.hp > 0.0, "a lucky roof stands up again")
+	sim._hurt_building(b, 99999.0)
+	ok(not sim.buildings.has(home), "but only once")
+	sim.dispose()
+
+
+func _test_auto_foom() -> void:
+	var sim := CoreSim.new(GameData.all(), 12)
+	sim.add_player(0, "Ann")
+	sim.add_player(1, "Ben")
+	var s := sim.squads_of(0)[0]
+	sim.units = sim.units.filter(func(u: CoreUnit) -> bool: return u.squad != s)
+	s.members.clear()
+	s.kind = "dragon"
+	s.tile = -1
+	sim._add_member(s, 6.0, 6.0)
+	sim._start_wave()
+	sim._pending_boats = [{"kind": "raider", "count": 1, "delay": 9999.0, "tough": 1.0}]
+	var land: int = sim.island.landings[0][0]
+	var foe := sim._add_unit("brute", sim.island.center_x(land), sim.island.center_y(land))
+	foe.max_hp = 1e6
+	foe.hp = 1e6
+	ok(sim.apply(1, {"c": "auto", "squad": s.id, "on": false}) != "" and s.auto, "only its rider decides")
+	ok(sim.apply(0, {"c": "auto", "squad": s.id, "on": false}) == "" and not sim.meta().squads[0].auto, "the switch")
+	var big := 0
+	for i in 400:
+		sim.step()
+		for e: Dictionary in sim.take_events():
+			big += 1 if e.e == "foom" and float(e.r) > 1.0 else 0
+	ok(big == 0, "switched off, it waits")
+	ok(sim.apply(0, {"c": "move", "squad": s.id, "tile": land}) == "", "and still goes where you say")
+	sim.apply(0, {"c": "auto", "squad": s.id, "on": true})
+	for i in 700:
+		sim.step()
+		for e: Dictionary in sim.take_events():
+			big += 1 if e.e == "foom" and float(e.r) > 1.0 else 0
+	ok(big >= 2, "switched on, it picks its own")
+	sim.dispose()
+
+
+func _test_dare() -> void:
+	var c := _campaign()
+	for level in [1, 2, 3]:
+		c.home.buildings[0].kind = "keep%d" % level
+		ok(c.attack_setup(true).waves.size() >= 8, "raiders can be called at any hall")
+	var gold := int(c.home.gold)
+	var hall := str(c.home.buildings[0].kind)
+	var mine := int(c.boat_squads()[0].sid)
+	var setup := c.attack_setup(true)
+	c.finish(setup.trip, {"won": false, "mine": true, "squads": [{"sid": mine, "level": 2, "deeds": 9, "beaten": true}]})
+	ok(c.home.gold == gold and c.home.trips == 0 and int(c.squad(mine).rest) == 0 and int(c.squad(mine).level) == 2, "losing costs nothing, and squads still learn")
+	ok(c.attack_setup(true).seed != setup.seed, "every fight is a new one")
+	c.finish(c.attack_setup(true).trip, {"won": true, "mine": true})
+	ok(c.home.gold == gold + 20 and c.home.buildings[0].kind == hall and c.home.hearts == 0 and not c.home.has("raised"), "a little gold for winning, and the hall stays as it is")
+	var p := Party.new()
+	p.campaign = c
+	var asked := {"seed": c.home.seed, "buildings": c.home.buildings, "slopes": c.home.slopes, "quest": c.home.quest, "units": {}}
+	ok(p._good_hall(asked).is_empty() and p._good_hall(asked.merged({"dare": true})).dare, "even a finished castle can ask friends for a fight")
+	p.free()
+
+
+func _test_crew_arrives() -> void:
+	var late := 0
+	for seed_value in range(1, 7):
+		var sim := CoreSim.new(GameData.all(), seed_value)
+		for n in 3:
+			sim.add_player(n, "P%d" % n)
+		var s := sim.squads_of(0)[0]
+		sim.units = sim.units.filter(func(u: CoreUnit) -> bool: return u.squad != s)
+		s.members.clear()
+		s.kind = "catapult"
+		for n in 2:
+			sim._add_member(s, sim.island.center_x(s.tile), sim.island.center_y(s.tile))
+		var dice := CoreRng.new(seed_value)
+		for n in 40:
+			var t := dice.below(sim.island.level.size())
+			if sim.why_not_build(t) == "":
+				sim._add_building("wall" if n % 3 else "tower", t)
+		for n in 16:
+			for o in sim.squads:
+				if o != s:
+					for tries in 20:
+						if sim.apply(o.owner, {"c": "move", "squad": o.id, "tile": dice.below(sim.island.level.size())}) == "":
+							break
+			var to := dice.below(sim.island.level.size())
+			if sim.apply(0, {"c": "move", "squad": s.id, "tile": to}) != "" or s.tile != to:
+				continue
+			var ticks := 0
+			while ticks < 600 and not s.members.all(func(u: CoreUnit) -> bool: return sim.island.tile_at(u.x, u.y) == to):
+				sim.step()
+				ticks += 1
+			late += 1 if ticks >= 600 else 0
+		sim.dispose()
+	ok(late == 0, "no catapult is ever left behind at a corner: %d" % late)
+
+
+func _test_map_pieces() -> void:
+	var book: Dictionary = GameData.all().maps
+	var all: Dictionary = GameData.all().buildings
+	for look: String in book.looks:
+		ok(GameData.all().looks.has(look), "tile set %s exists" % look)
+	ok(GameData.all().looks.keys().all(func(k: String) -> bool: return book.looks.has(k)), "every tile set can be picked")
+	for kind: String in all:
+		ok(book.buildings.has(kind) == (all[kind].family in ["tower", "wall", "forge"]), "%s: the map maker knows what may be built" % kind)
+	var m := CoreMap.new(book)
+	m.surprise(5)
+	m.id = "0123456789ab"
+	m.look = "crags"
+	var free: Array = range(m.island.level.size()).filter(func(t: int) -> bool: return m.island.level[t] > 0 and m.island.ramp[t] < 0 and not m.houses.has(t) and not m.island.landings.any(func(l: Array) -> bool: return l[0] == t))
+	ok(m.paint("build:trebuchet", free[0]) == "" and m.paint("build:wall", free[1]) == "" and m.paint("build:house", free[2]) != "", "towers and walls, and nothing else")
+	ok(m.paint("build:tower", m.houses[0]) != "", "not on a house")
+	var again := CoreMap.from_dict(book, JSON.parse_string(JSON.stringify(m.to_dict())))
+	ok(again.look == "crags" and again.buildings == m.buildings and again.to_dict() == m.to_dict(), "all of it is kept")
+	var sim := CoreSim.new(GameData.all(), 3, again.setup())
+	ok(sim.buildings[free[0]].kind == "trebuchet" and sim.knows_siege() and sim.island.look == "crags" and sim.houses_standing() == m.houses.size(), "and it plays that way")
+	sim.dispose()
+	ok(m.is_fair(all), "a trip may land here")
+	for t: int in free.slice(3, 8):
+		m.paint("build:star_tower", t)
+	ok(not m.is_fair(all), "but not where the towers win by themselves")
+	m.remember()
+	m.paint("build:trebuchet", free[0])
+	ok(not m.buildings.has(free[0]), "the same tap takes it away")
+	m.undo()
+	ok(m.buildings.get(free[0]) == "trebuchet", "undo brings it back")
+	m.paint("sea", free[0])
+	ok(not m.buildings.has(free[0]), "nothing stands in the sea")
+	for l: Array in m.island.landings:
+		m.buildings[l[0]] = "tower"
+	m.fix()
+	ok(m.problems().is_empty(), "fixing opens the beach again")
+	var odd := CoreMap.from_dict(book, m.to_dict().merged({"look": "moon", "buildings": [[5, "keep3"], ["x", "tower"], 7, [-4, "wall"]]}, true))
+	ok(odd.look == "" and odd.buildings.is_empty(), "junk is dropped")
+
+
+func _test_new_squads() -> void:
+	var kinds := {}
+	for n in 30:
+		var c := _campaign(n * 31 + 3)
+		var trip := {"kind": "trip", "island": "village", "danger": "normal"}
+		var said := c.finish(trip, {"won": true})
+		if n == 0:
+			ok(said.any(func(l: Dictionary) -> bool: return str(l.text).begins_with("You learned to lead spearmen")), "the first time, you learn")
+		said = c.finish(trip, {"won": true})
+		var line: Array = said.filter(func(l: Dictionary) -> bool: return str(l.text).begins_with("A new squad!"))
+		ok(line.size() == 1 and not said.any(func(l: Dictionary) -> bool: return "learned" in str(l.text)), "after that, a new squad joins")
+		kinds[line[0].icon] = true
+	ok(kinds.size() == 3, "of any kind: %s" % [kinds.keys()])
 
 
 func _siege_sim(perks := {}) -> CoreSim:

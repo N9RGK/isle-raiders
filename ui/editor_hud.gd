@@ -5,6 +5,7 @@ extends CanvasLayer
 signal back
 signal open_list
 signal brush(which: String)  # "" to look around
+signal look(which: String)  # a tile set
 signal big(on: bool)
 signal turn(way: float)
 signal undo
@@ -21,10 +22,10 @@ signal remove(id: String)
 signal from_code(code: String)
 
 const BRUSHES: Array = [["land", "Land", "pic_land"], ["sea", "Water", "pic_sea"], ["hill", "Hill", "pic_hill"], ["peak", "High hill", "pic_peak"],
-	["slope", "Slope", "pic_slope"], ["house", "House", "house"], ["villagers", "Villagers", "spear"]]
+	["slope", "Slope", "pic_slope"], ["house", "House", "house"], ["villagers", "Villagers", "spear"], ["building", "Towers", "trebuchet"]]
 const HINTS := {"land": "Drag to paint land", "sea": "Drag to wash land away", "hill": "Drag to paint a hill", "peak": "Drag to paint the highest ground",
 	"slope": "Tap at the foot of a hill. Tap again to turn it", "house": "Tap to build a house. Tap it again to take it away",
-	"villagers": "Tap where a squad lives. Tap again for another kind", "": "Drag to turn the island, scroll or pinch to zoom"}
+	"villagers": "Tap where a squad lives. Tap again for another kind", "building": "Tap to place it. Tap it again to take it away", "": "Drag to turn the island, scroll or pinch to zoom"}
 
 var shelf: MapShelf
 var together := false
@@ -49,6 +50,7 @@ var _card := PanelContainer.new()
 var _listing := false
 var _portraits := {}
 var _map: CoreMap
+var _building := "trebuchet"  # what the Towers brush places
 
 
 func _ready() -> void:
@@ -85,6 +87,7 @@ func _ready() -> void:
 	_share = UiKit.button("Add to our islands", func() -> void: share.emit())
 	for b: Button in [_fix, _play, _ask, _share]:
 		stack.add_child(b)
+	stack.add_child(UiKit.button("Change the look", _show_looks))
 	stack.add_child(UiKit.button("Map code", _show_code))
 	side.add_child(stack)
 	side.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -158,7 +161,12 @@ func _pick(which: String) -> void:
 		_tools[id].set_pressed_no_signal(id == which)
 	_standing = HINTS[which]
 	_toast_until = 0.0
-	brush.emit(which)
+	if which == "building":
+		brush.emit("build:" + _building)
+		_show_buildings()
+	else:
+		close_card()
+		brush.emit(which)
 
 
 # ---------------------------------------------------------------- while painting
@@ -270,6 +278,56 @@ func _show_friends_map(d: Dictionary) -> void:
 	stack.add_child(UiKit.button("Go back", show_list))
 
 
+## Every tower, wall and forge there is, as pictures.
+func _show_buildings() -> void:
+	if _map == null:
+		return
+	var all: Dictionary = GameData.all().buildings
+	var stack := _open_card("What stands here?")
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	stack.add_child(grid)
+	for kind: String in GameData.all().maps.buildings:
+		var b := UiKit.button(str(all[kind].name), func() -> void:
+			_building = kind
+			_tools["building"].icon = _portrait(kind)
+			_tools["building"].set_pressed_no_signal(true)
+			close_card()
+			_standing = "%s: %s" % [all[kind].name, "drag to build a row" if kind in ["wall", "stone_wall"] else "tap to place it, tap it again to take it away"]
+			brush.emit("build:" + kind))
+		b.icon = _portrait(kind)
+		b.expand_icon = true
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(158, 114)
+		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_constant_override("icon_max_width", 72)
+		b.tooltip_text = UiKit.building_tip(kind)
+		grid.add_child(b)
+
+
+## The tile sets: the same island, dressed another way.
+func _show_looks() -> void:
+	var stack := _open_card("What kind of island?")
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	stack.add_child(row)
+	var was := _map.look
+	for which: String in GameData.all().maps.looks:
+		_map.look = which
+		var card := UiKit.picture_card(picture_of(_map), str(GameData.all().maps.looks[which]), "", func() -> void:
+			close_card()
+			look.emit(which), 190)
+		if which == was:
+			UiKit.gold_edge(card)
+		row.add_child(card)
+	_map.look = was
+	stack.add_child(UiKit.button("Close", close_card))
+
+
 func _show_code() -> void:
 	var stack := _open_card("Map code", "Send this code to a friend anywhere. They paste it under Make an island.")
 	var code := LineEdit.new()
@@ -292,16 +350,19 @@ func _show_code() -> void:
 static func picture_of(m: CoreMap) -> Texture2D:
 	var n := m.island.size
 	var small := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	var dress: Dictionary = GameData.all().looks[m.look]
 	for t in m.island.level.size():
-		var color := Palette.SEA
+		var color := Color(str(dress.sea))
 		if m.island.level[t] > 0:
-			color = Palette.GRASS[m.island.level[t] - 1].lightened(0.06 * (m.island.level[t] - 1))
+			color = Color(str(dress.grass[m.island.level[t] - 1])).lightened(0.06 * (m.island.level[t] - 1))
 			if m.island.ramp[t] >= 0:
-				color = Palette.SAND.darkened(0.12)
+				color = Color(str(dress.sand)).darkened(0.12)
 			elif m.island.level[t] == 1 and range(4).any(func(d: int) -> bool: return not m.island.is_land(m.island.step_tile(t, d))):
-				color = Palette.SAND
+				color = Color(str(dress.sand))
 		if m.houses.has(t):
 			color = Palette.EMBER
+		if m.buildings.has(t):
+			color = Palette.STONE_DARK if GameData.all().buildings[m.buildings[t]].family == "wall" else Palette.MAGE
 		small.set_pixel(t % n, t / n, color)
 	small.resize(n * 10, n * 10, Image.INTERPOLATE_NEAREST)
 	return ImageTexture.create_from_image(small)

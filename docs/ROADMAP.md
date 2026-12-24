@@ -42,6 +42,10 @@ retries loading.
 
 **Done, 0.13.0:** siege: the engineer's quarry, battering rams, powder carriers, the Great Ram, the Catapult Ship; her workshop at home, catapult crews, three trebuchets.
 
+**Done, 0.14.0:** fixes and small wishes: the upgrade window stays open in a fight, taps on a tower's panel are never lost, no catapult left behind at a corner, a dragon's Auto FOOM switch,
+Kick inside a Party menu, a random kind of squad once spearmen are known, bosses hit 15% harder, 20 smaller round rewards with the strong ones rare, "Call raiders" at home, and tile
+sets and every tower in the map maker.
+
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
 
 1. **One update at a time.** Dan says "go", and only that update is built.

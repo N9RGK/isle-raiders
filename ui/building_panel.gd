@@ -17,6 +17,7 @@ var _about := UiKit.label("", 19)
 var _offers := GridContainer.new()
 var _plain := VBoxContainer.new()
 var _shown := ""
+var _waiting := Callable()
 var _portraits := {}
 var _sure := false  # Sell asks once more
 
@@ -47,7 +48,17 @@ func _ready() -> void:
 	stack.add_child(_plain)
 
 
+## The tap is over: now it may change.
+func _process(_delta: float) -> void:
+	if _waiting.is_valid() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		var later := _waiting
+		_waiting = Callable()
+		if visible:
+			later.call()
+
+
 func close() -> void:
+	_waiting = Callable()
 	tile = -1
 	visible = false
 	_shown = ""
@@ -71,6 +82,9 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = [], siege :=
 	# Rebuild only when something changed, so a tap never lands on a button that is being replaced.
 	var now := str([building.kind, building.bonus, me.get("supplies"), me.get("gear"), me.get("hearts"), building.repair, building.sell, building.owner, me.get("house"), _sure, builder, siege, squads.map(func(s: Dictionary) -> Array: return [s.id, s.kind, s.count > 0])])
 	if now == _shown:
+		return
+	if _shown != "" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):  # a finger is on a button: swapping it now would lose the tap
+		_waiting = show_for.bind(building, me, squads, siege)
 		return
 	_shown = now
 	var spec: Dictionary = GameData.all().buildings[building.kind]

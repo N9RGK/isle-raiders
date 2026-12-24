@@ -167,7 +167,7 @@ stone, more house tiers below the castle with archers (stone, spikes, two floors
 
 ## Making islands (built in 0.8.0)
 
-- "Make an island" on the home screen and in the menu. Brushes: land, water, hill, high hill, slope, house, villagers. Undo, a big brush, two
+- "Make an island" on the home screen and in the menu. Brushes: land, water, hill, high hill, slope, house, villagers, towers (every tower, wall and forge). "Change the look" picks a tile set. A new tile set or building goes into `data/maps.json` too; a test checks. Undo, a big brush, two
   fingers (or the right mouse button) to turn.
 - **Small kids can't get stuck:** "Fix it for me" makes any scribble playable, and changes as little as it can.
 - Every stroke is kept. "Play it now" tries it alone, "Play it together" asks the alliance, which pays a little and uses no trip.

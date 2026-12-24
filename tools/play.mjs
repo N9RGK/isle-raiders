@@ -62,7 +62,9 @@ function goodMap(m) {
   if (!Number.isInteger(size) || size < 9 || size > 25 || !/^[0-9a-f]{12}$/.test(m.id) || typeof m.tiles !== 'string' || m.tiles.length !== land || !/^[0-9ab]+$/.test(m.tiles)) return null;
   const spot = t => Number.isInteger(t) && t >= 0 && t < land;
   return { id: m.id, title: words(m.title, 24), maker: words(m.maker, 16), size, tiles: m.tiles,
-    houses: (Array.isArray(m.houses) ? m.houses : []).filter(spot).slice(0, 12), villagers: /^[a-z_]{1,16}$/.test(m.villagers) ? m.villagers : '', at: spot(m.at) ? m.at : -1 };
+    houses: (Array.isArray(m.houses) ? m.houses : []).filter(spot).slice(0, 12), villagers: /^[a-z_]{1,16}$/.test(m.villagers) ? m.villagers : '', at: spot(m.at) ? m.at : -1,
+    look: /^[a-z_]{1,16}$/.test(m.look) ? m.look : '',
+    buildings: (Array.isArray(m.buildings) ? m.buildings : []).filter(b => Array.isArray(b) && b.length === 2 && spot(b[0]) && /^[a-z_]{1,24}$/.test(b[1])).slice(0, 60) };
 }
 const readMap = id => { try { return JSON.parse(fs.readFileSync(path.join(MAPS, id + '.json'), 'utf8')); } catch { return null; } };
 function maps(req, res) {
@@ -75,7 +77,7 @@ function maps(req, res) {
   if (req.method !== 'POST' || (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) return answer(403, {});
   let text = '';
   req.setEncoding('utf8');
-  req.on('data', d => { text += d; if (text.length > 4000) req.destroy(); });
+  req.on('data', d => { text += d; if (text.length > 8000) req.destroy(); });
   req.on('end', () => {
     try {
       const ask = JSON.parse(text), map = goodMap(ask.map), owner = words(ask.owner, 40);

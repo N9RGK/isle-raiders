@@ -53,6 +53,11 @@ func _ready() -> void:
 	hud.redo.connect(func() -> void:
 		map.redo()
 		_changed("tap"))
+	hud.look.connect(func(which: String) -> void:
+		map.remember()
+		map.look = which
+		map.forget_if_same()
+		_changed("build"))
 	hud.fix.connect(func() -> void:
 		map.remember()
 		map.fix()
@@ -73,7 +78,7 @@ func _ready() -> void:
 		shelf.keep(map, true)
 		shelf.publish(map.id)
 		sfx.play("win", -8.0)
-		hud.toast("%s is one of our islands now! Trips will land here sometimes" % map.title, 5.0)
+		hud.toast(("%s is one of our islands now! Trips will land here sometimes" if map.is_fair(GameData.all().buildings) else "%s is one of our islands now! It has so many towers that trips pass it by, but everyone can play it") % map.title, 6.0)
 		_refresh())
 	hud.make.connect(func(how: String) -> void:
 		var m := shelf.fresh()
@@ -150,7 +155,7 @@ func _paint(at: Vector2) -> void:
 
 func _dab(t: int) -> void:
 	var ground: bool = BRUSH_COLORS.has(_brush)
-	if _stroke.has(t) or (not ground and not _stroke.is_empty()):
+	if _stroke.has(t) or (not ground and not _stroke.is_empty() and not _brush in ["build:wall", "build:stone_wall"]):
 		return  # one house, slope or squad for each tap
 	var spots: Array = [t]
 	if ground and _big:
@@ -188,7 +193,10 @@ func _changed(sound: String) -> void:
 	if sound != "":
 		sfx.play(sound, -10.0)
 	shelf.keep(map)
-	world.redraw_ground(map.copy_of_island())
+	if world.island.look != map.look:
+		world.show_island(map.copy_of_island(), 0)
+	else:
+		world.redraw_ground(map.copy_of_island())
 	_refresh()
 
 

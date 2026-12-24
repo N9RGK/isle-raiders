@@ -236,6 +236,9 @@ func show_events(list: Array) -> void:
 						get_tree().create_timer(1.5).timeout.connect(func() -> void: rig.shake(0.14)))
 			"ship":  # step back, so nobody has to look for it
 				rig.distance = maxf(rig.distance, 33.0)
+			"lucky":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.5, 0), Palette.GOLD, 24, 0.25)
+				effects.words(terrain.tile_top(int(e.tile)), "Lucky!")
 			"burning":
 				effects.burning(Vector3(e.x, terrain.ground(e.x, e.y), e.y), float(e.r), float(e.t))
 			"block":

@@ -82,7 +82,7 @@ func pool() -> Array:
 	var out := {}
 	for d: Dictionary in friends + mine.filter(func(one: Dictionary) -> bool: return one.shared).map(func(one: Dictionary) -> Dictionary: return one.map):
 		var m := read(d)
-		if m != null and m.problems().is_empty():
+		if m != null and m.problems().is_empty() and m.is_fair(GameData.all().buildings):
 			out[m.id] = m
 	return out.values()
 

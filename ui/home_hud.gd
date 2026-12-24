@@ -13,6 +13,7 @@ signal move(tile: int)
 signal panel_closed
 signal horn(choice: String)  # "" takes it back
 signal defend
+signal dare  # call raiders over, just for a fight
 signal make_maps
 signal kick(id: int)
 signal invite  # open my campaign to friends
@@ -34,6 +35,8 @@ var _next_trip := UiKit.label("", 18)
 var _friends := VBoxContainer.new()
 var _friends_shown := ""
 var _kicking := -1
+var _party_open := false
+var _party_button: Button
 var _blow: Button
 var _party: Party
 var _invite: Button
@@ -70,6 +73,14 @@ func _ready() -> void:
 	top.add_child(UiKit.sure_button("Menu", "Really leave?", func() -> void: quit.emit()))
 	top.add_child(UiKit.button("Treasures", _show_treasures))
 	top.add_child(UiKit.button("Island code", _show_code))
+	_party_button = UiKit.button("Party", func() -> void:
+		_party_open = not _party_open
+		_kicking = -1
+		if _party != null:
+			_show_friends(_party))
+	_party_button.tooltip_text = "Lets the host send someone out."
+	_party_button.visible = false
+	top.add_child(_party_button)
 	left.add_child(top)
 	var mine := HBoxContainer.new()
 	mine.add_theme_constant_override("separation", 8)
@@ -77,6 +88,10 @@ func _ready() -> void:
 	var maps := UiKit.button("Make an island", func() -> void: make_maps.emit())
 	maps.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mine.add_child(maps)
+	var fight := UiKit.button("Call raiders", _ask_dare)
+	fight.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	fight.tooltip_text = "Raiders attack your own island, whenever you like."
+	mine.add_child(fight)
 	left.add_child(mine)
 	left.add_child(_colors)
 	var allies := PanelContainer.new()
@@ -506,6 +521,14 @@ func _show_votes() -> void:
 			_voting[id].text = ", ".join(_party.members.values().filter(func(m: Dictionary) -> bool: return m.vote == id).map(func(m: Dictionary) -> String: return str(m.name)))
 
 
+func _ask_dare() -> void:
+	var stack := _open_card("Call raiders?", "They attack your island right away. Beat them for %d gold. If they win, nothing is lost. What you build in the fight stays." % int(_campaign.book.gold.dare))
+	_choice(stack, "Ask everyone to join the fight" if _party != null and _party.members.size() > 1 else "Bring them on!", func() -> void:
+		close_card()
+		dare.emit(), true)
+	_choice(stack, "Not now", close_card)
+
+
 func ask_defend(c: CoreCampaign, together: bool) -> void:
 	var next := c.next_level(str(c.home.buildings[0].kind))
 	_voting = {}
@@ -580,11 +603,12 @@ func show_found(rooms: Array, not_now: Dictionary) -> void:
 
 ## Who is here, and whose horn has sounded. The host can kick.
 func _show_friends(p: Party) -> void:
-	var now := str([p.code, _kicking, p.choices.map(func(c: Dictionary) -> String: return str(c.title)), p.members.values().map(func(m: Dictionary) -> Array: return [m.id, m.name, m.color, m.vote, m.get("in", false)])])
+	var now := str([p.code, _party_open, _kicking, p.choices.map(func(c: Dictionary) -> String: return str(c.title)), p.members.values().map(func(m: Dictionary) -> Array: return [m.id, m.name, m.color, m.vote, m.get("in", false)])])
 	if now == _friends_shown:
 		return
 	_friends_shown = now
 	_empty(_friends)
+	var others := false
 	if not Meetpoint.among_friends():  # at home, islands find each other without it
 		_friends.add_child(UiKit.label("Code for friends: " + p.code, 18))
 	for m: Dictionary in p.members.values():
@@ -597,9 +621,11 @@ func _show_friends(p: Party) -> void:
 		state.add_theme_stylebox_override("normal", UiKit._box(Palette.GOLD if not m.vote in ["", Party.STAY] else Color(Palette.PAPER, 0.8), 8, 8, 3))
 		row.add_child(state)
 		if p.hosting and id != p.my_id:
-			row.add_child(_small("Kick", func() -> void:
-				_kicking = -1 if _kicking == id else id
-				_show_friends(p)))
+			others = true
+			if _party_open:
+				row.add_child(_small("Kick", func() -> void:
+					_kicking = -1 if _kicking == id else id
+					_show_friends(p)))
 		_friends.add_child(row)
 		if _kicking == id:
 			var sure := HBoxContainer.new()
@@ -610,6 +636,7 @@ func _show_friends(p: Party) -> void:
 				_kicking = -1
 				_show_friends(p)))
 			_friends.add_child(sure)
+	_party_button.visible = others
 
 
 static func _small(text: String, pressed: Callable) -> Button:

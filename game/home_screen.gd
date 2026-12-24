@@ -78,6 +78,12 @@ func _ready() -> void:
 			party.ask_for_hall()
 		else:
 			sail.emit(campaign.attack_setup()))
+	hud.dare.connect(func() -> void:
+		sfx.play("horn", -4.0)
+		if party != null:
+			party.ask_for_hall(true)
+		else:
+			sail.emit(campaign.attack_setup(true)))
 	hud.friend_found.connect(func() -> void: sfx.play("horn", -4.0))
 	hud.kick.connect(func(id: int) -> void:
 		if party != null:

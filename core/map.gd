@@ -13,6 +13,8 @@ var island: CoreIsland
 var houses: Array = []  # tiles
 var villagers := ""  # the kind of squad that lives here, or ""
 var villager_tile := -1
+var look := ""  # its tile set, a name in data/looks.json
+var buildings := {}  # tile -> kind: towers, walls and forges that stand there from the start
 
 var _past: Array = []
 var _future: Array = []
@@ -40,6 +42,7 @@ func surprise(seed_value: int) -> void:
 	houses = []
 	villagers = ""
 	villager_tile = -1
+	buildings = {}
 	_add_houses(int(book.houses), CoreRng.new(seed_value + 3))
 
 
@@ -80,17 +83,19 @@ func forget_if_same() -> void:
 
 
 func _look() -> Dictionary:
-	return {"tiles": _tiles(), "houses": houses.duplicate(), "villagers": villagers, "at": villager_tile}
+	return {"tiles": _tiles(), "houses": houses.duplicate(), "villagers": villagers, "at": villager_tile, "look": look, "buildings": buildings.duplicate()}
 
 
-func _wear(look: Dictionary) -> void:
-	_read_tiles(look.tiles)
-	houses = look.houses.duplicate()
-	villagers = look.villagers
-	villager_tile = look.at
+func _wear(was: Dictionary) -> void:
+	_read_tiles(was.tiles)
+	houses = was.houses.duplicate()
+	villagers = was.villagers
+	villager_tile = was.at
+	look = was.look
+	buildings = was.buildings.duplicate()
 
 
-## tool: sea, land, hill, peak, slope, house or villagers. Returns "" when it worked, else why not.
+## tool: sea, land, hill, peak, slope, house, villagers, or "build:" and a kind of building. Returns "" when it worked, else why not.
 func paint(tool: String, t: int) -> String:
 	if t < 0 or t >= island.level.size():
 		return "that's off the map"
@@ -104,6 +109,8 @@ func paint(tool: String, t: int) -> String:
 		return ""
 	if island.level[t] == 0:
 		return "needs land"
+	if tool.begins_with("build:"):
+		return _build(tool.trim_prefix("build:"), t)
 	match tool:
 		"slope":
 			return _turn_slope(t)
@@ -115,19 +122,54 @@ func paint(tool: String, t: int) -> String:
 				return "keep the slope clear"
 			if houses.size() >= int(book.most_houses):
 				return "that's enough houses"
+			buildings.erase(t)
 			houses.append(t)
 			if villager_tile == t:
 				villager_tile = -1
 				villagers = ""
 		"villagers":  # tap them again for another kind, and once more round to send them away
-			if houses.has(t):
-				return "there's a house here"
+			if houses.has(t) or buildings.has(t):
+				return "something stands here already"
 			var next: int = book.villagers.find(villagers) + 1 if villager_tile == t else maxi(0, book.villagers.find(villagers))
 			villagers = str(book.villagers[next]) if next < book.villagers.size() else ""
 			villager_tile = t if villagers != "" else -1
 		_:
 			return "no such brush"
 	return ""
+
+
+## The same kind again takes it away; another kind takes its place.
+func _build(kind: String, t: int) -> String:
+	if not kind in book.buildings:
+		return "no such building"
+	if buildings.get(t, "") == kind:
+		buildings.erase(t)
+		return ""
+	if island.ramp[t] >= 0:
+		return "keep the slope clear"
+	if houses.has(t):
+		return "there's a house here"
+	if not buildings.has(t) and buildings.size() >= int(book.most_buildings):
+		return "that's enough buildings"
+	buildings[t] = kind
+	if villager_tile == t:
+		villager_tile = -1
+		villagers = ""
+	return ""
+
+
+## Trips and quick games only land where the towers don't win by themselves. costs: data/buildings.json.
+func is_fair(costs: Dictionary) -> bool:
+	var sum := 0
+	for t: int in buildings:
+		var step := str(buildings[t])
+		for i in 5:  # a grand tower costs what all the steps up to it cost
+			sum += int(costs[step].get("cost", 0)) + (12 if costs[step].get("legendary", false) else 0)
+			var from: Array = costs.keys().filter(func(k: String) -> bool: return step in costs[k].upgrades)
+			if from.is_empty():
+				break
+			step = from[0]
+	return sum <= int(book.fair_cost)
 
 
 func _on_edge(t: int) -> bool:
@@ -144,6 +186,7 @@ func _turn_slope(t: int) -> String:
 		if _slope_fits(t, dir):
 			island.ramp[t] = dir
 			houses.erase(t)
+			buildings.erase(t)
 			island._find_landings()
 			return ""
 	island._find_landings()
@@ -163,6 +206,9 @@ func _tidy() -> void:
 		if island.ramp[t] >= 0 and not _slope_fits(t, island.ramp[t]):
 			island.ramp[t] = -1
 	houses = houses.filter(func(h: int) -> bool: return island.level[h] > 0 and island.ramp[h] < 0)
+	for t: int in buildings.keys():
+		if island.level[t] == 0 or island.ramp[t] >= 0:
+			buildings.erase(t)
 	if villager_tile >= 0 and island.level[villager_tile] == 0:
 		villager_tile = -1
 		villagers = ""
@@ -198,7 +244,7 @@ func _land() -> Array:
 func _open_beaches() -> int:
 	var seen := {}
 	for l: Array in island.landings:
-		if not houses.has(l[0]):
+		if not houses.has(l[0]) and not buildings.has(l[0]):
 			seen[l[0]] = true
 	return seen.size()
 
@@ -329,6 +375,10 @@ func _open_beach(rng: CoreRng) -> void:
 				var b := island.step_tile(t, d)
 				return b >= 0 and island.level[b] == 0))
 		if steep.is_empty():
+			var in_way := island.landings.filter(func(l: Array) -> bool: return buildings.has(l[0]))
+			if not in_way.is_empty():
+				buildings.erase(in_way[0][0])
+				continue
 			if houses.is_empty():
 				return
 			houses.pop_back()  # they stand on every beach
@@ -452,7 +502,7 @@ func _add_houses(wanted: int, rng: CoreRng) -> void:
 		if houses.size() >= wanted or (i > 300 and not houses.is_empty()):  # a crowded island makes do with fewer
 			return
 		var t := rng.below(island.level.size())
-		if island.level[t] == 0 or island.ramp[t] >= 0 or t == villager_tile or (i < 350 and beach.has(t)):
+		if island.level[t] == 0 or island.ramp[t] >= 0 or t == villager_tile or buildings.has(t) or (i < 350 and beach.has(t)):
 			continue
 		var gap := 4 if i < 150 else (3 if i < 300 else 1)
 		if houses.any(func(h: int) -> bool: return absi(h % island.size - t % island.size) + absi(h / island.size - t / island.size) < gap):
@@ -471,15 +521,19 @@ func _add_houses(wanted: int, rng: CoreRng) -> void:
 
 ## What CoreSim needs to play here.
 func setup() -> Dictionary:
-	var out := {"island": copy_of_island(), "buildings": houses.map(func(t: int) -> Dictionary: return {"kind": "house", "tile": t}), "place": {"name": title, "maker": maker}}
+	var out := {"island": copy_of_island(), "buildings": houses.map(func(t: int) -> Dictionary: return {"kind": "house", "tile": t})
+		+ buildings.keys().map(func(t: int) -> Dictionary: return {"kind": buildings[t], "tile": t}), "place": {"name": title, "maker": maker}}
 	if villagers != "":
 		out.villagers = villagers
 		out.villager_tile = villager_tile
+	if villagers == "catapult" or buildings.values().any(func(k: String) -> bool: return k.ends_with("trebuchet")):
+		out.siege = true  # where there are trebuchets, people know how to build them
 	return out
 
 
 func copy_of_island() -> CoreIsland:
 	island.seed_value = 1 + absi(id.hash()) % 900000
+	island.look = look
 	return CoreIsland.from_dict(island.to_dict())
 
 
@@ -499,7 +553,8 @@ func _read_tiles(tiles: String) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"id": id, "title": title, "maker": maker, "size": island.size, "tiles": _tiles(), "houses": houses.duplicate(), "villagers": villagers, "at": villager_tile}
+	return {"id": id, "title": title, "maker": maker, "size": island.size, "tiles": _tiles(), "houses": houses.duplicate(), "villagers": villagers, "at": villager_tile,
+		"look": look, "buildings": buildings.keys().map(func(t: int) -> Array: return [t, buildings[t]])}
 
 
 ## Maps come from other computers and from pasted codes, so nothing in them is trusted. Null when it is not a map.
@@ -524,6 +579,14 @@ static func from_dict(p_book: Dictionary, d: Variant) -> CoreMap:
 	if d.get("villagers") in p_book.villagers and _whole(d.get("at")) >= 0 and _whole(d.get("at")) < m.island.level.size():
 		m.villagers = d.villagers
 		m.villager_tile = _whole(d.at)
+	if d.get("look") is String and p_book.looks.has(d.look):
+		m.look = d.look
+	if d.get("buildings") is Array:
+		for b: Variant in d.buildings.slice(0, int(p_book.most_buildings)):
+			if b is Array and b.size() == 2 and b[1] is String and b[1] in p_book.buildings:
+				var t := _whole(b[0])
+				if t >= 0 and t < m.island.level.size() and not m.houses.has(t) and m.villager_tile != t:
+					m.buildings[t] = b[1]
 	m._tidy()
 	return m
 

@@ -17,6 +17,7 @@ signal claim(tile: int)
 signal leave
 signal sail_home
 signal card(id: String)
+signal auto_foom(squad: int, on: bool)
 signal color(index: int)
 signal pause
 signal kick(id: int)
@@ -45,6 +46,10 @@ var _deal_row := HBoxContainer.new()
 var _deal_open: Button
 var _deal_shown := []
 var _deal_later := false
+var _deal_phase := ""
+var _party_button: Button  # the host's way to send somebody out, well away from everything else
+var _party_open := false
+var _party := PanelContainer.new()
 var _had := -1  # supplies shown last time
 var _room := UiKit.label("", 20)
 var _squads := HBoxContainer.new()
@@ -65,6 +70,7 @@ var _my_id := 0
 var _my_color := 0
 var _hosting := false
 var _cards := {}
+var _autos := {}  # dragons: do they FOOM by themselves?
 var _hint_until := 0.0
 var _standing_hint := ""
 var _portraits := {}
@@ -126,7 +132,18 @@ func _make_top() -> void:
 	_pause = UiKit.button("Pause", func() -> void: pause.emit())
 	_pause.tooltip_text = "Stops the game for everyone. Anyone can start it again."
 	top.add_child(_pause)
+	_party_button = UiKit.button("Party", func() -> void:
+		_party_open = not _party_open
+		_kicking = -1
+		_people_shown = ""
+		_show_people(_players))
+	_party_button.tooltip_text = "Who is playing. The host can send someone out."
+	_party_button.visible = false
+	top.add_child(_party_button)
 	left.add_child(top)
+	_party.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_party.visible = false
+	left.add_child(_party)
 	_room.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_sail = UiKit.button("New island", func() -> void: vote.emit("sail"))
 	_sail.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -293,9 +310,12 @@ func _show_deal(offer: Array, phase: String) -> void:
 		for id: String in offer:
 			var spec: Dictionary = GameData.all().training[id]
 			_deal_row.add_child(UiKit.picture_card(_portrait(str(spec.icon), _my_color), str(spec.name), str(spec.blurb), func() -> void: card.emit(id), 224))
+			if spec.get("rare", false):  # a golden edge: this one doesn't come by often
+				UiKit.gold_edge(_deal_row.get_child(-1))
 	var on := not offer.is_empty() and not phase in ["won", "lost"]
-	if phase == "fight":  # never in the way of a fight
+	if phase == "fight" and _deal_phase != "fight":  # out of the way when a fight starts. After that, whoever opens it keeps it open
 		_deal_later = true
+	_deal_phase = phase
 	_deal.visible = on and not _deal_later and not _paused.visible
 	_deal_open.visible = on and _deal_later
 
@@ -384,11 +404,15 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 
 ## Names and scores. Yours has your portrait: tap it to change your color.
 ## Rebuilt only when something changed, or a tap could land just as its button is replaced.
+var _players: Array = []
+
 func _show_people(players: Array) -> void:
-	var now := str([_picking, _kicking, players.map(func(p: Dictionary) -> Array: return [p.id, p.name, p.color, p.score])])
+	_players = players
+	var now := str([_picking, _party_open, _kicking, players.map(func(p: Dictionary) -> Array: return [p.id, p.name, p.color, p.score])])
 	if now == _people_shown:
 		return
 	_people_shown = now
+	_show_party(players)
 	for c in _people.get_children():
 		c.queue_free()
 	var taken := {}
@@ -407,35 +431,10 @@ func _show_people(players: Array) -> void:
 			var words := _name_tag(text, tint)
 			words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			tag.add_child(words)
-		elif _hosting:
-			tag = HBoxContainer.new()
-			tag.add_child(_name_tag(text, tint))
-			var out := UiKit.button("Kick", func() -> void:
-				_kicking = -1 if _kicking == int(p.id) else int(p.id)
-				_show_people(players))
-			out.add_theme_font_size_override("font_size", 16)
-			out.custom_minimum_size = Vector2(44, 34)
-			tag.add_child(out)
 		else:
 			tag = _name_tag(text, tint)
 		tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_people.add_child(tag)
-		if _hosting and int(p.id) == _kicking and _kicking != _my_id:
-			var ask := PanelContainer.new()
-			ask.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			var asked := VBoxContainer.new()
-			asked.add_child(UiKit.label("Kick %s out for %d minutes?" % [str(p.name), int(GameData.all().rules.kick_minutes)], 19))
-			var choice := HBoxContainer.new()
-			choice.add_child(UiKit.button("Yes, kick", func() -> void:
-				var id := _kicking
-				_kicking = -1
-				kick.emit(id)))
-			choice.add_child(UiKit.button("No", func() -> void:
-				_kicking = -1
-				_show_people(players)))
-			asked.add_child(choice)
-			ask.add_child(asked)
-			_people.add_child(ask)
 		if int(p.id) == _my_id and _picking:
 			var card := PanelContainer.new()
 			card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -444,6 +443,43 @@ func _show_people(players: Array) -> void:
 				color.emit(i)
 				_show_people(players)))
 			_people.add_child(card)
+
+
+## Only the host sees this, only with friends around, and only after opening it.
+func _show_party(players: Array) -> void:
+	var friends := players.filter(func(p: Dictionary) -> bool: return int(p.id) != _my_id)
+	_party_button.visible = _hosting and not friends.is_empty()
+	_party.visible = _party_button.visible and _party_open
+	for c in _party.get_children():
+		_party.remove_child(c)
+		c.queue_free()
+	if not _party.visible:
+		return
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 6)
+	for p: Dictionary in friends:
+		var id := int(p.id)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.add_child(_name_tag(str(p.name), int(p.color)))
+		if _kicking == id:
+			row.add_child(UiKit.label("Out for %d minutes?" % int(GameData.all().rules.kick_minutes), 18))
+			row.add_child(UiKit.button("Yes, kick", func() -> void:
+				_kicking = -1
+				_party_open = false
+				kick.emit(id)))
+			row.add_child(UiKit.button("No", func() -> void:
+				_kicking = -1
+				_show_people(_players)))
+		else:
+			row.add_child(UiKit.button("Kick", func() -> void:
+				_kicking = id
+				_show_people(_players)))
+		for b in row.get_children():
+			if b is Button:
+				b.add_theme_font_size_override("font_size", 17)
+		stack.add_child(row)
+	_party.add_child(stack)
 
 
 func _name_tag(text: String, tint: int) -> Label:
@@ -540,8 +576,22 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 			made.set_meta("kind", s.kind)
 			_squads.add_child(made)
 			_cards[id] = made
+			if s.kind == "dragon":  # a switch just above its card
+				var switch := UiKit.button("", func() -> void: auto_foom.emit(id, not _autos.get(id, true)))
+				switch.name = "Auto"
+				switch.add_theme_font_size_override("font_size", 15)
+				switch.add_theme_constant_override("line_spacing", -6)
+				switch.position = Vector2(0, -60)
+				switch.size = Vector2(98, 54)
+				switch.custom_minimum_size = Vector2(98, 54)
+				switch.tooltip_text = "On: your dragon FOOMs by itself.\nOff: the big FOOM waits until you say where."
+				made.add_child(switch)
 		var card: Button = _cards[id]
 		if s.kind == "dragon":
+			_autos[id] = s.get("auto", true)
+			var switch: Button = card.get_node("Auto")
+			switch.text = "Auto FOOM\nON" if _autos[id] else "Auto FOOM\nOFF"
+			switch.modulate = Color.WHITE if _autos[id] else Color(0.8, 0.78, 0.82)
 			var called := str(s.get("dragon", "")) if str(s.get("dragon", "")) != "" else "Dragon"
 			card.text = called + ("\nFallen" if int(s.count) == 0 else ("\nFOOM in %d" % int(s.wait) if int(s.wait) > 0 else "\nFOOM ready"))
 		else:

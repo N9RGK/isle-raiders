@@ -55,6 +55,9 @@ func _ready() -> void:
 		session.my_color = index
 		session.command({"c": "color", "color": index}))
 	hud.kick.connect(session.kick)
+	hud.auto_foom.connect(func(id: int, on: bool) -> void:
+		sfx.play("tap", -8.0)
+		session.command({"c": "auto", "squad": id, "on": on}))
 	hud.pause.connect(func() -> void: session.command({"c": "pause"}))
 	hud.card.connect(func(id: String) -> void: session.command({"c": "card", "card": id}))
 	hud.sail_home.connect(func() -> void: finished.emit(""))
@@ -238,6 +241,7 @@ func _open_panel(tile: int) -> void:
 	if GameData.all().buildings[b.kind].has("attack"):
 		_sync_rules()
 		_rules.gear = _me().get("gear", {})
+		_rules.training = _me().get("training", {})
 		reach = _rules.range_of(b.kind, tile)
 	world.mark_building(tile, reach)
 

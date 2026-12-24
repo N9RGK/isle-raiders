@@ -5,7 +5,7 @@
   "home_size": 21,
   "start_gold": 30,
   "start_units": ["guard", "archer"],
-  "gold": {"normal": 30, "scary": 50, "last": 80, "lost": 10, "helped": 45, "visit": 15, "held": 10, "alone": 10},
+  "gold": {"normal": 30, "scary": 50, "last": 80, "lost": 10, "helped": 45, "visit": 15, "held": 10, "alone": 10, "dare": 20},
   "hearts": {"normal": 1, "scary": 2, "last": 2, "helped": 1},
   "give_back": 0.8,
   "move_gold": 5,
@@ -32,7 +32,7 @@
     "scary": [[2, 2, 3, 4, 4, 5, 5, 6, 6, 6], [2, 3, 4, 5, 5, 6, 6, 7, 7, 8], [3, 4, 5, 6, 6, 7, 7, 8, 8, 9]],
     "last": [[3, 4, 5, 6, 6, 7, 8, 8, 9, 10]]
   },
-  "boss_power": {"normal": [0.55, 0.75, 1.0], "scary": [0.8, 1.05, 1.3], "last": [1.2]},
+  "boss_power": {"normal": [0.55, 0.75, 1.0], "scary": [0.8, 1.05, 1.3], "last": [0.95]},
   "trip_scale": {"normal": 1.0, "scary": 1.25, "last": 1.0},
   "attack_waves": [[1, 1, 2, 2, 3, 3, 4, 4], [1, 2, 3, 3, 4, 4, 5, 5, 6, 6]],
   "attack_bosses": [{"4": "rat_king", "8": "captain"}, {"5": "rat_king", "10": "giant"}],
@@ -79,7 +79,7 @@
           [{"kind": "hunter", "count": 13, "delay": 0}, {"kind": "netter", "count": 3, "delay": 4}, {"kind": "thief", "count": 6, "delay": 9}],
           [{"kind": "hunter", "count": 10, "delay": 0}, {"kind": "thief", "count": 5, "delay": 5}, {"kind": "trapper", "count": 1, "delay": 8}]]},
         {"island": "crags", "look": "crags", "title": "The crags", "story": "Here is her nest. Guard the eggs... and get ready. She thinks you are the thieves.",
-         "about": "Win an egg from the mother dragon!", "gold": 80, "hearts": 2, "gives": "egg", "scale": 1.35, "fierce": 2.8, "boss_power": 2.3,
+         "about": "Win an egg from the mother dragon!", "gold": 80, "hearts": 2, "gives": "egg", "scale": 1.35, "fierce": 2.3, "boss_power": 2.0,
          "homes": {"kind": "great_nest", "count": 1, "middle": true}, "supplies": 6,
          "bosses": {"6": "harpooner"}, "visits": {"2": {"burns": 0}, "5": {"burns": 1}, "8": {"burns": 2}, "10": {"burns": 2}, "12": {"burns": -1}},
          "waves": [
@@ -99,7 +99,7 @@
     },
     "siege": {"from_trip": 2, "name": "Siege quest", "icon": "trebuchet", "islands": [
         {"island": "quarry", "look": "quarry", "title": "The siege engineer", "story": "Raiders want her machines! Keep the workshop standing. You can build trebuchets here.",
-         "about": "Somebody is throwing rocks. Big ones.", "gold": 60, "hearts": 2, "gives": "siege", "scale": 1.1, "fierce": 1.35, "boss_power": 0.88, "supplies": 6,
+         "about": "Somebody is throwing rocks. Big ones.", "gold": 60, "hearts": 2, "gives": "siege", "scale": 1.1, "fierce": 1.35, "boss_power": 0.75, "supplies": 8,
          "homes": {"kind": "great_workshop", "count": 1, "middle": true}, "siege": true, "extras": ["trebuchet"], "bosses": {"5": "great_ram", "10": "siege_ship"},
          "waves": [
           [{"kind": "raider", "count": 8, "delay": 0}],
