@@ -109,6 +109,10 @@ func _ready() -> void:
 		_done("horn")
 		if sid > 0:
 			hud.banner("%s takes to the sky!" % campaign.home.dragon.name))
+	hud.ship_named.connect(func(called: String) -> void:
+		campaign.name_ship(called)
+		_done("horn")
+		hud.banner("The %s!" % campaign.home.ship.name))
 	hud.crew_picked.connect(func(sid: int, on: bool) -> void:
 		var why := campaign.set_crew(sid, on)
 		if why != "":
@@ -158,6 +162,10 @@ func _arrive() -> void:
 		changed.emit()
 		hud.banner("%s!" % GameData.all().buildings[campaign.home.buildings[0].kind].name)
 		world.effects.fireworks(world.terrain.tile_top(int(campaign.home.buildings[0].tile)), 6)
+	elif campaign.home.get("ship_new", false):
+		campaign.home.erase("ship_new")
+		changed.emit()
+		hud.ask_ship(campaign, true)
 	elif campaign.home.egg:
 		hud.banner("Your egg is home!")
 		hud.hint("Tap Your egg, then tap where its nest should go")
@@ -174,7 +182,7 @@ func _refresh() -> void:
 	_sim = campaign.home_sim()
 	_sim.add_player(0, Menu.player_name(), Menu.saved_color(), campaign.perks())
 	var berth := campaign.muster(_sim, _posts)
-	world.show_my_boat(berth, maxi(0, Menu.saved_color()), campaign.home.egg)
+	world.show_my_boat(berth, maxi(0, Menu.saved_color()), campaign.home.egg, campaign.has_ship())
 	world.show_meta(_sim.meta())
 	world.show_gifts(campaign.home.buildings)
 	world.show_snapshot(CoreCodec.unpack(CoreCodec.pack(_sim)))

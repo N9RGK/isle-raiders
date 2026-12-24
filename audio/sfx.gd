@@ -98,6 +98,13 @@ func on_events(list: Array) -> void:
 			"mother_lands": play("boom", -2.0)
 			"calmed": play("win", -5.0)
 			"aim": get_tree().create_timer(float(e.wait)).timeout.connect(func() -> void: play("boom", -4.0, 0.1))
+			"ambush": play("horn", -4.0)
+			"freed", "aboard", "ship_grows": play("win", -5.0)
+			"hammer": play("tap", -13.0, 0.4)
+			"alight": play("whoosh", -5.0)
+			"ashore":
+				play("fall", -8.0)
+				play("horn", -7.0)
 			"lucky": play("win", -5.0)
 			"ship": play("horn", -2.0)
 			"net": play("whoosh", -6.0)

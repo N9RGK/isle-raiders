@@ -255,6 +255,18 @@ may build more, so you use the prize before you own it.
   who knows the engineer is enough: then the whole team may build them.** Until someone does, they are shown nowhere.
 - Keepsake: siege plans, which start the next campaign with her.
 
+## Ship quest (built in 0.15)
+
+One island, ten rounds, open from the third trip on: a palm cove with old wrecks.
+
+- **Round 1 is a rescue.** The shipwright sits in a cage on the far side. Guards jump out when the fight starts. Beat them and stand beside the cage; it opens by itself. He walks to the beach alone,
+  ducks when raiders come close, and can't be hurt. Boats keep coming until he is there, so it always ends one way or the other; towers all round the ship don't stop him.
+- **Rounds 2 to 10: guard the ship he builds.** It grows after rounds 3, 6 and 9. Torch bearers set it alight; a squad beside it puts the fire out faster. The Jailer comes in round 5, the
+  Raider Admiral in round 10 and sends more torches.
+- **The prize:** a sailing ship in your color with a name of your own. Three squads instead of two. On every trip she sails round the island until you tap a golden beach. Then she stays there and
+  shoots, as your first tower. Whoever doesn't tap lands by themselves when the fight starts. Sunk? She is as good as new at home. Friends without a ship start ashore as before.
+- Keepsake: the ship's wheel, which starts the next campaign with one.
+
 ## Boats
 
 - You bring the boat you built. Weapons fire while circling. Tap a beach to land; until then you circle. Their towers shoot back.

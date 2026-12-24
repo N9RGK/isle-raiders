@@ -18,6 +18,8 @@
   "everyday": {"cottage": 10, "tower": 8, "wall": 3, "gatehouse": 6, "healer": 20},
   "start_squads": ["guard", "archer", "guard"],
   "boat_size": 2,
+  "ship_size": 3,
+  "ship_names": ["Salty Goose", "Sea Biscuit", "Wave Dancer", "Lucky Barnacle", "Storm Pickle", "Moon Otter", "Thunder Duck", "Brave Noodle", "Foggy Pancake", "Silver Newt"],
   "most_squads": 8,
   "squad_gold": 15,
   "rest_trips": {"alone": 2, "healer": 1},
@@ -114,11 +116,31 @@
           [{"kind": "raider", "count": 10, "delay": 0}, {"kind": "ram", "count": 3, "delay": 24}, {"kind": "sapper", "count": 5, "delay": 38}]
          ]}
       ]
+    },
+    "boat": {"from_trip": 2, "name": "Ship quest", "icon": "landed_ship", "islands": [
+        {"island": "cove", "look": "cove", "title": "The shipwright", "story": "Raiders locked him up! Break him out, bring him to the beach, and guard the ship he builds.",
+         "about": "Somebody is hammering on the bars.", "gold": 60, "hearts": 2, "gives": "ship", "scale": 1.15, "fierce": 2.0, "boss_power": 1.7, "supplies": 6,
+         "homes": {"kind": "ship_frame1", "count": 1, "shore": true, "grows": [3, 6, 9]}, "captive": {"guards": [{"kind": "raider", "count": 5}, {"kind": "shield", "count": 1}]},
+         "bosses": {"5": "jailer", "10": "admiral"},
+         "waves": [
+          [{"kind": "raider", "count": 3, "delay": 24}],
+          [{"kind": "raider", "count": 9, "delay": 0}],
+          [{"kind": "raider", "count": 7, "delay": 0}, {"kind": "torch", "count": 3, "delay": 5}],
+          [{"kind": "shield", "count": 6, "delay": 0}, {"kind": "raider", "count": 7, "delay": 5}],
+          [{"kind": "raider", "count": 8, "delay": 0}, {"kind": "torch", "count": 3, "delay": 6}],
+          [{"kind": "witch", "count": 4, "delay": 0}, {"kind": "raider", "count": 9, "delay": 4}],
+          [{"kind": "brute", "count": 2, "delay": 0}, {"kind": "torch", "count": 5, "delay": 5}, {"kind": "raider", "count": 6, "delay": 9}],
+          [{"kind": "shield", "count": 9, "delay": 0}, {"kind": "witch", "count": 4, "delay": 5}, {"kind": "torch", "count": 4, "delay": 10}],
+          [{"kind": "brute", "count": 3, "delay": 0}, {"kind": "raider", "count": 12, "delay": 4}, {"kind": "torch", "count": 4, "delay": 10}],
+          [{"kind": "raider", "count": 8, "delay": 0}, {"kind": "shield", "count": 6, "delay": 4}, {"kind": "raider", "count": 8, "delay": 32}]
+         ]}
+      ]
     }
   },
   "keepsakes": {
     "dragon_egg": {"name": "Dragon egg", "blurb": "Your next island starts with a dragon egg.", "needs": "quest:dragon", "icon": "egg"},
     "siege_plans": {"name": "Siege plans", "blurb": "The engineer is waiting on your next island.", "needs": "quest:siege", "icon": "trebuchet"},
+    "ship_wheel": {"name": "Ship's wheel", "blurb": "Your next island starts with a ship of your own.", "needs": "quest:boat", "icon": "landed_ship"},
     "spear_banner": {"name": "Spear banner", "blurb": "You know spearmen from the very start.", "needs": "unit:spear", "icon": "spear"},
     "golden_pick": {"name": "Golden pick", "blurb": "Your island starts with a gold mine.", "needs": "main:mine", "icon": "mine1"},
     "magic_seeds": {"name": "Magic seeds", "blurb": "Your island starts with a farm.", "needs": "main:farm", "icon": "farm1"},

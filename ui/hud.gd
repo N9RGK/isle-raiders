@@ -370,7 +370,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			_go.text = "Bring them on" + ("  +%d" % int(meta.early) if int(meta.early) > 0 else "")
 		"fight":
 			_wave.text = "Wave " + count
-			_sub.text = "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Protect the houses"
+			_sub.text = {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Protect the houses"
 		_:
 			_wave.text = "Wave " + count
 			_sub.text = ""
@@ -399,7 +399,10 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 	var leading: int = meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == _my_id).size()
 	_show_votes(meta)
 	_show_reinforce(meta, selected)
-	_recruit.visible = leading < int(meta.squad_cap) and not phase in ["won", "lost"]
+	var at_sea: bool = meta.players.any(func(p: Dictionary) -> bool: return int(p.id) == _my_id and str(p.get("ship", "")) == "sailing")
+	_recruit.visible = leading < int(meta.squad_cap) and not phase in ["won", "lost"] and not at_sea
+	if at_sea and phase == "prep":
+		_sub.text = "Tap a golden beach to land"
 
 
 ## Names and scores. Yours has your portrait: tap it to change your color.

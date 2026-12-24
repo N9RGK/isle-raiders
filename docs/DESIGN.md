@@ -67,6 +67,7 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
   is, `needs` and `kinds` keep out what the team can't use, `now` does something at once. Rare ones have a golden edge.
 - **Calling raiders** (0.14) pays 20 gold, 15 for helpers, no Star Heart. Nothing is lost: no resting squads. What is built stays, as in any defense of a home island.
 - **Made islands** can have towers. Trips and quick games skip one whose towers cost more than `fair_cost` (`data/maps.json`); friends can always play it together.
+- **Your own ship** (0.15): one squad more, a tower, and choosing where to start. Nobody can miss it (it lands by itself) or lose it (whole again at home).
 - **Siege** (0.13, 2026-12-24): one island instead of a chain, since the plan asked for one. Catapults are a squad you turn into a crew at home, like the dragon, not something bought in
   battle. Trebuchets are shared by the team, so nobody is left out when one friend has them.
 - **Dragons are earned** (0.12, Dan 2026-12-24): nobody has one of any kind before beating the dragon quest. After that it is chosen **at home**, at the nest: one squad

@@ -60,6 +60,8 @@ func _init() -> void:
 	_test_cards()
 	_test_auto_foom()
 	_test_new_squads()
+	_test_rescue()
+	_test_ship()
 	_test_map_pieces()
 	_test_dare()
 	_test_crew_arrives()
@@ -1172,7 +1174,7 @@ func _test_data() -> void:
 		for layer: String in ["", ":cloth", ":light"]:
 			ok(Models.get_mesh(kind + layer).get_surface_count() == 1, "%s%s is drawn" % [kind, layer])
 		var box := Models.get_mesh(kind).get_aabb()
-		ok(box.size.x < 1.2 and box.size.z < 1.25, "%s stays on its own tile" % kind)
+		ok(kind == "landed_ship" or (box.size.x < 1.2 and box.size.z < 1.25), "%s stays on its own tile" % kind)
 	for card: String in data.training:
 		ok(Models.get_mesh(data.training[card].icon) != null, "card %s has a picture" % card)
 	for id: String in data.campaign.keepsakes:
@@ -1184,7 +1186,7 @@ func _test_data() -> void:
 			for n: Variant in list:
 				ok(int(n) >= 1 and int(n) <= data.waves.size(), "campaign wave %d exists" % int(n))
 	var quest_waves: Array = []
-	for isle: Dictionary in data.campaign.quests.dragon.islands + data.campaign.quests.siege.islands:
+	for isle: Dictionary in data.campaign.quests.dragon.islands + data.campaign.quests.siege.islands + data.campaign.quests.boat.islands:
 		quest_waves += isle.waves
 		ok(data.looks.has(isle.look), "%s has a look" % isle.title)
 		for list: Dictionary in [data.looks[isle.look].beach, data.looks[isle.look].inland, data.looks[isle.look].tall, data.looks[isle.look].around]:
@@ -1318,7 +1320,7 @@ func _test_dragon_quest() -> void:
 	p.members[0] = {"id": 0, "name": "Ann", "trips": 1, "quest": {}, "vote": ""}
 	p.members[1] = {"id": 1, "name": "Ben", "trips": 5, "quest": {"dragon": 2, "siege": 1}, "vote": ""}
 	p._make_choices()
-	ok(p.choices.map(func(o: Dictionary) -> String: return o.id) == ["normal", "scary", "dragon:1", "dragon:3"], "everyone can go on where they are: %s" % [p.choices.map(func(o: Dictionary) -> String: return o.id)])
+	ok(p.choices.map(func(o: Dictionary) -> String: return o.id) == ["normal", "scary", "dragon:1", "dragon:3", "boat:1"], "everyone can go on where they are: %s" % [p.choices.map(func(o: Dictionary) -> String: return o.id)])
 	p.free()
 	for stage in [1, 2, 3]:
 		var setup := c.trip_setup("dragon:%d" % stage)
@@ -1541,6 +1543,117 @@ func _test_map_pieces() -> void:
 	ok(m.problems().is_empty(), "fixing opens the beach again")
 	var odd := CoreMap.from_dict(book, m.to_dict().merged({"look": "moon", "buildings": [[5, "keep3"], ["x", "tower"], 7, [-4, "wall"]]}, true))
 	ok(odd.look == "" and odd.buildings.is_empty(), "junk is dropped")
+
+
+func _boat_sim(seed_value: int) -> CoreSim:
+	var c := CoreCampaign.new(GameData.all())
+	c.start(seed_value)
+	var setup := c.trip_setup("boat:1")
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, c.perks())
+	return sim
+
+
+func _test_rescue() -> void:
+	for seed_value in range(200, 212):
+		var sim := _boat_sim(seed_value)
+		var slip := sim._some_house()
+		ok(sim.captive == "caged" and sim.island.landings.any(func(l: Array) -> bool: return l[0] == slip) and sim._far(slip, sim.cage) > 6, "the cage is far from the beach where the ship is built")
+		ok(sim.units.all(func(u: CoreUnit) -> bool: return u.home), "the guards are hiding")
+		sim._start_wave()
+		sim._pending_boats.clear()
+		var guards := sim.units.filter(func(u: CoreUnit) -> bool: return not u.home)
+		ok(guards.size() >= 5, "ambush")
+		for i in 200:
+			sim.step()
+		ok(guards.all(func(u: CoreUnit) -> bool: return sim._far(sim.island.tile_at(u.x, u.y), sim.cage) <= 4), "they stay by the cage")
+		for u: CoreUnit in guards:
+			u.dead = true
+		sim.players[0].supplies = 99
+		for dir in 4:  # as a small child would: towers all round the ship
+			sim.apply(0, {"c": "build", "kind": "tower", "tile": sim.island.step_tile(slip, dir)})
+		var s := sim.squads_of(0)[0]
+		for dir in 4:
+			if sim.apply(0, {"c": "move", "squad": s.id, "tile": sim.island.step_tile(sim.cage, dir)}) == "":
+				break
+		var seen := {}
+		for i in 2400:
+			sim._cage_raid = 0.0
+			sim.step()
+			for e: Dictionary in sim.take_events():
+				seen[e.e] = true
+			if sim.phase != CoreSim.FIGHT:
+				break
+		ok(seen.has("freed") and seen.has("aboard") and sim.captive == "safe" and sim.phase == CoreSim.LULL, "he is let out, walks to the beach whatever stands there, and the wave ends")
+		if seed_value == 200:
+			var him: CoreUnit = sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == "shipwright")[0]
+			sim._hurt(him, 999.0)
+			ok(not him.dead, "nobody can hurt him")
+			sim.wave = 3
+			sim._end_wave()
+			ok(sim.buildings[slip].kind == "ship_frame2", "the ship grows")
+			var b: CoreBuilding = sim.buildings[slip]
+			b.fire = 5.0
+			b.flames = 13.0
+			var was := b.hp
+			for i in 200:
+				sim.step()
+			ok(b.hp < was - 10.0 and b.fire <= 0.0, "fire burns for a while and goes out")
+		sim.dispose()
+	var lost := _boat_sim(203)  # everyone falls and nobody helps: it must still come to an end
+	lost._start_wave()
+	for i in 12000:
+		for s in lost.squads:
+			for m in s.members:
+				m.dead = true
+		lost.step()
+		if lost.phase == CoreSim.LOST:
+			break
+	ok(lost.phase == CoreSim.LOST, "a hopeless rescue ends")
+	lost.dispose()
+
+
+func _test_ship() -> void:
+	var c := _campaign()
+	ok(c.boat_size() == 2 and c.perks().ship.is_empty(), "a rowboat at first")
+	c.finish(c.trip_setup("boat:1").trip, {"won": true})
+	ok(c.has_ship() and c.boat_size() == 3 and c.boat_squads().size() == 3 and c.home.ship.name != "" and c.home.trips == 0, "a ship, a name, and three squads aboard")
+	c.name_ship("  Laser Duck  ")
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.home.ship.name == "Laser Duck" and again.boat_squads().size() == 3, "all of it is saved")
+	var sim := CoreSim.new(GameData.all(), 5, c.trip_setup("normal"))
+	sim.add_player(0, "Ann", -1, c.perks())
+	sim.add_player(1, "Ben")
+	ok(sim.players[0].ship == "sailing" and sim.squads_of(0).is_empty() and sim.squads_of(1).size() == 2, "she sails round first; a friend without a ship is ashore")
+	ok(sim.apply(0, {"c": "recruit"}) != "" and sim.apply(1, {"c": "land", "tile": 5}) != "", "nothing to do before landing")
+	var middle := sim.island.level.size() / 2
+	ok(sim.apply(0, {"c": "land", "tile": middle}) != "", "only on a beach")
+	var spot: int = sim.island.landings.filter(func(l: Array) -> bool: return sim.why_not_build(l[0], "landed_ship") == "")[0][0]
+	ok(sim.apply(0, {"c": "land", "tile": spot}) == "" and sim.buildings[spot].kind == "landed_ship" and sim.squads_of(0).size() == 3, "she lands, and three squads come ashore")
+	ok(sim.squads_of(0).all(func(s: CoreSquad) -> bool: return sim._far(s.tile, spot) <= 5) and sim.apply(0, {"c": "land", "tile": spot}) != "" and sim.apply(0, {"c": "sell", "tile": spot}) != "", "right beside her, once, and she is not for sale")
+	var foe := sim._add_unit("raider", sim.island.center_x(spot) + 1.0, sim.island.center_y(spot))
+	foe.max_hp = 999.0
+	foe.hp = 999.0
+	sim._rebuild_buckets()
+	for i in 80:
+		sim._step_buildings()
+		sim._step_hits()
+	ok(foe.hp < 999.0, "she shoots")
+	sim._hurt_building(sim.buildings[spot], 9999.0)
+	ok(sim.houses_lost == 0 and not sim.buildings.has(spot), "losing her loses no house")
+	sim.add_player(2, "Cat", -1, c.perks())
+	sim._start_wave()
+	ok(sim.players[2].ship == "landed" and sim.squads_of(2).size() >= 2, "whoever did not choose lands anyway")
+	sim.dispose()
+	var home := c.attack_setup()
+	sim = CoreSim.new(GameData.all(), 5, home)
+	sim.add_player(0, "Ann", -1, c.perks())
+	ok(sim.players[0].ship == "" and not sim.squads_of(0).is_empty(), "at home you are ashore already")
+	sim.dispose()
+	c.forever.keepsakes.append({"id": "ship_wheel", "season": 1})
+	c.start(77)
+	ok(c.has_ship() and c.boat_squads().size() == 3, "the wheel starts the next island with a ship")
+	ok("ship_wheel" in c._make_offer(), "and can be kept")
 
 
 func _test_new_squads() -> void:

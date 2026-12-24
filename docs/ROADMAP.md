@@ -46,6 +46,8 @@ retries loading.
 Kick inside a Party menu, a random kind of squad once spearmen are known, bosses hit 15% harder, 20 smaller round rewards with the strong ones rare, "Call raiders" at home, and tile
 sets and every tower in the map maker.
 
+**Done, 0.15.0:** your own ship: the shipwright's rescue, a sailing ship with three squads that lands where you tap and stays as a tower, the palm cove tile set.
+
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
 
 1. **One update at a time.** Dan says "go", and only that update is built.
@@ -60,7 +62,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 
 1. **The dragon series.** *Built in 0.12.0.* Three islands, the mother dragon, your own dragon at home.
 2. **Siege.** *Built in 0.13.0.* One island, the engineer, catapult crews, trebuchets, the catapult ship.
-3. **Your own boat.** Rescue the shipwright, a sailing ship with more squads, circling and landing, the boat as first tower, the rowboat if it sinks.
+3. **Your own boat.** *Built in 0.15.0.* The shipwright, the sailing ship, landing where you tap. A sunk ship is whole again at home.
 4. **Mages and sheep.** Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decide first: do
    players keep what they can build now? Suggested: yes.*
 5. **Bigger ships.** Lumber camp, shipyard and warship, raider camp, shooting boats before they land, choosing a trip's length.

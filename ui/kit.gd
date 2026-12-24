@@ -269,7 +269,7 @@ static func portrait(parent: Node, kind: String, tint := Palette.PLAYERS[0]) -> 
 	var tall := 1.0
 	var node: Node3D
 	if GameData.all().buildings.has(kind):
-		node = WorldView.make_building(kind, -1, Menu.saved_color() if kind.begins_with("keep") else -1)
+		node = WorldView.make_building(kind, -1, Menu.saved_color() if kind.begins_with("keep") or kind == "landed_ship" else -1)
 		tall = maxf(1.0, WorldView.building_height(kind))
 	else:
 		node = MeshInstance3D.new()

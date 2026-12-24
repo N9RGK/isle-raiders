@@ -79,6 +79,7 @@ You can use these for free. Anything new costs building time.
 - *Witches:* fog witch (shoots from far away), Witch Queen
 - *Hunters:* hunter, thief (grabs things and runs), netter (traps a squad), trapper (big and slow), Harpooner, Egg Snatcher, Net Master, Hunter King
 - *Siege raiders:* battering ram (ignores soldiers, breaks buildings), powder carrier (blows up), fire-pot thrower, Great Ram, Catapult Ship (circles at sea and throws boulders)
+- *The cove:* torch bearer (sets buildings alight), the Jailer, the Raider Admiral
 - *Dragon:* the mother dragon, who flies, burns strips of ground and lands to rest
 
 **Things a battle can already do:**
@@ -89,21 +90,23 @@ You can use these for free. Anything new costs building time.
 - A big flyer that passes over, burns a strip that glows first as a warning, or comes down to fight
 - A ship that circles the island and bombards it, marking each spot first
 - A building that already stands there for players to use
+- A prisoner in a cage with guards who jump out; once free he walks to where he is needed by himself
+- Something that gets built bigger over the rounds while you guard it
+- Fire on a building that a squad can put out
 - A smaller boss partway through and a big one at the end
 - A boss who gives up and turns friendly instead of being beaten
 
-**Island looks:** green village, burned village, hunters' camp, dragon graveyard (black rock, giant bones, spikes, glowing cracks, falling ash), stone quarry (cranes, cut blocks, log piles).
+**Island looks:** green village, burned village, hunters' camp, dragon graveyard (black rock, giant bones, spikes, glowing cracks, falling ash), stone quarry (cranes, cut blocks, log piles), palm cove (palms, barrels, old wrecks).
 
 **Not possible yet.** You may use one of these in a chain, but mark it as new:
 
-- Walking someone from one place to another, or rescuing a prisoner
 - Fighting from boats, or playing out on the water
 - Storming an island that enemies already hold
 - Going inside a cave or building
 - Weather, or day and night, that changes the fight
 - Characters who talk back and forth
 
-**Already planned, so please don't design these:** a shipwright and bigger ships, a mage college, a sheep island.
+**Already planned, so please don't design these:** bigger ships, a mage college, a sheep island.
 
 **Still open, if you want inspiration:** an ogre who smashes raiders for you, a friendly kraken, ghost guards, a lighthouse that calls lightning, a giant's drum, archer platforms on the water, a second dragon quest that makes your dragon better.
 

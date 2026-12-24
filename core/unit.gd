@@ -24,6 +24,7 @@ var call_wait := 0.0  # a boss: seconds until it calls for more
 var loot: Array[int] = []  # nests it has taken an egg from, one entry an egg
 var away := false  # it got away: gone, but nobody beat it
 var course := 0.0  # a ship: where on its way round the island. The mother: seconds since hunters last came
+var post := -1  # a guard: the tile it stays near
 ## The mother dragon only.
 var mode := ""
 var angry := false  # she has come to fight, not just flying over

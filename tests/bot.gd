@@ -125,6 +125,10 @@ func _danger() -> int:
 	for u in sim.units:
 		if not u.home:
 			return sim.island.tile_at(u.x, u.y)
+	if sim.captive == "caged" and sim.phase == CoreSim.FIGHT:
+		for dir in 4:
+			if sim.can_stand(sim.island.step_tile(sim.cage, dir)):
+				return sim.island.step_tile(sim.cage, dir)
 	return -1
 
 

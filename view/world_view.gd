@@ -29,6 +29,9 @@ var placing := false  # while placing, taps go to the ground behind tall buildin
 var _selected := -1
 var _smoke_wait := 0.0
 var _hall_color := -1
+var _ship_colors := {}  # tile -> whose ship lies there
+var _sailing := {}  # player -> their ship, going round until they say where to land
+var _flame_wait := 0.0
 var _env: Environment
 var _sun: DirectionalLight3D
 var _drift_wait := 0.0
@@ -121,6 +124,9 @@ func show_island(p_island: CoreIsland, my_id: int) -> void:
 	for f: Node in _house_flags.values():
 		f.queue_free()
 	_house_flags.clear()
+	for s: Dictionary in _sailing.values():
+		s.node.queue_free()
+	_sailing.clear()
 	units.clear()
 	effects.clear()
 	_selected = -1
@@ -173,6 +179,11 @@ func show_meta(p_meta: Dictionary) -> void:
 		units.squad_colors.append(colors.get(int(s.owner), -1))
 		units.squad_sizes.append(float(s.get("size", 1.0)))
 	_hall_color = colors.get(int(meta.get("trip", {}).get("owner", 0)), -1)
+	_ship_colors.clear()
+	for b: Dictionary in meta.buildings:
+		if b.kind == "landed_ship":
+			_ship_colors[int(b.tile)] = colors.get(int(b.owner), -1)
+	_show_sailing()
 	var standing := {}
 	for b: Dictionary in meta.buildings:
 		standing[int(b.tile)] = true
@@ -234,6 +245,22 @@ func show_events(list: Array) -> void:
 					if deck != Vector3.INF:
 						effects.shot("great_boulder", deck + Vector3(0, 0.9, 0), func() -> Vector3: return spot, 1.5)
 						get_tree().create_timer(1.5).timeout.connect(func() -> void: rig.shake(0.14)))
+			"ambush":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.INK, 22, 0.26)
+				rig.shake(0.12)
+			"freed":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), Palette.GOLD, 24, 0.24)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y), e.y), "Free!")
+			"aboard", "ship_grows":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.6, 0), Palette.GOLD, 22, 0.24)
+			"hammer":
+				units.act(int(e.id))
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(randf_range(-0.3, 0.3), 0.35, randf_range(-0.3, 0.3)), Palette.THATCH, 2, 0.05)
+			"alight":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.4, 0), Palette.EMBER, 12, 0.18)
+			"ashore":
+				effects.puff(terrain.tile_top(int(e.tile)), Palette.FOAM, 16, 0.22)
+				rig.shake(0.1)
 			"ship":  # step back, so nobody has to look for it
 				rig.distance = maxf(rig.distance, 33.0)
 			"lucky":
@@ -408,18 +435,25 @@ func _gate_arms(t: int) -> int:
 
 func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 	var rejoined: bool = _buildings.has(t) and _buildings[t].kind == kind and _buildings[t].arms != arms
-	if _buildings.has(t) and Models.FLAGS.has(kind) and _buildings[t].dye != _hall_color:
+	if _buildings.has(t) and Models.FLAGS.has(kind) and _buildings[t].dye != _dye_of(t):
 		rejoined = true
 	if _buildings.has(t) and (_buildings[t].kind != kind or rejoined):  # upgraded or rejoined: swap the old one out
 		_buildings[t].node.queue_free()
 		_buildings.erase(t)
 	if not _buildings.has(t):
 		terrain.clear_tile(t)
-		var node := make_building(kind, arms, _hall_color)
+		var node := make_building(kind, arms, _dye_of(t))
 		node.position = terrain.tile_top(t)
 		# Turn each one a little differently, by quarter turns, so rows of houses look lived in.
 		if arms <= 0 and not kind in Models.FLAGS:  # a hall always shows its gate
 			node.rotation.y = (t * 7 % 4) * PI / 2.0 + (t * 13 % 7 - 3) * 0.04
+		if kind == "landed_ship" or kind.begins_with("ship_frame"):  # half on the sand, half in the water, her stern to the sea
+			for l: Array in island.landings:
+				if l[0] == t:
+					var out := Vector3(CoreIsland.DX[l[1]], 0, CoreIsland.DY[l[1]])
+					node.rotation.y = atan2(out.z, -out.x)
+					node.position += out * (0.55 if kind == "landed_ship" else 0.25) - Vector3(0, 0.1 if kind == "landed_ship" else 0.0, 0)
+					break
 		add_child(node)
 		var bar := MeshInstance3D.new()
 		var q := QuadMesh.new()
@@ -435,7 +469,7 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 		node.scale = Vector3.ONE * (0.9 if rejoined else 0.01)
 		var pop := create_tween()
 		pop.tween_property(node, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_buildings[t] = {"node": node, "kind": kind, "arm": node.get_node_or_null("Arm"), "aim": node.rotation.y, "fling": 9.0, "arms": arms, "dye": _hall_color, "door": node.get_node_or_null("Door"), "bar": bar, "gems": node.get_node("Gems").get_children(), "crew": node.get_node("Crew").get_children(), "flags": node.get_node("Flags").get_children(), "act": 1.0, "next": 0, "busy": {}, "hp": hp}
+		_buildings[t] = {"node": node, "kind": kind, "arm": node.get_node_or_null("Arm"), "aim": node.rotation.y, "fling": 9.0, "arms": arms, "dye": _dye_of(t), "door": node.get_node_or_null("Door"), "bar": bar, "gems": node.get_node("Gems").get_children(), "crew": node.get_node("Crew").get_children(), "flags": node.get_node("Flags").get_children(), "act": 1.0, "next": 0, "busy": {}, "hp": hp}
 	var b: Dictionary = _buildings[t]
 	b.hp = hp
 	if GameData.all().buildings[kind].has("eggs"):  # a stolen egg is really gone from the nest
@@ -444,6 +478,41 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 	b.bar.visible = hp < 0.995
 	b.bar.material_override.set_shader_parameter("fill", hp)
 	b.bar.material_override.set_shader_parameter("tone", Palette.LEAF_LIGHT if hp > 0.5 else (Palette.GOLD if hp > 0.25 else Palette.PLAYERS[0]))
+
+
+func _dye_of(t: int) -> int:
+	return _ship_colors.get(t, _hall_color)
+
+
+## Ships that have not landed yet go round and round the island.
+func _show_sailing() -> void:
+	var out := {}
+	for p: Dictionary in meta.players:
+		if str(p.get("ship", "")) == "sailing":
+			out[int(p.id)] = int(p.color)
+	for id: int in _sailing.keys():
+		if not out.has(id) or _sailing[id].color != out[id]:
+			_sailing[id].node.queue_free()
+			_sailing.erase(id)
+	for id: int in out:
+		if not _sailing.has(id):
+			var node := make_building("landed_ship", -1, out[id])
+			add_child(node)
+			_sailing[id] = {"node": node, "color": out[id], "flags": node.get_node("Flags").get_children()}
+
+
+func _sail_on(now: float) -> void:
+	var middle := island.size / 2.0
+	var n := 0
+	for id: int in _sailing:
+		var a := now * 0.2 + n * TAU / _sailing.size()
+		var far := middle + 1.3 + (n % 2) * 0.9
+		var node: Node3D = _sailing[id].node
+		node.position = Vector3(middle + cos(a) * far, 0.04 + sin(now * 1.7 + n) * 0.04, middle + sin(a) * far)
+		node.rotation = Vector3(sin(now * 1.3 + n) * 0.05, -a - PI / 2, 0)
+		for flag: Node3D in _sailing[id].flags:
+			flag.rotation.y = rig.yaw - node.rotation.y + sin(now * 2.4) * 0.18
+		n += 1
 
 
 ## How tall a building stands, floating stones included.
@@ -497,14 +566,17 @@ static func _flag(color: int) -> MeshInstance3D:
 
 
 ## My own boat, pulled up at the beach of my island. berth: [tile, direction out to sea], or [] for none.
-func show_my_boat(berth: Array, color: int, egg := false) -> void:
+func show_my_boat(berth: Array, color: int, egg := false, ship := false) -> void:
 	if _my_boat != null:
 		_my_boat.queue_free()
 		_my_boat = null
 	if berth.is_empty():
 		return
 	_my_boat = Node3D.new()
+	if ship:
+		_my_boat.add_child(make_building("landed_ship", -1, color))
 	var hull := MeshInstance3D.new()
+	hull.visible = not ship
 	hull.mesh = Models.get_mesh("my_boat")
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://view/units.gdshader")
@@ -519,7 +591,7 @@ func show_my_boat(berth: Array, color: int, egg := false) -> void:
 		cargo.scale = Vector3.ONE * 2.6
 		_my_boat.add_child(cargo)
 	var out := Vector3(CoreIsland.DX[berth[1]], 0, CoreIsland.DY[berth[1]])
-	_my_boat.position = Vector3(island.center_x(berth[0]), 0.06, island.center_y(berth[0])) + out * 1.25
+	_my_boat.position = Vector3(island.center_x(berth[0]), 0.06, island.center_y(berth[0])) + out * (1.55 if ship else 1.25)
 	_my_boat.rotation.y = atan2(out.z, -out.x) + 0.18
 	add_child(_my_boat)
 
@@ -726,6 +798,14 @@ func _process(delta: float) -> void:
 		b.node.position.y += b.lift * 0.09
 		b.node.rotation.x = sin(now * 1.6 + b.goal.y) * 0.06 * (1.0 - b.lift)
 		b.node.rotation.z = b.lift * 0.1
+	if island != null:
+		_sail_on(now)
+	_flame_wait -= delta
+	if _flame_wait <= 0.0:
+		_flame_wait = 0.3
+		for b: Dictionary in meta.get("buildings", []):
+			if b.get("fire", false):
+				effects.burning(terrain.tile_top(int(b.tile)) + Vector3(0, 0.15, 0), 0.5, 0.35)
 	_smoke_wait -= delta
 	for b: Dictionary in _buildings.values():
 		if b.arm != null:
@@ -734,7 +814,7 @@ func _process(delta: float) -> void:
 			var up: float = smoothstep(0.14, 0.44, b.fling) if b.fling < 0.9 else 1.0 - smoothstep(0.9, 3.4, b.fling)
 			b.arm.rotation.z = lerpf(Models.ARM_REST, Models.ARM_THROWN, up)
 		for flag: Node3D in b.flags:
-			flag.rotation.y = rig.yaw + sin(now * 2.4 + flag.position.x * 5.0) * 0.18
+			flag.rotation.y = rig.yaw - b.node.rotation.y + sin(now * 2.4 + flag.position.x * 5.0) * 0.18
 		for gem: Node3D in b.gems:
 			gem.position.y = gem.get_meta("rest") + sin(now * 1.7 + b.node.position.x + gem.position.x * 9.0) * 0.05
 			gem.rotation.y = now * 1.1

@@ -62,6 +62,12 @@ var _foe_scale := 1.0
 var _boss_power := 1.0
 var _gift := 0
 var _siege := false
+var captive := ""  # "" when there is nobody to rescue, else caged, walking or safe
+var cage := -1
+var _guards: Array = []
+var _cage_time := 0.0  # how long he has been waiting this wave
+var _cage_open := 0.0
+var _cage_raid := 0.0
 var _ring: Array[float] = []  # how far from the middle a ship can sail, all the way round
 var _left := {}  # name -> {supplies, gear, hearts} of players who dropped out, in case they come back
 var _purses := 0
@@ -77,7 +83,8 @@ var _sheep_field_until := 0
 
 ## data: {rules, units, buildings, waves}, parsed from the files in data/.
 ## setup, all optional, for the campaign (made by CoreCampaign): trip, island, size, buildings [{kind, tile}], villagers (a unit
-## kind), bosses ({wave: kind}), boss_power, villager_tile, place (see CoreMap.setup), waves (which ones, counted from 1, or whole ones), homes ({kind, count, middle}: eggs instead of houses), visits (see _visits), look (what the island looks like, data/looks.json), scale (more or fewer raiders), fierce (each raider tougher and harder hitting, so a hard island needs no hordes), supplies (extra for everyone at the start), siege (true: anyone may build trebuchets here), extras ([kind]: buildings that stand near the houses from the start).
+## kind), bosses ({wave: kind}), boss_power, villager_tile, place (see CoreMap.setup), waves (which ones, counted from 1, or whole ones), homes ({kind, count, middle}: eggs instead of houses), visits (see _visits), look (what the island looks like, data/looks.json), scale (more or fewer raiders), fierce (each raider tougher and harder hitting, so a hard island needs no hordes), supplies (extra for everyone at the start), siege (true: anyone may build trebuchets here), extras ([kind]: buildings that stand near the houses from the start), captive ({guards: [{kind, count}]}: somebody to break out in the first wave). homes may also have shore (on the beach) and grows (the waves after which
+## it becomes the next thing in line, such as ship_frame1 to ship_frame2).
 func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	rules = data.rules
 	unit_specs = data.units
@@ -119,6 +126,9 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 		_place_houses()
 	for kind: String in setup.get("extras", []):
 		_place_extra(kind)
+	if setup.has("captive"):
+		_guards = setup.captive.guards
+		_place_cage()
 	if setup.has("villagers"):
 		_add_squad(-1, str(setup.villagers), int(setup.get("villager_tile", -1)))
 		squads[-1].villagers = true
@@ -186,28 +196,82 @@ func add_player(id: int, player_name: String, wish := -1, perks := {}) -> void:
 		if s.owner == -1 and not s.villagers and given < mini(rules.start_squads.size(), squad_cap()):
 			s.owner = id
 			given += 1
-	# With five or six players everyone leads one squad; take turns so both kinds turn up.
-	var start := mini(maxi(rules.start_squads.size(), brings.squads.size()), squad_cap())
-	var picks: Array = brings.picks
 	players[id].reserve = old.get("reserve", brings.squads.duplicate(true))  # on the boat: they come ashore as soon as there is room
-	for i in range(given, start):
-		if not players[id].reserve.is_empty():
-			var who: Dictionary = players[id].reserve.pop_front()
-			_add_squad(id, who.kind, -1, who)
-			continue
-		# in the campaign, a lone squad is the first one you picked
-		_add_squad(id, picks[(i + (players.size() - 1 if start == 1 and trip.is_empty() else 0)) % picks.size()])
+	# A ship of your own sails round until you say where to land. On your own island you are ashore already.
+	var sails: bool = not brings.ship.is_empty() and trip.get("kind") != "home" and int(trip.get("owner", -1)) != id
+	players[id].ship = old.get("ship", "sailing" if sails else "")
+	if players[id].ship == "sailing":
+		if phase != PREP and phase != WON and phase != LOST:
+			_land_anywhere(id)
+		meta_version += 1
+		return
+	_come_ashore(id, given, -1)
 	if phase == PREP:
 		_trim_squads()
 	meta_version += 1
 
 
+## The squads you start with. given: how many you lead already. near: where, or -1 for beside a house.
+func _come_ashore(id: int, given: int, near: int) -> void:
+	# With five or six players everyone leads one squad; take turns so both kinds turn up.
+	var brings: Dictionary = players[id].perks
+	var start := mini(maxi(rules.start_squads.size(), brings.squads.size()), squad_cap())
+	var picks: Array = brings.picks
+	for i in range(given, start):
+		if not players[id].reserve.is_empty():
+			var who: Dictionary = players[id].reserve.pop_front()
+			_add_squad(id, who.kind, near, who)
+			continue
+		# in the campaign, a lone squad is the first one you picked
+		_add_squad(id, picks[(i + (players.size() - 1 if start == 1 and trip.is_empty() else 0)) % picks.size()], near)
+
+
+## A ship is pulled up on a beach, and stays there as a tower. Your squads come ashore beside it.
+func _cmd_land(player: int, tile: int) -> String:
+	if players[player].ship != "sailing":
+		return "you are ashore already"
+	if not island.landings.any(func(l: Array) -> bool: return l[0] == tile):
+		return "a ship needs a beach"
+	var why := why_not_build(tile, "landed_ship")
+	if why != "":
+		return why
+	players[player].ship = "landed"
+	for s in squads:
+		if s.tile == tile:
+			s.tile = _free_tile_near(tile)
+	_add_building("landed_ship", tile)
+	buildings[tile].owner = player
+	_come_ashore(player, squads_of(player).size(), tile)
+	if phase == PREP:
+		_trim_squads()
+	_events.append({"e": "ashore", "tile": tile, "by": player})
+	meta_version += 1
+	return ""
+
+
+## Nobody said where: the free beach nearest to what needs guarding. With no beach free, only the squads come ashore.
+func _land_anywhere(player: int) -> void:
+	var home := _some_house()
+	var spots: Array = island.landings.map(func(l: Array) -> int: return l[0])
+	spots.sort_custom(func(a: int, b: int) -> bool: return _far(a, home) < _far(b, home) or (_far(a, home) == _far(b, home) and a < b))
+	for t: int in spots:
+		if t != home and _cmd_land(player, t) == "":
+			return
+	players[player].ship = "landed"
+	_come_ashore(player, squads_of(player).size(), -1)
+	meta_version += 1
+
+
+func _far(a: int, b: int) -> int:
+	return absi(a % island.size - b % island.size) + absi(a / island.size - b / island.size)
+
+
 ## Perks arrive from other computers, so only known things within bounds count, and only in the campaign:
 ## squads (what is on the boat: [{sid, name, kind, level, deeds}]), picks (two unit kinds to hire from), supplies (extra to start with),
 ## soldiers (extra in each squad), sky and cloaks (gear from the dragon quest). A squad with a dragon {name, grown} rides it, and one with
-## crew: true brings catapults. siege: the engineer is theirs, so everyone may build trebuchets.
+## crew: true brings catapults. siege: the engineer is theirs, so everyone may build trebuchets. ship: {name}.
 func _fair_perks(perks: Dictionary) -> Dictionary:
-	var out := {"picks": rules.start_squads.duplicate(), "supplies": 0, "soldiers": 0, "squads": [], "sky": false, "cloaks": false, "siege": false}
+	var out := {"picks": rules.start_squads.duplicate(), "supplies": 0, "soldiers": 0, "squads": [], "sky": false, "cloaks": false, "siege": false, "ship": {}}
 	if trip.is_empty():
 		return out
 	var picks: Array = perks.picks if perks.get("picks") is Array else []
@@ -226,6 +290,8 @@ func _fair_perks(perks: Dictionary) -> Dictionary:
 				elif s.get("crew") == true:  # this one brings catapults
 					out.squads[-1].crew = true
 	out.siege = perks.get("siege") == true
+	if perks.get("ship") is Dictionary and not perks.ship.is_empty():
+		out.ship = {"name": str(perks.ship.get("name", "")).left(16)}
 	out.sky = perks.get("sky") == true
 	out.cloaks = perks.get("cloaks") == true
 	return out
@@ -267,6 +333,8 @@ func _trim_squads() -> void:
 func _cmd_recruit(player: int) -> String:
 	if phase == WON or phase == LOST:
 		return "game over"
+	if players[player].ship == "sailing":
+		return "land your ship first"
 	var own := squads_of(player)
 	if own.size() >= squad_cap():
 		return "that's all the squads you can lead"
@@ -476,6 +544,8 @@ func apply(player: int, cmd: Dictionary) -> String:
 			return _cmd_card(player, str(cmd.get("card", "")))
 		"gear":
 			return _cmd_gear(player, str(cmd.get("item", "")))
+		"land":
+			return _cmd_land(player, _whole(cmd.get("tile")))
 		"auto":
 			return _cmd_auto(player, _whole(cmd.get("squad")), cmd.get("on") == true)
 		"color":
@@ -1089,6 +1159,12 @@ func _place_houses() -> void:
 	for l: Array in island.landings:
 		beach[l[0]] = true
 	var placed := 0
+	if _homes.get("shore", false):  # on a beach with room to move behind it
+		_rebuild_buckets()
+		var good: Array = beach.keys().filter(func(t: int) -> bool: return why_not_build(t) == "")
+		good.sort_custom(func(a: int, b: int) -> bool: return _room_at(a) > _room_at(b) or (_room_at(a) == _room_at(b) and a < b))
+		_add_building(str(_homes.kind), good[rng.below(mini(4, good.size()))])
+		return
 	if _homes.get("middle", false):  # one great nest, high up in the middle of it all
 		_rebuild_buckets()
 		var best := -1
@@ -1118,6 +1194,27 @@ func _place_houses() -> void:
 		if not crowded:
 			_add_building(str(_homes.kind), t)
 			placed += 1
+
+
+func _room_at(t: int) -> int:
+	return range(4).filter(func(d: int) -> bool: return island.can_step(t, d)).size()
+
+
+## As far from the beach with the ship as can be.
+func _place_cage() -> void:
+	_rebuild_buckets()
+	var home := _some_house()
+	var middle := island.size / 2.0
+	var best_score := -999.0
+	for t in island.level.size():
+		if why_not_build(t) == "" and not island.landings.any(func(l: Array) -> bool: return l[0] == t):
+			var out := sqrt((island.center_x(t) - middle) ** 2 + (island.center_y(t) - middle) ** 2)
+			var score := _far(t, home) + island.level[t] - out * 0.6
+			if score > best_score:
+				best_score = score
+				cage = t
+	_add_building("cage", cage)
+	captive = "caged"
 
 
 ## Something that already stands here when you arrive, near the houses and as high as can be.
@@ -1160,12 +1257,24 @@ func _start_wave() -> void:
 	_wave_loot = 0
 	meta_version += 1
 	_events.append({"e": "wave", "n": wave})
+	for id: int in players:
+		if players[id].ship == "sailing":
+			_land_anywhere(id)
 	var scale := float(rules.foe_scale[clampi(players.size() - 1, 0, rules.foe_scale.size() - 1)])
 	scale *= _foe_scale
 	if players.size() == 1 and not trip.is_empty():
 		scale *= float(rules.alone_on_a_trip)  # sailing alone is always allowed, so it must be possible
 	var beyond := maxi(0, wave - waves.size())  # after the last planned wave, the later ones come round again, bigger
 	scale *= 1.0 + beyond * float(rules.endless_growth)
+	if captive == "caged" and wave == 1:  # they were hiding all along
+		var ring := 0
+		for g: Dictionary in _guards:
+			for i in maxi(1, roundi(int(g.count) * scale)):
+				ring += 1
+				var foe := _add_unit(str(g.kind), island.center_x(cage) + cos(ring * 2.4) * 0.72, island.center_y(cage) + sin(ring * 2.4) * 0.72)
+				foe.post = cage
+				_wave_foes += 1
+		_events.append({"e": "ambush", "tile": cage})
 	if _visits.has(str(wave)) and beyond == 0:
 		_call_mother(_visits[str(wave)], pow(scale, float(rules.boss_growth)) * _boss_power)
 	for group: Dictionary in waves[wave - 1 if beyond == 0 else waves.size() - 4 + (beyond - 1) % 4]:
@@ -1259,6 +1368,8 @@ func _step_waves() -> void:
 		meta_version += 1
 		_events.append({"e": "lost"})
 		return
+	if captive in ["caged", "walking"]:
+		return
 	if _pending_boats.is_empty() and not boats.any(func(b: Dictionary) -> bool: return not b.landed) \
 			and not units.any(func(u: CoreUnit) -> bool: return not u.home and (u != _mother or u.angry)):
 		_end_wave()
@@ -1270,6 +1381,8 @@ func _end_wave() -> void:
 		phase = WON
 		_events.append({"e": "won"})
 		return
+	if wave in _homes.get("grows", []).map(func(n: Variant) -> int: return int(n)):
+		_grow_homes()
 	phase = LULL
 	lull_left = float(rules.lull_seconds)
 	var pay := int(rules.wave_supplies)
@@ -1296,6 +1409,20 @@ func _end_wave() -> void:
 	_events.append({"e": "cleared", "n": wave, "pay": pay, "saved": saved, "safe": _lost_this_wave == 0})
 	if relic == "none" and wave >= int(rules.relic_from_wave) and rng.unit() < float(rules.relic_chance):
 		_wash_up_relic()
+
+
+## What is being built here gets on: ship_frame1 becomes ship_frame2.
+func _grow_homes() -> void:
+	for b: CoreBuilding in buildings.values():
+		var next := b.kind.left(-1) + str(int(b.kind.right(1)) + 1)
+		if b.spec.family == "house" and b.kind.begins_with("ship_frame") and building_specs.has(next):
+			var better := (float(building_specs[next].hp) - float(b.spec.hp)) * (1.0 + card_power("thick"))
+			b.max_hp += better
+			b.hp += better
+			b.kind = next
+			b.spec = building_specs[next]
+			_events.append({"e": "ship_grows", "tile": b.tile, "kind": next})
+			_buildings_changed()
 
 
 ## At most one a game. It waits on a beach until someone's squad goes to get it.
@@ -1336,6 +1463,8 @@ func step() -> void:
 				_step_calm(u)
 			elif u.spec.get("flying", false):
 				_step_dragon(u)
+			elif u.kind == "shipwright":
+				_step_shipwright(u)
 			elif u.squad == null:
 				_step_sheep(u)
 			elif u.kind == "catapult":
@@ -1348,7 +1477,10 @@ func step() -> void:
 			_step_ship(u)
 		else:
 			_step_foe(u)
+	if captive == "caged" and phase == FIGHT:
+		_step_cage()
 	_push_apart()
+	_step_burning()
 	_step_buildings()
 	_step_hits()
 	_step_fires()
@@ -1396,7 +1528,7 @@ func _nearest(x: float, y: float, radius: float, want_home: bool, melee_from: in
 			for u: CoreUnit in bucket:
 				if u.home == want_home and not u.dead and not (u.spec.get("flying", false) and not u.down and (melee_from >= 0 or not u.fighting)) and not (skip.size() > 0 and skip.has(u)):
 					var d := (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y)
-					if d < best_d:
+					if d < best_d and not u.spec.get("safe", false):
 						best_d = d
 						best = u
 	return best
@@ -1602,7 +1734,7 @@ func _swing(u: CoreUnit) -> void:
 
 
 func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:
-	if u.dead or (u == _mother and not u.angry):  # nothing touches her while she only flies over
+	if u.dead or u.spec.get("safe", false) or (u == _mother and not u.angry):  # nothing touches her while she only flies over
 		return
 	if u.squad != null:
 		damage *= (1.0 - card_power("shield")) * (float(rules.net_shelter) if u.squad.netted > 0.0 else 1.0)
@@ -1646,6 +1778,11 @@ func _step_foe(u: CoreUnit) -> void:
 	u.fighting = false
 	if u.spec.has("nets"):
 		_throw_net(u)
+	if u.post >= 0:
+		if captive == "caged" and _cage_time < float(rules.guards_wait):
+			_step_guard(u)
+			return
+		u.post = -1  # nothing left to guard, or tired of waiting: now they come for the ship
 	if not u.loot.is_empty() and not u.spec.get("basket", false):
 		_run_with_egg(u)
 		return
@@ -1725,6 +1862,12 @@ func _bite(u: CoreUnit, b: CoreBuilding) -> void:
 	if b.spec.has("eggs"):
 		_take_egg(u, b)
 		return
+	if u.spec.has("lights"):
+		if b.fire <= 0.0:
+			_events.append({"e": "alight", "tile": b.tile})
+			meta_version += 1
+		b.fire = float(u.spec.lights.seconds)
+		b.flames = float(u.spec.lights.damage)
 	_hurt_building(b, float(u.spec.damage) * (float(b.spec.rat_damage) if u.kind == "rat" else 1.0))
 	var spikes := float(b.spec.spikes) + card_power("spikes")
 	if spikes > 0.0 and not u.spec.get("ranged", false):
@@ -2161,6 +2304,101 @@ func _step_calm(u: CoreUnit) -> void:
 		u.facing = atan2(-1.0, -1.0)
 
 
+# ---------------------------------------------------------------- the shipwright: a cage, a walk, and a ship
+
+## Stays by the cage and goes for whoever comes near it.
+func _step_guard(u: CoreUnit) -> void:
+	var here := island.tile_at(u.x, u.y)
+	if u.target != null and (u.target.dead or _distance(u, u.target) > 2.8):
+		u.target = null
+	if u.target == null and (tick + u.id) % 4 == 0:
+		u.target = _nearest(u.x, u.y, 2.4, true, here)
+	var away := (u.x - island.center_x(u.post)) ** 2 + (u.y - island.center_y(u.post)) ** 2
+	if u.target != null and away < 3.0 * 3.0:
+		if _distance(u, u.target) <= float(u.spec.range):
+			_swing(u)
+			return
+		if nav.is_near(here, island.tile_at(u.target.x, u.target.y)):
+			_walk_to(u, u.target.x, u.target.y)
+			return
+	u.target = null
+	if away > 1.2 * 1.2:
+		_follow(u, nav.field_to("cage", [u.post], false))
+
+
+## With the guards gone, anyone who stands by the cage opens it. Boats keep coming until then, so a fight always ends one way or the other.
+func _step_cage() -> void:
+	_cage_time += dt
+	if _pending_boats.is_empty():
+		_cage_raid += dt
+		if _cage_raid >= float(rules.cage_raids.every) and units.size() < int(rules.most_foes):
+			_cage_raid = 0.0
+			_launch_boat(str(rules.cage_raids.kind), int(rules.cage_raids.count))
+	var x := island.center_x(cage)
+	var y := island.center_y(cage)
+	var friend := units.any(func(u: CoreUnit) -> bool: return u.squad != null and u.kind != "dragon" and (u.x - x) ** 2 + (u.y - y) ** 2 < 1.6 * 1.6)
+	if not friend or _nearest(x, y, 1.9, false) != null:
+		_cage_open = 0.0
+		return
+	_cage_open += dt
+	if _cage_open < float(rules.cage_opens):
+		return
+	buildings.erase(cage)
+	_buildings_changed()
+	captive = "walking"
+	_add_unit("shipwright", x, y)
+	_events.append({"e": "freed", "x": x, "y": y})
+
+
+## He walks to the beach by himself, sits down when raiders are close, and gets to work once he is there. Nobody can hurt him.
+func _step_shipwright(u: CoreUnit) -> void:
+	u.moving = false
+	u.fighting = false
+	var home := _some_house()
+	if not buildings.has(home):
+		return
+	var near := (island.center_x(home) - u.x) ** 2 + (island.center_y(home) - u.y) ** 2 < 1.05 ** 2
+	if near and captive == "walking":
+		captive = "safe"
+		meta_version += 1
+		_events.append({"e": "aboard", "tile": home})
+	if _nearest(u.x, u.y, 1.3, false) != null:
+		u.fighting = true  # head down
+		return
+	if near:
+		u.facing = atan2(island.center_y(home) - u.y, island.center_x(home) - u.x)
+		u.wait -= dt
+		if u.wait <= 0.0:
+			u.wait = 1.1
+			_events.append({"e": "hammer", "id": u.id, "tile": home})
+	elif _follow(u, nav.field_to("shelter", [home], true)) < 0:
+		# Someone built all round the ship. He goes as near as he can on foot, then squeezes in between.
+		var yard: Array = range(island.level.size()).filter(func(t: int) -> bool: return can_stand(t) and absi(t % island.size - home % island.size) <= 2 and absi(t / island.size - home / island.size) <= 2)
+		var here := island.tile_at(u.x, u.y)
+		if here in yard or yard.is_empty() or _follow(u, nav.field_to("yard", yard, true)) < 0:
+			var dx := island.center_x(home) - u.x
+			var dy := island.center_y(home) - u.y
+			var stride := float(u.spec.speed) * 0.6 * dt / sqrt(dx * dx + dy * dy)
+			u.x += dx * stride
+			u.y += dy * stride
+			u.moving = true
+			u.facing = atan2(dy, dx)
+
+
+## A building that was set alight. A squad beside it puts the fire out three times as fast.
+func _step_burning() -> void:
+	if tick % 10 != 0:
+		return
+	for b: CoreBuilding in buildings.values():
+		if b.fire <= 0.0:
+			continue
+		var helped := units.any(func(u: CoreUnit) -> bool: return u.squad != null and u.kind != "dragon" and (u.x - island.center_x(b.tile)) ** 2 + (u.y - island.center_y(b.tile)) ** 2 < 1.5 * 1.5)
+		b.fire -= dt * 10.0 * (3.0 if helped else 1.0)
+		_hurt_building(b, b.flames * dt * 10.0)
+		if b.fire <= 0.0:
+			meta_version += 1
+
+
 # ---------------------------------------------------------------- siege: boulders, barrels and the catapult ship
 
 ## Where a boulder does the most good: the thickest crowd in reach, and big things first. Never what stands too close.
@@ -2541,7 +2779,7 @@ func _sweep_dead() -> void:
 func meta() -> Dictionary:
 	return {
 		"phase": phase, "trip": trip, "place": place, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "boss_next": _boss_of(wave + 1), "next_in": ceili(lull_left),
-		"mother": _mother != null and _mother.angry, "siege": knows_siege(), "eggs_lost": eggs_lost, "squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
+		"mother": _mother != null and _mother.angry, "siege": knows_siege(), "captive": captive, "cage": cage, "eggs_lost": eggs_lost, "squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
 		"early": early_bonus(), "endless": endless, "stay": votes_for("stay"), "sail": votes_for("sail"), "enough": players.size() / 2 + 1,
 		"players": players.values().map(func(p: Dictionary) -> Dictionary:
 			var out := p.duplicate(true)
@@ -2551,6 +2789,6 @@ func meta() -> Dictionary:
 			"id": s.id, "owner": s.owner, "kind": s.kind, "tile": s.tile, "count": s.members.size(), "each": reinforce_cost(s), "wait": ceili(maxf(0.0, s.wait)),
 			"max": squad_size(s), "level": s.level, "villagers": s.villagers, "leader": s.leader, "netted": s.netted > 0.0, "dragon": str(s.who.get("dragon", {}).get("name", "")), "auto": s.auto, "size": float(rules.dragon_grows[s.grown].size) if s.kind == "dragon" else 1.0, "sid": s.sid, "deeds": s.deeds, "beaten": s.beaten}),
 		"buildings": buildings.values().map(func(b: CoreBuilding) -> Dictionary: return {
-			"id": b.id, "kind": b.kind, "tile": b.tile, "hp": snappedf(maxf(0.0, b.hp / b.max_hp), 0.01), "repair": repair_cost(b), "owner": b.owner, "sell": sell_value(b),
+			"id": b.id, "kind": b.kind, "tile": b.tile, "hp": snappedf(maxf(0.0, b.hp / b.max_hp), 0.01), "repair": repair_cost(b), "owner": b.owner, "sell": sell_value(b), "fire": b.fire > 0.0,
 			"bonus": b.bonus.duplicate()}),
 	}

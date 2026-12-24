@@ -23,6 +23,7 @@ signal keep(id: String)
 signal keep_going
 signal dragon_named(called: String)
 signal rider_picked(sid: int)
+signal ship_named(called: String)
 signal crew_picked(sid: int, on: bool)
 signal restore(code: String)
 
@@ -48,6 +49,7 @@ var _voting := {}  # the open card's choices: id -> its vote label
 var _voting_shown := ""
 var _squads := HBoxContainer.new()
 var _roster_open := false
+var _army := BoxContainer.new()  # squads and the horn: side by side, or the horn on top when three squads need the room
 var _bar := HBoxContainer.new()
 var _tools := {}
 var _panel := PanelContainer.new()
@@ -124,7 +126,7 @@ func _ready() -> void:
 	facts.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	middle.add_child(facts)
 	_corner(Control.PRESET_CENTER_TOP, middle)
-	var army := HBoxContainer.new()
+	var army := _army
 	army.add_theme_constant_override("separation", 8)
 	_squads.add_theme_constant_override("separation", 8)
 	army.add_child(_squads)
@@ -241,10 +243,14 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 			_empty(_colors)
 			color_picked.emit(i)))
 		_colors.add_child(box)))
+	_army.vertical = c.boat_size() > 2
+	_army.move_child(_blow, 0 if _army.vertical else 1)
+	_blow.custom_minimum_size.y = 58 if _army.vertical else 112
+	_blow.text = "Sound the horn" if _army.vertical else "Sound\nthe horn"
 	_empty(_squads)
 	for one: Dictionary in c.boat_squads():
 		_squads.add_child(_squad_card(c, one, color))
-	for i in int(c.book.boat_size) - c.boat_squads().size():
+	for i in c.boat_size() - c.boat_squads().size():
 		var empty := UiKit.button("Empty\nplace", show_roster)
 		empty.custom_minimum_size = Vector2(104, 112)
 		_squads.add_child(empty)
@@ -314,6 +320,14 @@ func show_roster() -> void:
 	head.add_child(title)
 	head.add_child(UiKit.button("Close", close_panel))
 	stack.add_child(head)
+	if c.has_ship():
+		var called := UiKit.button("Your ship: %s" % c.home.ship.name, func() -> void: ask_ship(c))
+		called.icon = _portrait("landed_ship", color)
+		called.expand_icon = true
+		called.add_theme_constant_override("icon_max_width", 46)
+		called.add_theme_font_size_override("font_size", 18)
+		called.tooltip_text = "Tap to change her name"
+		stack.add_child(called)
 	stack.add_child(UiKit.label("Tap to bring them along or leave them home", 17))
 	var list := _stack()
 	list.add_theme_constant_override("separation", 5)
@@ -547,7 +561,7 @@ func show_party(p: Party) -> void:
 	if p.members.size() > 1:
 		show_found([], {})  # already linked: nobody left to link up with
 	var mine := str(p.me().get("vote", ""))
-	_blow.text = "Sound\nthe horn" if mine in ["", Party.STAY] else "Ready!"
+	_blow.text = ("Sound the horn" if _army.vertical else "Sound\nthe horn") if mine in ["", Party.STAY] else "Ready!"
 	if p.phase == "battle":
 		_blow.text = "They're\nsailing"
 	_blow.disabled = p.phase == "battle"
@@ -560,7 +574,7 @@ func show_alone(alone: bool) -> void:
 		_party = null
 		_empty(_friends)
 		_friends_shown = ""
-		_blow.text = "Sound\nthe horn"
+		_blow.text = "Sound the horn" if _army.vertical else "Sound\nthe horn"
 		_blow.disabled = false
 		show_found([], {})
 	_invite.visible = alone and not Meetpoint.among_friends()
@@ -678,6 +692,24 @@ func ask_name(c: CoreCampaign, fresh := false) -> void:
 	_choice(stack, "That's the one!", done, true)
 
 
+## What is she called? Shown when you win her, and any time from the list of squads.
+func ask_ship(c: CoreCampaign, fresh := false) -> void:
+	var stack := _open_card("Your own ship!" if fresh else "A new name", "She carries three squads. Sail round an island, tap a beach, and she fights beside you there. What is she called?" if fresh else "")
+	stack.add_child(UiKit.big_picture(_portrait("landed_ship", maxi(0, Menu.saved_color())), 190))
+	var line := LineEdit.new()
+	line.text = str(c.home.ship.name)
+	line.max_length = 16
+	line.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.custom_minimum_size.y = 50
+	stack.add_child(line)
+	_choice(stack, "Another idea", func() -> void: line.text = str(c.book.ship_names.pick_random()))
+	var done := func() -> void:
+		close_card()
+		ship_named.emit(line.text)
+	line.text_submitted.connect(func(_text: String) -> void: done.call())
+	_choice(stack, "That's the one!", done, true)
+
+
 ## Whoever rides stays a dragon for the whole trip, and every trip after, until someone else is picked.
 func ask_rider(c: CoreCampaign) -> void:
 	var stack := _open_card("Who rides %s?" % c.home.dragon.name, "That squad turns into your dragon for the whole trip.")
@@ -721,6 +753,9 @@ func _show_treasures() -> void:
 	var far := int(c.home.quest.dragon)
 	if far > 0:
 		lines.append("Dragon quest: " + ", ".join(["sky bows", "dragon-scale cloaks", "a dragon egg"].slice(0, far)))
+		lines.append("")
+	if c.has_ship():
+		lines.append("Ship quest: the %s, with room for three squads" % c.home.ship.name)
 		lines.append("")
 	if c.knows_siege():
 		lines.append("Siege quest: the engineer, trebuchets and catapults")

@@ -27,7 +27,7 @@ func begun() -> bool:
 ## A fresh island, with whatever your keepsakes give you.
 func start(seed_value: int) -> void:
 	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0, "dares": 0,
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": {"dragon": 0, "siege": 0}, "egg": false, "dragon": {}}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": {"dragon": 0, "siege": 0, "boat": 0}, "egg": false, "dragon": {}, "ship": {}}
 	home.slopes = _fresh_slopes(home)
 	for kind: String in book.start_units:
 		home.units[kind] = 1
@@ -46,6 +46,10 @@ func start(seed_value: int) -> void:
 				home.quest.dragon = book.quests.dragon.islands.size()
 				home.egg = true
 			"siege_plans": home.quest.siege = book.quests.siege.islands.size()
+			"ship_wheel":
+				home.quest.boat = book.quests.boat.islands.size()
+				_launch_ship()
+				fill_boat()
 
 
 func island() -> CoreIsland:
@@ -185,6 +189,25 @@ func squad(sid: int) -> Dictionary:
 	return {}
 
 
+## How many squads sail with you: two in a rowboat, three in a ship.
+func boat_size() -> int:
+	return int(book.ship_size if has_ship() else book.boat_size)
+
+
+func has_ship() -> bool:
+	return int(home.quest.boat) >= book.quests.boat.islands.size()
+
+
+## Who sails under what name. {} in a rowboat.
+func _launch_ship() -> void:
+	home.ship = {"name": book.ship_names[_roll(37) % book.ship_names.size()]}
+
+
+func name_ship(called: String) -> void:
+	if has_ship() and called.strip_edges() != "":
+		home.ship = {"name": called.strip_edges().left(16)}
+
+
 func boat_squads() -> Array:
 	return home.squads.filter(func(s: Dictionary) -> bool: return s.aboard)
 
@@ -199,7 +222,7 @@ func swap_squad(sid: int) -> String:
 		return ""
 	if int(s.rest) > 0:
 		return "%s is hurt and needs a rest" % s.name
-	if boat_squads().size() >= int(book.boat_size):
+	if boat_squads().size() >= boat_size():
 		boat_squads()[0].aboard = false
 	s.aboard = true
 	home.squads.erase(s)  # the newest aboard goes last, so the next swap takes the other one
@@ -209,7 +232,7 @@ func swap_squad(sid: int) -> String:
 
 ## Nobody has to think about this: empty places are taken by the best squads that are well.
 func fill_boat() -> void:
-	while boat_squads().size() < int(book.boat_size):
+	while boat_squads().size() < boat_size():
 		var ready: Array = home.squads.filter(func(s: Dictionary) -> bool: return not s.aboard and int(s.rest) == 0)
 		if ready.is_empty():
 			return
@@ -345,7 +368,7 @@ func _good_squads(h: Dictionary) -> void:
 			continue
 		var one := {"sid": _number(s.sid, 1), "name": str(s.get("name", "Tilda")).left(14), "kind": s.kind, "level": clampi(_number(s.get("level"), 1), 1, data.rules.rank_deeds.size() + 1),
 			"deeds": clampi(_number(s.get("deeds"), 0), 0, 99999), "rest": clampi(_number(s.get("rest"), 0), 0, 5), "aboard": false, "crew": s.get("crew") == true}
-		one.aboard = s.get("aboard") == true and one.rest == 0 and boat_squads().size() < int(book.boat_size)
+		one.aboard = s.get("aboard") == true and one.rest == 0 and boat_squads().size() < boat_size()
 		home.squads.append(one)
 		home.next_sid = maxi(int(home.next_sid), one.sid + 1)
 	if home.squads.is_empty():
@@ -603,7 +626,7 @@ func perks() -> Dictionary:
 	for s: Dictionary in aboard + [{"kind": "guard"}, {"kind": "archer"}]:
 		if not s.kind in kinds and kinds.size() < 2:
 			kinds.append(s.kind)
-	var out := {"squads": aboard, "picks": kinds, "supplies": 0, "soldiers": 0, "sky": int(home.quest.dragon) >= 1, "cloaks": int(home.quest.dragon) >= 2, "siege": knows_siege()}
+	var out := {"squads": aboard, "picks": kinds, "supplies": 0, "soldiers": 0, "sky": int(home.quest.dragon) >= 1, "cloaks": int(home.quest.dragon) >= 2, "siege": knows_siege(), "ship": home.ship.duplicate()}
 	if level_of("mine") > 0:
 		out.supplies = int(book.main.mine[level_of("mine") - 1].supplies)
 	if level_of("farm") > 0:
@@ -669,7 +692,7 @@ func quest_setup(quest: String, stage: int) -> Dictionary:
 	var isle: Dictionary = book.quests[quest].islands[clampi(stage, 1, book.quests[quest].islands.size()) - 1]
 	var out := {"seed": _roll(31 + stage) % 900000 + 1, "waves": isle.waves, "scale": isle.scale, "fierce": isle.get("fierce", 1.0), "bosses": isle.bosses, "boss_power": isle.boss_power, "visits": isle.get("visits", {}), "look": isle.look,
 		"trip": {"kind": "quest", "quest": quest, "stage": stage, "island": isle.island, "title": isle.title, "story": isle.story, "danger": "normal", "last": false}}
-	for more: String in ["homes", "supplies", "siege", "extras"]:
+	for more: String in ["homes", "supplies", "siege", "extras", "captive"]:
 		if isle.has(more):
 			out[more] = isle[more]
 	return out
@@ -797,6 +820,10 @@ func _finish_quest(quest: String, stage: int, won: bool, said: Array[Dictionary]
 			"egg":
 				home.egg = true
 				said.append({"icon": "egg", "text": "A dragon egg of your very own! Build its nest at home"})
+			"ship":
+				_launch_ship()
+				home["ship_new"] = true
+				said.append({"icon": "landed_ship", "text": "The shipwright gives you the ship! It carries three squads"})
 			"siege": said.append({"icon": "trebuchet", "text": "The engineer comes home with you! Build her workshop, and build trebuchets in every battle"})
 	return int(isle.hearts)
 
@@ -828,7 +855,7 @@ func _make_offer() -> Array:
 			pile[i] = pile[j]
 			pile[j] = swap
 	var all: Array = fresh + again
-	for id: String in ["siege_plans", "dragon_egg"]:  # the hardest ones to earn are always on offer
+	for id: String in ["ship_wheel", "siege_plans", "dragon_egg"]:  # the hardest ones to earn are always on offer
 		if id in all:
 			all.erase(id)
 			all.push_front(id)
@@ -875,10 +902,12 @@ func from_dict(d: Dictionary) -> bool:
 		return false
 	var fresh := {"version": int(book.save_version), "seed": _number(h.seed, 1), "trips": clampi(_number(h.get("trips"), 0), 0, int(book.trips)),
 		"gold": maxi(0, _number(h.get("gold"), 0)), "hearts": maxi(0, _number(h.get("hearts"), 0)), "hearts_won": maxi(0, _number(h.get("hearts_won"), 0)), "dares": clampi(_number(h.get("dares"), 0), 0, 99999),
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": {"dragon": 0, "siege": 0}, "egg": h.get("egg") == true, "dragon": {}}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": {"dragon": 0, "siege": 0, "boat": 0}, "egg": h.get("egg") == true, "dragon": {}, "ship": {}}
 	if h.get("quest") is Dictionary:
 		for q: String in fresh.quest:
 			fresh.quest[q] = clampi(_number(h.quest.get(q), 0), 0, book.quests[q].islands.size())
+	if int(fresh.quest.boat) > 0:
+		fresh.ship = {"name": str(h.ship.get("name", "")).left(16) if h.get("ship") is Dictionary and str(h.ship.get("name", "")) != "" else str(book.ship_names[0])}
 	fresh.egg = fresh.egg and int(fresh.quest.dragon) >= book.quests.dragon.islands.size()
 	if h.get("dragon") is Dictionary and not h.dragon.is_empty():
 		fresh.dragon = {"name": str(h.dragon.get("name", "Ember")).left(14), "grown": clampi(_number(h.dragon.get("grown"), 0), 0, data.rules.dragon_grows.size() - 1), "sid": _number(h.dragon.get("sid"), 0), "auto": h.dragon.get("auto") != false}
