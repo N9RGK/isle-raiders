@@ -16,7 +16,7 @@ cat > "$SITE/games/isle-raiders/game.json" <<J
 {
   "id": "isle-raiders",
   "name": "Isle Raiders",
-  "blurb": "Something is rowing in out of the fog. Place your squads, build walls and towers, pick a house to call your own, and train a dragon. Hold out through eight waves of raiders, rats and witches, alone or online with up to six players.",
+  "blurb": "Something is rowing in out of the fog. Lead your squads, build walls and towers, and hold the beaches. Play a quick game, or a campaign: build up your own island, sound the horn, and sail with up to five friends to islands in need.",
   "image": "isle-raiders.jpg",
   "authors": ["Dan Julicher"],
   "contact": "github:N9RGK",
