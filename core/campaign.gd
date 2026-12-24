@@ -26,7 +26,8 @@ func begun() -> bool:
 ## A fresh island, with whatever your keepsakes give you.
 func start(seed_value: int) -> void:
 	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0,
-		"units": {}, "picks": book.start_units.duplicate(), "buildings": [], "won": false, "offer": []}
+		"units": {}, "picks": book.start_units.duplicate(), "buildings": [], "won": false, "offer": [], "slopes": []}
+	home.slopes = _fresh_slopes(home)
 	for kind: String in book.start_units:
 		home.units[kind] = 1
 	home.buildings.append({"kind": "keep1", "tile": _middle_spot()})
@@ -40,7 +41,38 @@ func start(seed_value: int) -> void:
 
 
 func island() -> CoreIsland:
-	return CoreIsland.generate(int(book.home_size), int(home.seed))
+	return _island_of(home)
+
+
+## slopes: [[tile, direction]] added to shorten the walk. Saved with the home, so what is built there never ends up on a slope.
+func _island_of(h: Dictionary) -> CoreIsland:
+	var isle := CoreIsland.generate(int(book.home_size), int(h.seed), false)
+	for s: Array in h.slopes:
+		isle.ramp[int(s[0])] = int(s[1])
+	isle._find_landings()
+	return isle
+
+
+func _fresh_slopes(h: Dictionary) -> Array:
+	var built := {}
+	for b: Dictionary in h.buildings:
+		built[int(b.tile)] = true
+	return CoreIsland.generate(int(book.home_size), int(h.seed), false).add_shortcuts(CoreRng.new(int(h.seed) + 17), built)
+
+
+## Slopes from a save or a friend: only ones that fit this island, or a fresh set for a home from before 0.7.1.
+func _good_slopes(list: Variant, h: Dictionary) -> Array:
+	if not list is Array:
+		return _fresh_slopes(h)
+	var isle := CoreIsland.generate(int(book.home_size), int(h.seed), false)
+	var good: Array = []
+	for s: Variant in list.slice(0, 16):
+		if s is Array and s.size() == 2:
+			var spot := [_number(s[0], -1), _number(s[1], -1)]
+			if spot in isle._ramp_spots() and not h.buildings.any(func(b: Dictionary) -> bool: return b.tile == spot[0]):
+				isle.ramp[spot[0]] = spot[1]
+				good.append(spot)
+	return good
 
 
 ## A battle that never starts: it shows the home island and knows where things may be built.
@@ -446,6 +478,7 @@ func from_dict(d: Dictionary) -> bool:
 			fresh.buildings.append({"kind": b.kind, "tile": tile})
 	if not mains.has("keep"):
 		return false
+	fresh.slopes = _good_slopes(h.get("slopes"), fresh)
 	home = fresh
 	forever = {"version": 1, "keepsakes": keeps}
 	if h.get("offer") is Array:

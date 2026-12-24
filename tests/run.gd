@@ -39,6 +39,7 @@ func _init() -> void:
 	_test_lazy_dragon()
 	_test_cards_and_levels()
 	_test_shared_cards()
+	_test_short_ways()
 	_test_sell()
 	_test_tower_gear()
 	_test_early()
@@ -720,6 +721,24 @@ func _test_shared_cards() -> void:
 	ok(sim._gear_factor(sim.squads_of(2)[0].members[0], "armor") > 1.0, "someone who joins late has the team's upgrades")
 	ok(sim.most_of("tough") > int(sim.cards.tough.most) and sim.most_of("fire") == 1, "more friends, more picks")
 	sim.dispose()
+
+
+## Bigger islands used to send squads all the way round a hill (2026-12-24).
+func _test_short_ways() -> void:
+	for sd in range(1, 9):
+		var isle := CoreIsland.generate(17, sd * 37)
+		var far := isle._ramp_spots().filter(func(s: Array) -> bool: return not isle._walks(s[0], isle.step_tile(s[0], s[1]), CoreIsland.LONGEST_WAY_ROUND))
+		ok(far.size() <= 3, "island %d has short ways up: %d are long" % [sd, far.size()])
+	var c := _campaign(5)
+	var old: Dictionary = c.to_dict().duplicate(true)
+	old.home.erase("slopes")
+	old.home.buildings.append({"kind": "tower", "tile": int(c.home.slopes[0][0])})
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(old) and not again.home.slopes.is_empty(), "an older home gets shortcuts too")
+	var isle := again.island()
+	ok(again.home.buildings.all(func(b: Dictionary) -> bool: return isle.ramp[int(b.tile)] < 0), "but never under a building")
+	var third := CoreCampaign.new(GameData.all())
+	ok(third.from_dict(JSON.parse_string(JSON.stringify(again.to_dict()))) and third.island().ramp == isle.ramp, "and they stay put when saved")
 
 
 func _test_lone_witch() -> void:

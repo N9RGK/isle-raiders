@@ -142,7 +142,7 @@ func _most() -> int:
 func _about_me() -> Dictionary:
 	var hall := {}
 	if _asked_hall:
-		hall = {"seed": campaign.home.seed, "buildings": campaign.home.buildings, "units": {}}
+		hall = {"seed": campaign.home.seed, "buildings": campaign.home.buildings, "slopes": campaign.home.slopes, "units": {}}
 	return {"id": my_id, "name": Menu.player_name(), "color": Menu.saved_color(), "vote": me().get("vote", ""), "trips": int(campaign.home.trips),
 		"spear": campaign.home.units.has("spear"), "hall": hall}
 
@@ -225,7 +225,7 @@ func _good_hall(hall: Variant) -> Dictionary:
 	var c := CoreCampaign.new(campaign.data)
 	if not c.from_dict({"home": hall, "forever": {"keepsakes": []}}) or c.next_level(str(c.home.buildings[0].kind)).is_empty():
 		return {}
-	return {"seed": c.home.seed, "buildings": c.home.buildings, "units": {}}
+	return {"seed": c.home.seed, "buildings": c.home.buildings, "slopes": c.home.slopes, "units": {}}
 
 
 func _make_choices() -> void:

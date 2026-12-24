@@ -84,6 +84,10 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 - **Nobody may ever look at an empty sea** (2026-12-24, James on 0.7.0: an old home server left out what kind of room it was, so he sat in an empty
   quick game with buttons that did nothing). The two games now tell each other directly; a guest the host never heard says hello again; and
   whoever still has no island after 12 seconds is sent home with a reason.
+- **Short ways up** (2026-12-24: "things are taking the long way around"). Bigger islands had as few slopes as small ones. Now a slope is added
+  wherever the top of a cliff is more than 7 steps' walk away (`CoreIsland.add_shortcuts`). Home islands keep theirs in the save (`slopes`),
+  never under a building.
+- **Every campaign battle pays everyone in it,** however they got there, and Leave after a battle goes to your island, not the menu.
 - **Corner gaps:** where two buildings touch only at their corners, your own squads slip through (2026-12-23). Raiders do not, so a
   diagonal wall still holds them.
 - **Room above normal:** quickplay and normal trips are comfortable so that scary trips, the last battle and quests can be harder.

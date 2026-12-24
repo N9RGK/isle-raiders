@@ -15,13 +15,18 @@ var ramp := PackedInt32Array()
 var landings: Array = []
 
 
-static func generate(p_size: int, p_seed: int) -> CoreIsland:
+## Nobody should have to walk farther than this to reach the top of a cliff beside them, or a slope is added.
+const LONGEST_WAY_ROUND := 7
+
+
+## more_slopes: off only to rebuild a home island saved before 0.7.1, which keeps its own list of added slopes.
+static func generate(p_size: int, p_seed: int, more_slopes := true) -> CoreIsland:
 	var rng := CoreRng.new(p_seed)
 	for attempt in 200:
 		var isle := CoreIsland.new()
 		isle.size = p_size
 		isle.seed_value = p_seed
-		if isle._try_generate(rng):
+		if isle._try_generate(rng, more_slopes):
 			return isle
 	assert(false, "no island found")
 	return null
@@ -101,7 +106,7 @@ func height_at(x: float, y: float) -> float:
 	return h
 
 
-func _try_generate(rng: CoreRng) -> bool:
+func _try_generate(rng: CoreRng, more_slopes: bool) -> bool:
 	var n := size * size
 	level.resize(n)
 	ramp.resize(n)
@@ -142,6 +147,8 @@ func _try_generate(rng: CoreRng) -> bool:
 			level[t] = 3
 	if not _add_ramps(rng):
 		return false
+	if more_slopes:
+		add_shortcuts(rng)
 	_find_landings()
 	var land := 0
 	for t in n:
@@ -252,6 +259,48 @@ func _add_ramps(rng: CoreRng) -> bool:
 		else:
 			seen = after
 	return seen.size() == land
+
+
+## Adds slopes where the way up a cliff is a long walk round. keep_clear: tiles with buildings. Returns what it added: [[tile, direction]].
+func add_shortcuts(rng: CoreRng, keep_clear := {}) -> Array:
+	var added: Array = []
+	var no_good := {}
+	while added.size() < 16:
+		var far: Array = _ramp_spots().filter(func(s: Array) -> bool:
+			var top := step_tile(s[0], s[1])
+			return not no_good.has(s[0] * 4 + s[1]) and not keep_clear.has(s[0]) and not keep_clear.has(top) \
+				and not keep_clear.has(step_tile(s[0], (s[1] + 2) % 4)) and not _walks(s[0], top, LONGEST_WAY_ROUND))
+		if far.is_empty():
+			break
+		var pick: Array = far[rng.below(far.size())]
+		var below := step_tile(pick[0], (pick[1] + 2) % 4)
+		var before := reachable_from(below).size()
+		ramp[pick[0]] = pick[1]
+		if reachable_from(below).size() < before:  # the slope itself would cut something off
+			ramp[pick[0]] = -1
+			no_good[pick[0] * 4 + pick[1]] = true
+		else:
+			added.append(pick)
+	return added
+
+
+## Whether you can walk from a to b in at most this many steps.
+func _walks(a: int, b: int, steps: int) -> bool:
+	var seen := {a: true}
+	var edge: Array[int] = [a]
+	for i in steps:
+		var next: Array[int] = []
+		for t in edge:
+			for dir in 4:
+				if can_step(t, dir):
+					var to := step_tile(t, dir)
+					if to == b:
+						return true
+					if not seen.has(to):
+						seen[to] = true
+						next.append(to)
+		edge = next
+	return false
 
 
 func _find_landings() -> void:

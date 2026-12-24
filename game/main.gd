@@ -214,13 +214,13 @@ func _start_trip() -> MatchScreen:
 	var m := _start(func(why: String) -> void:
 		_show_home(why + " That trip doesn't count." if why != "" else ""))
 	m.left.disconnect(_leave_match)
-	m.left.connect(_leave_party)
+	m.left.connect(func() -> void:
+		if _party != null and not m.reported():  # walking out of a battle leaves the alliance; once it is over, it is just going home
+			_party.leave()
+			_party = null
+			_retry = 6.0
+		_show_home(""))
 	m.session.perks = _campaign.perks()
-	m.trip_over.connect(func(trip: Dictionary, facts: Dictionary, said: Array[Dictionary]) -> void:
-		said.append_array(_campaign.finish(trip, facts))
-		Save.store(_campaign)
-		if _party != null:
-			_party.battle_over())
 	return m
 
 
@@ -233,6 +233,12 @@ func _start(after := _show_menu) -> MatchScreen:
 	m.session.my_color = Menu.saved_color()
 	_swap(m)
 	m.left.connect(_leave_match)
+	m.trip_over.connect(func(trip: Dictionary, facts: Dictionary, said: Array[Dictionary]) -> void:  # however someone got here, they earned it
+		_load_campaign()
+		said.append_array(_campaign.finish(trip, facts))
+		Save.store(_campaign)
+		if _party != null:
+			_party.battle_over())
 	m.finished.connect(func(why: String) -> void:
 		if m == _screen:  # one that is already on its way out has nothing more to say
 			after.call(why))

@@ -135,6 +135,9 @@ func _old_server() -> void:
 	await _until("and they sail", func() -> bool: return ben._screen is MatchScreen and not ben._screen._meta.is_empty() and ann._screen is MatchScreen and ann._screen.session.sim.players.size() == 2)
 	ann._screen.session.sim.remove_player(ben._party.my_id)
 	await _until("a guest the host never heard of speaks up again", func() -> bool: return ann._screen.session.sim.players.has(ben._party.my_id))
+	var gold := int(ben._campaign.home.gold)
+	_win(ann)
+	await _until("and is paid like everyone else", func() -> bool: return int(ben._campaign.home.gold) >= gold + 30 and int(ben._campaign.home.hearts) >= 1)
 	for n: Node in [ann, ben]:
 		n.queue_free()
 	await create_timer(0.5).timeout
@@ -167,8 +170,9 @@ func _expedition() -> void:
 	_win(ann)
 	await _until("both learned spearmen", func() -> bool: return ann._campaign.home.units.has("spear") and ben._campaign.home.units.has("spear"))
 	ok_or_quit(ann._party.phase == "home" and ann._party.left > 100.0, "building time again")
-	ann._screen.hud.sail_home.emit()
+	ann._screen.hud.leave.emit()
 	await create_timer(1.0).timeout
+	ok_or_quit(ann._screen is HomeScreen and ann._party != null, "Leave after a battle goes home, not out of the game")
 	ok_or_quit(ben._screen is MatchScreen, "Ben can look at his reward as long as he likes")
 	ben._screen.hud.sail_home.emit()
 	await _until("home again, still together", func() -> bool: return ann._screen is HomeScreen and ben._screen is HomeScreen and ben._party.members.size() == 2)

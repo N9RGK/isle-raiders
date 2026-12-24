@@ -48,7 +48,7 @@ One room for the whole evening; battles use the messages above inside it. All JS
 |---|---|---|
 | 20 HI | guest | `{name, color, device, vote, trips, spear, hall}` on arrival |
 | 21 PARTY | host | `{members: [{id, name, color, vote, trips}], choices: [{id, title, about, icon}], phase: "home" or "battle", round, left, ticking}` on every change and every 5 seconds of building time |
-| 22 SAY | guest | the same as HI without `device`, whenever something changes. A `vote` means "ready"; `hall` is `{seed, buildings, units}` when asking friends to defend it |
+| 22 SAY | guest | the same as HI without `device`, whenever something changes. A `vote` means "ready"; `hall` is `{seed, buildings, slopes, units}` when asking friends to defend it |
 
 `round` going up in phase `battle` means "sail": the host's battle is already running, so each guest sends HELLO. When the host goes, the
 relay names a new one (`owner`); that player already has the list and carries on. A battle that was running is over and counts for nobody.
