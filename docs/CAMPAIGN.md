@@ -210,6 +210,30 @@ Crags, skulls, bones, scorched rock > mother dragon circles and roars early as a
 only arrows and mage towers can hurt her; under-upgraded players are meant to lose > an egg each > build a nest at home
 (in peace) > the dragon comes to every battle and **uses no squad slot** (changed 2026-12-23). In battle it circles; the player picks where it FOOMS next.
 
+### The ten islands (proposed 2026-12-24, waiting for Dan's yes)
+
+Story: something burns islands; hunters are after it; they turn out to be egg thieves; the mother takes you for one too. Beaten, she lands, sees the eggs are safe
+and gives one to each player. She never dies.
+
+| Island | What is different | Boss | Also gives |
+|---|---|---|---|
+| 1 Smoke on the water | half-burned village, a huge shadow passes | Raider Captain | |
+| 2 Bone beach | giant skulls, rats out of them | Rat King | |
+| 3 Hunters' camp | nets hold a squad until a friend frees it | Net Master | |
+| 4 Ash forest | fire creeps from tree to tree; squads stamp it out | Ember Witch | |
+| 5 Dragon watch | mend an old tower; the mother's first flyover burns a beach | two captains | sky bows: arrow towers reach farther, hit flyers harder |
+| 6 Drake hollow | small wild drakes, only arrows and magic reach them | Storm Drake | drake-scale cloaks: squads stand fire longer |
+| 7 Dark cliffs | night and fog, only towers and torches light it | Witch Queen | |
+| 8 Egg thieves | raiders grab eggs and run for the boats | giant with the egg basket | stones around the nest on island 10 |
+| 9 Hunters' fortress | take it, then hold it; the mother burns both sides | Hunter King | |
+| 10 The crags | no houses, defend the nest | the mother dragon | an egg each |
+
+- **The mother:** shadow first; burns a strip at a time and the ground glows before; only arrows and magic reach her in the air; every squad can charge when she lands to
+  rest; wilder as she tires.
+- **The prize:** the egg rides home on the boat, hatches in the nest in the owner's color, gets a name, grows up over the next few battles.
+- Its own choice at the horn. Winning opens the next island; losing means trying the same one again. Whoever helps win the crags gets an egg.
+- Until a player has beaten it, the nest is shown nowhere, not even locked.
+
 ## Boats
 
 - You bring the boat you built. Weapons fire while circling. Tap a beach to land; until then you circle. Their towers shoot back.

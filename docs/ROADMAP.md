@@ -50,7 +50,9 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 
 1. **The dragon series.** First, so dragons can be used in everything after it (Dan, 2026-12-24). **No dragons of any kind until a player has beaten this quest:** the
    nest leaves the mage tower's upgrades until then. Ten islands at once with their own bosses, the crags and the eggs, **the mother dragon as the final boss**, the
-   nest at home with one more level, spearmen who climb on. *Decide first: the ten islands and their bosses; do players who have a nest at home keep it?*
+   nest at home with one more level, spearmen who climb on. Nests already at home go away until their
+   owner beats the quest (Dan, 2026-12-24): they turn back into the mage tower they grew from, gold returned *(suggested)*. "Make sure the Dragon Quest is pretty cool to make it a
+   good earn." *Proposed islands and bosses are in `CAMPAIGN.md`, "Dragon chain". Do not build before Dan says yes.*
 2. **Siege.** Siege engineer's island with the catapult ship as boss, siege workshop, catapult crews, trebuchet towers.
 3. **Your own boat.** Rescue the shipwright, a sailing ship with more squads, circling and landing, the boat as first tower, the rowboat if it sinks.
 4. **Mages and sheep.** Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decide first: do
