@@ -61,7 +61,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 7. **Better together.** Much later (Dan, 2026-12-24). Gifts for helpers, team gold, wooden ramps at home that upgrade to a **drawbridge** (own squads cross, raiders
    can't). *Written except the drawbridge, on branch `better-together`; not fully tested, and not part of any release.*
 
-**Bugs to check:** "no other islands in sight" while friends are playing; one three-second freeze; why pages failed to load (they retry now).
+**Bugs to check:** words on the "Defend a hall" card at the horn print over each other when the name is long (seen in a report, 2026-12-24); "no other islands in sight" while friends are playing; one three-second freeze; why pages failed to load (they retry now).
 
 **Polish, one update of its own, whenever Dan likes:** walls that bend into the cliff, taller corner towers, no brown pad under wall archers, upgrading a whole
 stretch; training ground, birds, island name, more house levels, taking down the ramps an island came with; clearer picked squad, clearer fire arrows from
