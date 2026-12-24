@@ -57,6 +57,7 @@ func _ready() -> void:
 		session.command({"c": "color", "color": index}))
 	hud.kick.connect(session.kick)
 	hud.pause.connect(func() -> void: session.command({"c": "pause"}))
+	hud.card.connect(func(id: String) -> void: session.command({"c": "card", "card": id}))
 	hud.sail_home.connect(func() -> void: finished.emit(""))
 	hud.leave.connect(func() -> void: finished.emit(""))
 	world.squad_tapped.connect(_pick_squad)
@@ -159,6 +160,9 @@ func _on_events(list: Array) -> void:
 					for p: Dictionary in _meta.players:
 						if int(p.id) == int(e.by):
 							hud.toast("%s sold your %s. You got %d supplies" % [str(p.name), str(GameData.all().buildings[e.kind].name).to_lower(), int(e.pay)])
+			"trained":
+				if int(e.by) == session.my_id:
+					hud.toast("%s! %s" % [GameData.all().training[e.card].name, GameData.all().training[e.card].blurb])
 			"hatched": hud.banner("A dragon rider joins the fight!")
 			"cleared": hud.banner("%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
 

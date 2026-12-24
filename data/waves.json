@@ -1,10 +1,14 @@
 [
-  [{"kind":"raider","count":4,"delay":0}],
-  [{"kind":"raider","count":5,"delay":0},{"kind":"raider","count":4,"delay":6}],
+  [{"kind":"raider","count":5,"delay":0}],
+  [{"kind":"raider","count":6,"delay":0},{"kind":"raider","count":4,"delay":6}],
   [{"kind":"rat","count":14,"delay":0},{"kind":"raider","count":6,"delay":6}],
-  [{"kind":"raider","count":8,"delay":0},{"kind":"witch","count":5,"delay":3},{"kind":"raider","count":7,"delay":7}],
-  [{"kind":"rat","count":29,"delay":0},{"kind":"rat","count":22,"delay":4},{"kind":"raider","count":14,"delay":9}],
-  [{"kind":"raider","count":18,"delay":0},{"kind":"witch","count":12,"delay":2},{"kind":"raider","count":16,"delay":5},{"kind":"rat","count":30,"delay":10}],
-  [{"kind":"rat","count":51,"delay":0},{"kind":"witch","count":18,"delay":4},{"kind":"rat","count":39,"delay":8},{"kind":"raider","count":24,"delay":11}],
-  [{"kind":"raider","count":35,"delay":0},{"kind":"witch","count":22,"delay":3},{"kind":"rat","count":58,"delay":8},{"kind":"raider","count":35,"delay":12},{"kind":"witch","count":19,"delay":16}]
+  [{"kind":"raider","count":9,"delay":0},{"kind":"witch","count":3,"delay":3},{"kind":"raider","count":5,"delay":8}],
+  [{"kind":"rat","count":26,"delay":0},{"kind":"raider","count":10,"delay":5},{"kind":"shield","count":4,"delay":9}],
+  [{"kind":"raider","count":14,"delay":0},{"kind":"witch","count":7,"delay":2},{"kind":"shield","count":6,"delay":5},{"kind":"brute","count":1,"delay":10}],
+  [{"kind":"rat","count":40,"delay":0},{"kind":"witch","count":8,"delay":4},{"kind":"raider","count":14,"delay":8},{"kind":"brute","count":2,"delay":12}],
+  [{"kind":"raider","count":20,"delay":0},{"kind":"shield","count":10,"delay":3},{"kind":"rat","count":30,"delay":8},{"kind":"witch","count":9,"delay":11},{"kind":"brute","count":2,"delay":14},{"kind":"captain","count":1,"delay":18}],
+  [{"kind":"raider","count":22,"delay":0},{"kind":"brute","count":4,"delay":4},{"kind":"witch","count":12,"delay":8},{"kind":"rat","count":40,"delay":12}],
+  [{"kind":"shield","count":20,"delay":0},{"kind":"witch","count":14,"delay":4},{"kind":"brute","count":5,"delay":9},{"kind":"raider","count":24,"delay":12}],
+  [{"kind":"rat","count":70,"delay":0},{"kind":"brute","count":6,"delay":5},{"kind":"witch","count":16,"delay":9},{"kind":"shield","count":18,"delay":13}],
+  [{"kind":"raider","count":36,"delay":0},{"kind":"shield","count":20,"delay":4},{"kind":"witch","count":16,"delay":8},{"kind":"brute","count":6,"delay":12},{"kind":"captain","count":2,"delay":17}]
 ]

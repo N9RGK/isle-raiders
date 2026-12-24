@@ -132,8 +132,12 @@ func _shot_material(kind: String) -> StandardMaterial3D:
 
 ## "+1" floating up where a raider fell.
 func gain(at: Vector3, pay: int) -> void:
+	words(at, "+%d" % pay)
+
+
+func words(at: Vector3, text: String) -> void:
 	var l := Label3D.new()
-	l.text = "+%d" % pay
+	l.text = text
 	l.font = load("res://assets/fonts/grenze-600.woff2")
 	l.font_size = 96
 	l.pixel_size = 0.006

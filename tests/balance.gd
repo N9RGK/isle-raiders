@@ -1,80 +1,87 @@
 extends SceneTree
 ## Plays whole games without graphics and prints how they went. Run: tools/check.sh balance
+## What we want (the family, 2026-12-23): squads led well can win without buildings; a few full towers do very well; a casual
+## player wins more often than not; doing nothing loses; scary is clearly harder than normal, with room above it.
+## Options after "--": quickplay or campaign for half of it; a style ("squads") or trip ("last") for just those.
+
+const GAMES := 8
+
 
 func _init() -> void:
-	for setup: Array in [[1, true], [1, false], [2, false], [4, false], [6, false]]:
-		var wins := 0
-		var reached := 0
-		var most := 0
-		var slowest := 0
-		var spent := 0
-		var ticks := 0
-		var stuck := 0
-		var games := 6
-		for g in games:
-			var sim := CoreSim.new(GameData.all(), 100 + g)
-			var bots: Array[TestBot] = []
-			for p: int in setup[0]:
-				sim.add_player(p, "Bot")
-				bots.append(TestBot.new(sim, p, setup[1]))
-			while sim.phase != CoreSim.WON and sim.phase != CoreSim.LOST and sim.tick < 20 * 60 * 25:
-				for b in bots:
-					b.think()
-				var t := Time.get_ticks_usec()
-				sim.step()
-				t = Time.get_ticks_usec() - t
-				slowest = maxi(slowest, t)
-				spent += t
-				ticks += 1
-				sim.take_events()
-				most = maxi(most, sim.units.size())
-			stuck += 1 if sim.phase == CoreSim.FIGHT else 0
-			wins += 1 if sim.phase == CoreSim.WON else 0
-			reached += sim.wave
-			sim.dispose()
-		print("%d player(s)%s: won %d of %d (%d stuck), average wave %.1f, minutes %.1f, most units %d, tick avg %.2f ms, worst %.1f ms" % [
-			setup[0], " doing nothing" if setup[1] else "", wins, games, stuck, reached / float(games),
-			ticks / 20.0 / 60.0 / games, most, spent / 1000.0 / ticks, slowest / 1000.0])
-	_campaign()
+	var args := OS.get_cmdline_user_args()
+	if not "campaign" in args:
+		for style: String in ["idle", "squads", "towers", "casual", ""]:
+			if _skip(args, style):
+				continue
+			for people: int in ([1] if style == "idle" else [1, 2, 4, 6]):
+				_play("quickplay", style, people, "")
+	if not "quickplay" in args:
+		for built: bool in [false, true]:
+			for choice: String in ["normal", "scary", "last", "attack"]:
+				if _skip(args, choice):
+					continue
+				for people: int in [1, 2, 4]:
+					_play("good home" if built else "new home", "casual", people, choice)
 	quit()
 
 
-## Campaign battles: at the start of a campaign, and with a well-built home.
-func _campaign() -> void:
-	for built: bool in [false, true]:
-		for choice: String in ["normal", "scary", "last", "attack"]:
-			for people: int in [1, 2, 4]:
-				var wins := 0
-				var minutes := 0.0
-				for g in 6:
-					var c := CoreCampaign.new(GameData.all())
-					c.start(200 + g)
-					if built:
-						c._gift("mine")
-						c._gift("mine")
-						c._gift("farm")
-						c._gift("farm")
-						c._learn("spear")
-						c.home.picks[1] = "spear" if g % 2 else "archer"
-						c.home.trips = 4
-						for i in 2:  # towers at home matter when the hall is attacked
-							var home := c.home_sim()
-							var spot := home._free_tile_near(int(c.home.buildings[0].tile))
-							home.dispose()
-							c.home.buildings.append({"kind": "tower", "tile": spot})
-						c.home.buildings[0].kind = "keep2"
-					var setup := c.attack_setup() if choice == "attack" else c.trip_setup(choice)
-					var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
-					var bots: Array[TestBot] = []
-					for p in people:
-						sim.add_player(p, "Bot", -1, c.perks())
-						bots.append(TestBot.new(sim, p, false))
-					while sim.phase != CoreSim.WON and sim.phase != CoreSim.LOST and sim.tick < 20 * 60 * 25:
-						for b in bots:
-							b.think()
-						sim.step()
-						sim.take_events()
-					wins += 1 if sim.phase == CoreSim.WON else 0
-					minutes += sim.tick / 1200.0 / 6
-					sim.dispose()
-				print("campaign, %s home, %s, %d player(s): won %d of 6, %.1f minutes" % ["good" if built else "new", choice, people, wins, minutes])
+func _skip(args: PackedStringArray, what: String) -> bool:
+	var wanted := Array(args).filter(func(a: String) -> bool: return not a in ["quickplay", "campaign"])
+	return not wanted.is_empty() and not what in wanted
+
+
+func _play(where: String, style: String, people: int, choice: String) -> void:
+	var wins := 0
+	var reached := 0
+	var stuck := 0
+	var minutes := 0.0
+	var slowest := 0
+	var foes := 0
+	for g in GAMES:
+		var setup := {}
+		var perks := {}
+		if choice != "":
+			var c := CoreCampaign.new(GameData.all())
+			c.start(200 + g)
+			if where == "good home":
+				_build_up(c, g)
+			setup = c.attack_setup() if choice == "attack" else c.trip_setup(choice)
+			perks = c.perks()
+		var sim := CoreSim.new(GameData.all(), int(setup.get("seed", 100 + g)), setup)
+		var bots: Array[TestBot] = []
+		for p in people:
+			sim.add_player(p, "Bot", -1, perks)
+			var b := TestBot.new(sim, p, style == "idle")
+			b.style = "" if style == "idle" else style
+			b.rng = CoreRng.new(g * 31 + p * 7 + 5)
+			bots.append(b)
+		while sim.phase != CoreSim.WON and sim.phase != CoreSim.LOST and sim.tick < 20 * 60 * 25:
+			for b in bots:
+				b.think()
+			var t := Time.get_ticks_usec()
+			sim.step()
+			slowest = maxi(slowest, Time.get_ticks_usec() - t)
+			sim.take_events()
+			foes = maxi(foes, sim.units.size())
+		stuck += 1 if sim.phase == CoreSim.FIGHT else 0
+		wins += 1 if sim.phase == CoreSim.WON else 0
+		reached += sim.wave
+		minutes += sim.tick / 1200.0 / GAMES
+		sim.dispose()
+	print("%-9s %-6s %-6s x%d: won %d of %d, wave %.1f, %.1f min%s, %d units, worst %.0f ms" % [where, choice, style if style != "" else "eager", people, wins, GAMES,
+		reached / float(GAMES), minutes, " (%d STUCK)" % stuck if stuck > 0 else "", foes, slowest / 1000.0])
+
+
+## Halfway through a campaign.
+func _build_up(c: CoreCampaign, g: int) -> void:
+	for main: String in ["mine", "mine", "farm", "farm"]:
+		c._gift(main)
+	c._learn("spear")
+	c.home.picks[1] = "spear" if g % 2 else "archer"
+	c.home.trips = 4
+	for i in 2:  # towers at home matter when the hall is attacked
+		var home := c.home_sim()
+		var spot := home._free_tile_near(int(c.home.buildings[0].tile))
+		home.dispose()
+		c.home.buildings.append({"kind": "tower", "tile": spot})
+	c.home.buildings[0].kind = "keep2"

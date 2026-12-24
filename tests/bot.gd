@@ -7,6 +7,10 @@ var sim: CoreSim
 var id: int
 var rng := CoreRng.new(5)
 var passive := false
+## How it plays. "": builds a lot and never sleeps. "squads": leads its squads well, never builds. "towers": three towers, all the way up,
+## and squads left at home. "casual": a young player, slow to notice, with a building here and there.
+var style := ""
+var _towers: Array = []
 
 
 func _init(p_sim: CoreSim, p_id: int, p_passive := false) -> void:
@@ -16,13 +20,20 @@ func _init(p_sim: CoreSim, p_id: int, p_passive := false) -> void:
 
 
 func think() -> void:
+	if not passive and not sim.players[id].offer.is_empty() and sim.tick % 60 == 0:
+		var hand: Array = sim.players[id].offer
+		sim.apply(id, {"c": "card", "card": hand[rng.below(hand.size())]})
 	if sim.phase == CoreSim.PREP or (sim.phase == CoreSim.LULL and sim.lull_left < 8.0):
 		_spend()
-		sim.apply(id, {"c": "claim", "tile": sim.buildings.keys()[id % sim.buildings.size()]})
 		sim.apply(id, {"c": "next_wave"})
 	if passive or sim.tick % 20 != 0:
 		return
 	_spend()
+	if style == "towers" or (style == "casual" and rng.below(4) > 0):
+		return
+	if style == "squads":
+		_lead()
+		return
 	for s in sim.squads:
 		if s.owner != id or s.members.is_empty():
 			continue
@@ -47,6 +58,66 @@ func think() -> void:
 						sim.apply(id, {"c": "move", "squad": s.id, "tile": sim.island.step_tile(t, dir)})
 
 
+## What a good player does: every squad takes a different threat, nearest to the houses first, stands between it and the house,
+## and goes home to refill when it is thin. Archers keep two steps behind.
+func _lead() -> void:
+	var n := sim.island.size
+	var homes: Array = sim.buildings.keys().filter(func(t: int) -> bool: return sim.buildings[t].spec.family == "house")
+	if homes.is_empty():
+		return
+	var threats := {}  # tile -> how far from the nearest house
+	for b in sim.boats:
+		if not b.landed:
+			threats[b.tile] = 0
+	for u in sim.units:
+		if not u.home:
+			threats[sim.island.tile_at(u.x, u.y)] = 0
+	for t: int in threats:
+		var near := 99
+		for h: int in homes:
+			near = mini(near, absi(t % n - h % n) + absi(t / n - h / n))
+		threats[t] = near
+	var order: Array = threats.keys()
+	order.sort_custom(func(a: int, b: int) -> bool: return threats[a] < threats[b])
+	var taken: Array = []
+	var turn := 0
+	for s in sim.squads:
+		if s.members.is_empty():
+			continue
+		turn += 1
+		if s.owner != id:
+			continue
+		var thin := s.members.size() * 2 < sim.squad_size(s)
+		if order.is_empty() or thin:
+			if s.members.size() < sim.squad_size(s):
+				var refuge: int = homes[turn % homes.size()]
+				for dir in 4:
+					if sim.apply(id, {"c": "move", "squad": s.id, "tile": sim.island.step_tile(refuge, dir)}) == "":
+						break
+			continue
+		var spread: Array = []
+		for t: int in order:
+			if spread.all(func(o: int) -> bool: return absi(t % n - o % n) + absi(t / n - o / n) > 3):
+				spread.append(t)
+		var foe: int = spread[(turn - 1) / 2 % spread.size()]
+		var back := 2.4 if s.kind == "archer" else 0.8
+		var best := -1
+		var best_score := 999.0
+		for t in sim.island.level.size():
+			if sim.can_stand(t) and not t in taken:
+				var gap := Vector2(t % n - foe % n, t / n - foe / n).length()
+				var home := 99.0
+				for h: int in homes:
+					home = minf(home, Vector2(t % n - h % n, t / n - h / n).length())
+				var score := absf(gap - back) * 1.5 + home * 0.5 - sim.island.level[t] * (0.8 if s.kind == "archer" else 0.0)
+				if score < best_score:
+					best_score = score
+					best = t
+		taken.append(best)
+		if best != s.tile:
+			sim.apply(id, {"c": "move", "squad": s.id, "tile": best})
+
+
 func _danger() -> int:
 	for b in sim.boats:
 		if not b.landed and b.t > 0.2:
@@ -59,6 +130,34 @@ func _danger() -> int:
 
 func _spend() -> void:
 	if passive:
+		return
+	if style != "":
+		if sim.wave >= 2 and style != "towers":
+			sim.apply(id, {"c": "recruit"})
+		for s in sim.squads_of(id):
+			if s.members.size() < 3 and (style != "casual" or rng.below(5) == 0):
+				sim.apply(id, {"c": "reinforce", "squad": s.id})
+	if style == "squads":
+		sim.apply(id, {"c": "gear", "item": sim.gear_specs.keys()[rng.below(sim.gear_specs.size())]})
+		return
+	if style == "towers" or style == "casual":
+		if style == "casual" and rng.below(6) > 0:
+			return
+		_towers = _towers.filter(func(t: int) -> bool: return sim.buildings.has(t))
+		var share := maxi(1, ceili(3.0 / sim.players.size())) + (1 if style == "casual" else 0)
+		if _towers.size() < share:
+			for tries in 40:
+				var t := rng.below(sim.island.level.size())
+				if sim._beside(t, func(k: String) -> bool: return sim.building_specs[k].family == "house") and sim.apply(id, {"c": "build", "kind": "tower", "tile": t}) == "":
+					_towers.append(t)
+					return
+		elif not _towers.is_empty():
+			var t: int = _towers[rng.below(_towers.size())]
+			var next: Array = sim.buildings[t].spec.upgrades
+			if sim.buildings[t].hp < sim.buildings[t].max_hp * 0.6:
+				sim.apply(id, {"c": "repair", "tile": t})
+			elif not next.is_empty():
+				sim.apply(id, {"c": "upgrade", "tile": t, "kind": next[rng.below(next.size())]})
 		return
 	if sim.relic == "shore" and sim.phase == CoreSim.LULL and not sim.squads_of(id).is_empty():
 		sim.apply(id, {"c": "move", "squad": sim.squads_of(id)[0].id, "tile": sim.relic_tile})

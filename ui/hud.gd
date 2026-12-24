@@ -18,6 +18,7 @@ signal train(squad_id: int)
 signal dismount(squad_id: int)
 signal leave
 signal sail_home
+signal card(id: String)
 signal color(index: int)
 signal pause
 signal kick(id: int)
@@ -42,6 +43,11 @@ var _kicking := -1  # the friend whose name the host tapped
 var _pause: Button
 var _paused := PanelContainer.new()
 var _paused_text := UiKit.label("", 22)
+var _deal := PanelContainer.new()  # three upgrade cards
+var _deal_row := HBoxContainer.new()
+var _deal_open: Button
+var _deal_shown := []
+var _deal_later := false
 var _had := -1  # supplies shown last time
 var _room := UiKit.label("", 20)
 var _squads := HBoxContainer.new()
@@ -58,6 +64,7 @@ var _end_again: Button
 var _end_home: Button
 var _end_leave: Button
 var _my_id := 0
+var _my_color := 0
 var _hosting := false
 var _cards := {}
 var _hint_until := 0.0
@@ -83,6 +90,7 @@ func _ready() -> void:
 	_make_bottom()
 	_make_banner()
 	_make_paused()
+	_make_deal()
 	_make_end()
 
 
@@ -259,6 +267,47 @@ func _make_paused() -> void:
 	_center(_paused, Control.PRESET_TOP_WIDE, 90, 290)
 
 
+func _make_deal() -> void:
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 8)
+	var title := UiKit.label("Pick one for your squads!", 30)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(title)
+	_deal_row.add_theme_constant_override("separation", 12)
+	stack.add_child(_deal_row)
+	stack.add_child(UiKit.button("Later", func() -> void:
+		_deal_later = true
+		_deal.visible = false
+		_deal_open.visible = true))
+	_deal.add_child(stack)
+	_deal.visible = false
+	_center(_deal, Control.PRESET_FULL_RECT, 0, -60)
+	_deal_open = UiKit.button("Pick an upgrade!", func() -> void:
+		_deal_later = false
+		_deal.visible = true
+		_deal_open.visible = false)
+	for state: String in ["normal", "hover", "pressed"]:
+		_deal_open.add_theme_stylebox_override(state, UiKit._box(Palette.GOLD, 12, 18, 10))
+	_deal_open.visible = false
+	_center(_deal_open, Control.PRESET_TOP_WIDE, 92, 150)
+
+
+func _show_deal(offer: Array, phase: String) -> void:
+	if offer != _deal_shown:
+		_deal_shown = offer.duplicate()
+		_deal_later = false
+		for c in _deal_row.get_children():
+			c.queue_free()
+		for id: String in offer:
+			var spec: Dictionary = GameData.all().training[id]
+			_deal_row.add_child(UiKit.picture_card(_portrait(str(spec.icon), _my_color), str(spec.name), str(spec.blurb), func() -> void: card.emit(id), 224))
+	var on := not offer.is_empty() and not phase in ["won", "lost"]
+	if phase == "fight":  # never in the way of a fight
+		_deal_later = true
+	_deal.visible = on and not _deal_later and not _paused.visible
+	_deal_open.visible = on and _deal_later
+
+
 func _make_end() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 12)
@@ -325,6 +374,8 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 		if int(p.id) == _my_id:
 			color = int(p.color)
 			_count_supplies(int(p.supplies))
+			_my_color = color
+			_show_deal(p.offer, phase)
 			_relic.visible = int(p.hearts) > 0
 			_recruit.disabled = int(p.supplies) < int(GameData.all().rules.recruit_cost)
 			for kind: String in _tools:
@@ -503,7 +554,7 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 		if s.kind == "dragon":
 			card.text = "Fallen" if int(s.count) == 0 else ("Dragon  %d" % int(s.wait) if int(s.wait) > 0 else "FOOM ready")
 		else:
-			card.text = "%s  %d" % [GameData.all().units[s.kind].name, int(s.count)] if int(s.count) > 0 else "Fallen"
+			card.text = "%s  %d%s" % [GameData.all().units[s.kind].name, int(s.count), "\nLevel %d" % int(s.level) if int(s.level) > 1 else ""] if int(s.count) > 0 else "Fallen"
 		var look := UiKit.color_card(Palette.player(tint), id == selected)
 		for state: String in ["normal", "hover", "pressed"]:
 			card.add_theme_stylebox_override(state, look)

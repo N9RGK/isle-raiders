@@ -19,7 +19,7 @@ var _ring: MeshInstance3D
 var _flags := {}
 var _relic: Node3D
 var _house_flags := {}
-var _dragon_bars := {}
+var _big_bars := {}
 var _chosen: MeshInstance3D
 var _reach: MeshInstance3D
 var _my_id := 0
@@ -199,6 +199,10 @@ func show_events(list: Array) -> void:
 			"boom":
 				effects.boom(Vector3(e.x, terrain.ground(e.x, e.y), e.y))
 				rig.shake(0.12)
+			"level":
+				var up := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
+				effects.puff(up + Vector3(0, 0.3, 0), Palette.GOLD, 10, 0.12)
+				effects.words(up, "Level %d!" % int(e.n))
 			"loot":
 				effects.gain(Vector3(e.x, terrain.ground(e.x, e.y), e.y), int(e.pay))
 			"built":
@@ -570,7 +574,7 @@ func _process(delta: float) -> void:
 	if _smoke_wait <= 0.0:
 		_smoke_wait = 0.3
 	_update_flags(now)
-	_update_dragon_bars()
+	_update_big_bars()
 	for f: Node3D in _house_flags.values():
 		f.rotation.y = rig.yaw + sin(now * 2.4 + f.position.x) * 0.16
 
@@ -588,15 +592,16 @@ func _gate_open(at: Vector3) -> bool:
 # ---------------------------------------------------------------- squads: flags and selection
 
 ## Dragons show their health, so nobody is surprised when witches bring one down.
-func _update_dragon_bars() -> void:
-	for id: int in _dragon_bars.keys():
+func _update_big_bars() -> void:
+	for id: int in _big_bars.keys():
 		if not units.looks.has(id):
-			_dragon_bars[id].queue_free()
-			_dragon_bars.erase(id)
+			_big_bars[id].queue_free()
+			_big_bars.erase(id)
 	for look: UnitsView.Look in units.looks.values():
-		if not units._flies[look.kind]:
+		var big := float(GameData.all().units[GameData.all().units.keys()[look.kind]].get("big", 0.75 if units._flies[look.kind] else 0.0))
+		if big == 0.0:
 			continue
-		if not _dragon_bars.has(look.id):
+		if not _big_bars.has(look.id):
 			var bar := MeshInstance3D.new()
 			var q := QuadMesh.new()
 			q.size = Vector2(1.0, 0.13)
@@ -606,9 +611,9 @@ func _update_dragon_bars() -> void:
 			bar.material_override = mat
 			bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(bar)
-			_dragon_bars[look.id] = bar
-		var node: MeshInstance3D = _dragon_bars[look.id]
-		node.position = look.at + Vector3(0, 0.75, 0)
+			_big_bars[look.id] = bar
+		var node: MeshInstance3D = _big_bars[look.id]
+		node.position = look.at + Vector3(0, big, 0)
 		node.material_override.set_shader_parameter("fill", look.hp)
 		node.material_override.set_shader_parameter("tone", Palette.LEAF_LIGHT if look.hp > 0.5 else (Palette.GOLD if look.hp > 0.25 else Palette.PLAYERS[0]))
 

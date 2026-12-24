@@ -88,6 +88,30 @@ func _ready() -> void:
 	stack.add_child(_online)
 	# So a family can check at a glance that everyone is on the same one.
 	stack.add_child(UiKit.label("Version %s" % Meetpoint._config().release, 17, Color(Palette.INK, 0.65)))
+	_join_linked_game.call_deferred()
+
+
+## The site's lobby and shared links open a game by its code: /play/isle-raiders/#KQ7M2X
+## Only the first menu follows the link, so leaving that game does not lead straight back in.
+static var _link_followed := false
+
+
+static func _linked_code() -> String:
+	if _link_followed or not OS.has_feature("web"):
+		return ""
+	_link_followed = true
+	var loc := JavaScriptBridge.get_interface("location")
+	var code := str(loc.hash).trim_prefix("#").to_upper() if loc != null else ""
+	return code if RegEx.create_from_string("^[A-Z0-9]{6}$").search(code) != null else ""
+
+
+func _join_linked_game() -> void:
+	var code := _linked_code()
+	if code == "":
+		return
+	_open_online()
+	_status.text = "Joining the game..."
+	_net.opened.connect(func() -> void: _join(code), CONNECT_DEFERRED)
 
 
 func say(text: String) -> void:

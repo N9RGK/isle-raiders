@@ -68,11 +68,20 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 
 - **It needs risk.** You grow stronger, but the late waves can still beat you, dragons are only in reach of witches when they
   swoop, mending in a fight costs double, and calling a wave early pays extra.
-- **Your own house.** The kids kept saying "my house". Each player flags one, and friends may share the same one. Save it for
-  half again the score. If it falls, **everyone else** loses half of theirs, and its owner loses only the bonus (changed
-  2026-12-23, so friends guard each other). Halving happens once, however many fall. With nobody else to pay (playing
-  alone, or everyone in one house) the owners pay. A house nobody flagged costs no one.
-- Score: 100 a wave, 50 more if every house stands.
+- **Houses belong to everyone** (2026-12-23). "My house" made people guard only their own, and a penalty for a friend's lost house made
+  them resentful. So no penalties: every house still standing after a wave pays every player and scores for every player. A flag on a
+  house is only for fun. Do not bring back rewards or penalties tied to one player's house.
+- **Mostly automatic** (2026-12-23). Small kids play too, and the older ones must enjoy having them along. Every cool thing works by itself
+  and can be steered by those who want to: dragons pick their own FOOM after a moment, a forgotten upgrade card is taken for you,
+  guards chase down witches and return to their post.
+- **Squads can carry a battle** (2026-12-23: "it feels like you have to pack the entire island"). Squads level up from beating raiders and
+  surviving waves; after every wave each player picks one of three cards. A few fully upgraded towers do very well. The measure is
+  `tools/check.sh balance`: squads led well win without buildings, three full towers win, a casual player wins more often than not, doing
+  nothing usually loses, and scary and last battles are clearly harder than normal ones. The eager bot always winning is fine.
+- **Room above normal:** quickplay and normal trips are comfortable so that scary trips, the last battle and quests can be harder.
+- **Bigger islands:** 17 tiles, home 21, with a second hill, four houses, and a slight taste for houses on high ground.
+- **Pictures first:** anything a player picks shows a big picture (`UiKit.picture_card`).
+- Score: 100 a wave, and 25 for every house standing.
 - Anyone can sell any building for half its cost (changed 2026-12-23). The supplies go to its builder. Houses can't be sold.
 - **Kick:** the host can take a player out for 15 minutes (`kick_minutes`). Their squads stay for anyone to lead.
 - Gear is shared. Bows help all archers, arrow and crossbow towers; magic helps all mage, crystal and dragon towers and FOOMs.

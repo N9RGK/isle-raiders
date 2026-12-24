@@ -72,9 +72,9 @@ static func button(text: String, pressed: Callable, main := false) -> Button:
 
 
 ## A choice with a big picture, so nobody has to read to know what it is.
-static func picture_card(picture: Texture2D, title: String, about: String, picked: Callable) -> Button:
+static func picture_card(picture: Texture2D, title: String, about: String, picked: Callable, tall := 236) -> Button:
 	var b := button("", picked)
-	b.custom_minimum_size = Vector2(186, 236)
+	b.custom_minimum_size = Vector2(186, tall)
 	for state: String in ["normal", "hover", "pressed"]:
 		var box := _box(Color.WHITE if state == "normal" else Color("fff3d6"), 16, 8, 8)
 		box.set_border_width_all(4)
@@ -84,7 +84,7 @@ static func picture_card(picture: Texture2D, title: String, about: String, picke
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 	stack.add_theme_constant_override("separation", 0)
-	stack.add_child(big_picture(picture, 128))
+	stack.add_child(big_picture(picture, tall - 108))
 	for words: Array in [[title, 24], [about, 17]]:
 		var l := label(words[0], words[1])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -91,6 +91,7 @@ func on_events(list: Array) -> void:
 			"repaired", "sold", "claimed": play("build", -9.0)
 			"sheltered": play("build", -9.0)
 			"relic", "found": play("win", -9.0)
+			"level": play("win", -14.0, 0.6)
 			"loot": play("build", -12.0, 0.1)
 			"beam": play("beam", -15.0, 0.17)
 			"boom": play("boom", -4.0)

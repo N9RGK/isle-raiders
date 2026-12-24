@@ -12,15 +12,24 @@ nest and rider (placeholder), stronghold, repairs.
 
 **Done, 0.5:** own houses and score, selling, early wave bonus, magic gear, gear for towers, dragon's small fooms, more risk.
 
-**Soon:** shoot at ships before they land, to pick off the crew.
+**Done, 0.5.2 to 0.5.4:** shared forge gear, supplies for kills, colors, pause, healing houses, problem reports, anyone may sell,
+kick for 15 minutes.
 
-**Next** (order suggested, not yet agreed; design in `CAMPAIGN.md`)
+**Done, 0.6:** the smallest campaign (home island that saves, hall, mine, farm, cottages, horns, village with spearmen, ten trips,
+one keepsake forever), bigger islands, houses that pay everyone, squad levels and upgrade cards, sturdier walls and towers, shield
+raiders, brutes and captains, self-FOOMing dragons, Join links for the site's lobby.
 
-1. *(done in 0.3)* Walls, gatehouses, growing squads.
-2. Smallest campaign: a home island that saves, mine, farm, expedition horn, one island (the village that teaches spearmen).
-3. The main hall, whose upgrades draw an attack, and the help horn.
-4. Mage college, sheep island, siege smith; the unit picker grows with them.
-5. Boats: circling, landing, storming the raider camp.
-6. Dragon chain, then heroes and the other scary islands.
+**Next** (design in `CAMPAIGN.md`)
 
-Alongside: publish on games.julicher.net, host handover, rejoining with your own squads, an easy setting, the art upgrade.
+1. Shoot at ships before they land.
+2. **Map editor** (one of the kids loves these; agreed 2026-12-23): paint land, heights, ramps, houses and a villager squad; check
+   that it can be played; "Play it now"; a name and a code to share; saved islands join a family pool the horn can pick from, with
+   the maker's name shown on landing. `CoreIsland.to_dict` already holds everything. Reshaping the home island comes later, for gold.
+3. The first big upgrades with their own islands and quests; then the rest of the list.
+4. Boats: circling, landing, storming the raider camp.
+5. Dragon chain, heroes, the other scary islands.
+
+Alongside: the art upgrade, seasons, and **the site's networking library** (step 2 of `docs/porting.md` in julicher-games): games
+would survive the host leaving. It needs players keyed by a lasting id, a full saved state of `CoreSim` (today `CoreCodec` packs only
+what is seen), the library loaded from `tools/shell.html` through `JavaScriptBridge.get_interface`, and a copy of it served by
+`tools/play.mjs`. Step 1 (Join links and room facts) is done.

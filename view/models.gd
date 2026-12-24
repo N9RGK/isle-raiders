@@ -45,6 +45,9 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"star_tower": _star_tower(k)
 			"forge": _forge(k)
 			"witch": _witch(k)
+			"shield": _shield_raider(k)
+			"brute": _brute(k, 1.0)
+			"captain": _brute(k, 1.5)
 			"thrower": _thrower(k)
 			"crossbow": _crossbow(k, Vector3.ZERO, 0.0, 1.8)
 			"small_crossbow": _crossbow(k, Vector3.ZERO, 0.0, 1.3)
@@ -66,6 +69,7 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"cottage": _cottage(k)
 			"star_heart": _star_heart(k)
 			"chest": _chest(k)
+			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends": _picture(k, parts[0])
 			"boat": _boat(k)
 			"tree": _tree(k)
 			"bush": _bush(k)
@@ -197,6 +201,57 @@ static func _star_heart(k: MeshKit) -> void:
 		k.ball(0.022, side * cos(a) * 0.25 + Vector3(0, 0.25 + sin(a) * 0.22, 0), Palette.CRYSTAL, Vector3.ONE, 6)
 
 
+## Big plain pictures for the upgrade cards, square to the picture's camera (which looks along -1, 0, -1).
+static func _picture(k: MeshKit, what: String) -> void:
+	var turn := PI / 4.0
+	match what:
+		"pic_sword":
+			k.box(Vector3(0.055, 0.34, 0.02), Vector3(0, 0.31, 0), Palette.STEEL, Vector3(0, turn, 0.0))
+			k.cone(0.03, 0.0, 0.06, Vector3(0, 0.505, 0), Palette.STEEL, 4, Vector3(0, 0, 0))
+			k.box(Vector3(0.2, 0.035, 0.05), Vector3(0, 0.14, 0), Palette.GOLD, Vector3(0, turn, 0))
+			k.cone(0.02, 0.02, 0.11, Vector3(0, 0.07, 0), Palette.WOOD_DARK, 8)
+			k.ball(0.032, Vector3(0, 0.01, 0), Palette.GOLD)
+		"pic_axe":
+			k.cone(0.018, 0.018, 0.5, Vector3(0, 0.25, 0), Palette.WOOD, 8)
+			for way: float in [-1.0, 1.0]:
+				k.cone(0.13, 0.03, 0.15, Vector3(0.7071, 0, -0.7071) * 0.09 * way + Vector3(0, 0.39, 0), Palette.STEEL, 4, Vector3(0, turn, PI / 2.0 * way))
+			k.ball(0.03, Vector3(0, 0.51, 0), Palette.GOLD)
+		"pic_shield":
+			var out := Vector3(0.7071, 0, 0.7071)
+			var face := Basis(Quaternion(Vector3.UP, out)).get_euler()
+			k.cone(0.23, 0.23, 0.04, Vector3(0, 0.25, 0), Palette.WOOD_DARK, 20, face)
+			k.cone(0.2, 0.2, 0.05, out * 0.01 + Vector3(0, 0.25, 0), MeshKit.TINT, 20, face)
+			k.cone(0.085, 0.05, 0.06, out * 0.05 + Vector3(0, 0.25, 0), Palette.GOLD, 14, face)
+		"pic_boots":
+			for way: float in [-1.0, 1.0]:
+				var at := Vector3(0.7071, 0, -0.7071) * 0.11 * way
+				k.cone(0.07, 0.085, 0.24, at + Vector3(0, 0.2, 0), Palette.WOOD, 10)
+				k.box(Vector3(0.2, 0.1, 0.13), at + Vector3(0.05, 0.05, 0.05), Palette.WOOD, Vector3(0, -turn, 0))
+				k.cone(0.092, 0.092, 0.05, at + Vector3(0, 0.33, 0), Palette.PAPER, 10)
+				for i in 3:  # little wings
+					k.ball(0.05 - i * 0.008, at * 1.0 + Vector3(0.7071, 0, -0.7071) * way * (0.1 + i * 0.035) + Vector3(0, 0.22 + i * 0.05, 0), Color.WHITE, Vector3(0.6, 1.2, 0.6), 8)
+		"pic_fire":
+			k.cone(0.014, 0.014, 0.44, Vector3(0, 0.24, 0), Palette.WOOD, 6, Vector3(0, 0, 0.0))
+			k.ball(0.13, Vector3(0, 0.36, 0), Palette.EMBER, Vector3(1, 1.15, 1), 12)
+			k.cone(0.115, 0.0, 0.2, Vector3(0, 0.49, 0), Palette.EMBER, 10)
+			k.ball(0.075, Vector3(0.06, 0.34, 0.06), Palette.GOLD, Vector3(1, 1.3, 1), 10)
+			for i in 3:
+				k.box(Vector3(0.1, 0.05, 0.012), Vector3(0, 0.03 + i * 0.035, 0), Palette.PAPER, Vector3(0, turn, 0))
+		"pic_horn":
+			for i in 11:
+				var f := i / 10.0
+				var a := f * 2.3 + 0.25
+				k.ball(0.028 + f * 0.062, Vector3(0.7071, 0, -0.7071) * cos(a) * -0.2 + Vector3(0, 0.33 - sin(a) * 0.17, 0), Palette.GOLD if i in [3, 7, 10] else Palette.PAPER, Vector3.ONE, 10)
+			for i in 3:
+				k.ball(0.028, Vector3(0.7071, 0, -0.7071) * (0.18 + i * 0.03) + Vector3(0, 0.36 + i * 0.05, 0), Palette.LEAF_LIGHT, Vector3.ONE, 8)
+		"pic_friends":
+			for i in 3:
+				var at := Vector3(0.7071, 0, -0.7071) * (i - 1) * 0.16 + Vector3(0.7071, 0, 0.7071) * (0.08 if i == 1 else 0.0)
+				k.cone(0.09, 0.045, 0.24, at + Vector3(0, 0.12, 0), MeshKit.TINT, 10)
+				k.ball(0.065, at + Vector3(0, 0.3, 0), Palette.SKIN, Vector3.ONE, 10)
+				k.cone(0.075, 0.03, 0.07, at + Vector3(0, 0.355, 0), Palette.STEEL, 10)
+
+
 static func _chest(k: MeshKit) -> void:
 	k.box(Vector3(0.26, 0.17, 0.4), Vector3(0, 0.085, 0), Palette.WOOD)
 	k.cone(0.13, 0.13, 0.4, Vector3(-0.12, 0.27, 0), Palette.WOOD, 10, Vector3(PI / 2, 0, 0))
@@ -232,6 +287,36 @@ static func _raider(k: MeshKit) -> void:
 	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.1), Palette.FOE)
 	k.box(Vector3(0.18, 0.02, 0.02), Vector3(0.1, 0.17, 0.1), Palette.WOOD)
 	k.box(Vector3(0.05, 0.1, 0.014), Vector3(0.18, 0.19, 0.1), Palette.FOE_GLOW)
+
+
+## A raider behind a big door of a shield: arrows mostly bounce off.
+static func _shield_raider(k: MeshKit) -> void:
+	_raider(k)
+	k.part(4, 0.25).box(Vector3(0.03, 0.3, 0.24), Vector3(0.13, 0.2, -0.02), Palette.WOOD_DARK)
+	k.box(Vector3(0.034, 0.04, 0.25), Vector3(0.131, 0.28, -0.02), Palette.STEEL)
+	k.box(Vector3(0.034, 0.04, 0.25), Vector3(0.131, 0.12, -0.02), Palette.STEEL)
+	k.ball(0.035, Vector3(0.15, 0.2, -0.02), Palette.FOE_GLOW)
+
+
+## Twice the size of anyone else, with a tree trunk for a club. The captain is bigger still, horned and crowned.
+static func _brute(k: MeshKit, s: float) -> void:
+	for side: float in [1.0, -1.0]:
+		k.part(1 if side > 0 else 2, 0.22 * s).box(Vector3(0.13, 0.22, 0.12) * s, Vector3(0, 0.11, 0.09 * side) * s, Palette.INK)
+	k.part(0).ball(0.23 * s, Vector3(0, 0.42, 0) * s, Palette.FOE.lightened(0.14), Vector3(0.95, 1.05, 1.15), 9)
+	k.cone(0.2 * s, 0.13 * s, 0.14 * s, Vector3(0, 0.27, 0) * s, Palette.WOOD_DARK, 9)
+	k.ball(0.12 * s, Vector3(0.07, 0.68, 0) * s, Palette.FOE_MASK, Vector3(0.85, 1.05, 0.95), 9)
+	k.cone(0.15 * s, 0.05 * s, 0.17 * s, Vector3(0.0, 0.75, 0) * s, Palette.FOE.lightened(0.14), 8, Vector3(0, 0, 0.2))
+	for z: float in [0.045, -0.045]:
+		k.box(Vector3(0.02, 0.03, 0.035) * s, Vector3(0.165, 0.69, z) * s, Palette.FOE_GLOW)
+		k.cone(0.03 * s, 0.0, (0.14 if s < 1.2 else 0.24) * s, Vector3(0.02, 0.86, z * 2.6) * s, Palette.CHALK, 6, Vector3(signf(z) * 0.55, 0, 0))
+	if s > 1.2:
+		k.cone(0.26 * s, 0.17 * s, 0.4 * s, Vector3(-0.09, 0.38, 0) * s, Palette.PLAYERS[0].darkened(0.35), 9)
+		k.cone(0.1 * s, 0.12 * s, 0.05 * s, Vector3(0.0, 0.83, 0) * s, Palette.GOLD, 8)
+	k.part(4, 0.52 * s).cone(0.06 * s, 0.075 * s, 0.32 * s, Vector3(0.03, 0.37, -0.27) * s, Palette.FOE.lightened(0.14), 7)
+	k.part(3, 0.52 * s).cone(0.06 * s, 0.075 * s, 0.32 * s, Vector3(0.03, 0.37, 0.27) * s, Palette.FOE.lightened(0.14), 7)
+	k.cone(0.035 * s, 0.085 * s, 0.6 * s, Vector3(0.27, 0.27, 0.27) * s, Palette.WOOD, 7, Vector3(0, 0, -PI / 2 + 0.25))
+	for i in 4:
+		k.cone(0.025 * s, 0.0, 0.08 * s, Vector3(0.42 + (i % 2) * 0.08, 0.37 if i < 2 else 0.26, 0.27) * s, Palette.STEEL, 5, Vector3(0, 0, 0.0 if i < 2 else PI))
 
 
 ## Throws green hexes from a distance. Tall crooked hat, lantern staff.

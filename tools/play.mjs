@@ -140,6 +140,8 @@ wss.on('connection', (ws, req) => {
     } else if (m?.t === 'kick') {
       const out = ws.room && ws.room.host === ws.id && Number(m.id) !== ws.id && ws.room.peers.get(Number(m.id));
       if (out) { leave(out); say(out, { t: 'closed', why: 'kicked' }); }
+    } else if (m?.t === 'info') {
+      if (ws.room && ws.room.host === ws.id) ws.room.info = small(m.info);
     } else if (m?.t === 'ping') {
       say(ws, { t: 'pong', ts: m.ts });
     } else {

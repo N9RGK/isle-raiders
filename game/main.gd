@@ -37,7 +37,10 @@ func _show_menu(note: String) -> void:
 		m.add_child(net)
 		m.session.host_online(net, player_name))
 	menu.join.connect(func(net: Meetpoint, code: String, player_name: String) -> void:
-		var m := _start()
+		# A code can lead to a friend's expedition too, so bring what your campaign gives you.
+		if _campaign == null:
+			_campaign = Save.load_campaign()
+		var m := _start_trip(_show_menu) if _campaign.begun() else _start()
 		m.add_child(net)
 		m.session.join_online(net, code, player_name))
 	if note != "":
@@ -74,8 +77,8 @@ func _show_home(note: String) -> void:
 	_swap(home)
 
 
-func _start_trip() -> MatchScreen:
-	var m := _start(_show_home)
+func _start_trip(after := _show_home) -> MatchScreen:
+	var m := _start(after)
 	m.session.perks = _campaign.perks()
 	m.trip_over.connect(func(trip: Dictionary, facts: Dictionary, said: Array[Dictionary]) -> void:
 		said.append_array(_campaign.finish(trip, facts))

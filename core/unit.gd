@@ -15,6 +15,7 @@ var max_hp: float
 var facing := 0.0
 var wait := 0.0
 var target: CoreUnit = null
+var chase: CoreUnit = null  # a witch throwing from out of reach, worth leaving the line for
 var moving := false
 var fighting := false
 var dead := false

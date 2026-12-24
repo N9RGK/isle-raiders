@@ -27,7 +27,7 @@ cat > "$SITE/games/isle-raiders/game.json" <<J
     "size": $SIZE,
     "sha256": "$SUM"
   },
-  "network": { "app": "isle-raiders", "versions": ["$PROTOCOL"] }
+  "network": { "app": "isle-raiders", "versions": ["$PROTOCOL"], "joinLink": true }
 }
 J
 echo "Entry for $VERSION written. Check it: cd $SITE && node tools/validate.mjs games/isle-raiders --fetch"

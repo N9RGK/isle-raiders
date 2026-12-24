@@ -32,6 +32,7 @@ var _net: Meetpoint
 var _host_id := 0
 var _devices := {}  # host only: player id -> the id of their browser, to know them again after a kick
 var _over := false
+var _told := {}  # the room facts the relay has now
 var _has_island := false  # a guest ignores everything until the island itself has arrived
 var _clock := 0.0
 var _sent_meta := -1
@@ -52,8 +53,17 @@ func host_online(net: Meetpoint, player_name: String) -> void:
 	_net.hosted.connect(func(code: String) -> void:
 		room_ready.emit(code)
 		new_island())
-	var info := {} if trip.is_empty() else {"horn": trip.trip.kind, "title": trip.trip.title, "danger": trip.trip.danger, "by": player_name}
-	_net.host_room(player_name + "'s islands", int(GameData.all().rules.max_players), info)
+	_told = _room_facts()
+	_net.host_room(player_name + "'s islands", int(GameData.all().rules.max_players), _told)
+
+
+## What the lists show about this room: the first three for the site's lobby of all games, the rest for our own campaign.
+func _room_facts() -> Dictionary:
+	var here := sim.players.size() if sim != null else 1
+	var info := {"isPlaying": sim != null and sim.phase != CoreSim.PREP, "freeSeats": maxi(0, int(GameData.all().rules.max_players) - here), "canWatch": false}
+	if not trip.is_empty():
+		info.merge({"horn": trip.trip.kind, "title": trip.trip.title, "danger": trip.trip.danger, "by": my_name})
+	return info
 
 
 func join_online(net: Meetpoint, code: String, player_name: String) -> void:
@@ -184,6 +194,9 @@ func _publish() -> void:
 		var facts := sim.meta()
 		meta_changed.emit(facts)
 		_send(Meetpoint.EVERYONE, Msg.META, facts)
+		if _net != null and _room_facts() != _told:
+			_told = _room_facts()
+			_net.describe(_told)
 	var packed := CoreCodec.pack(sim)
 	snapshot.emit(CoreCodec.unpack(packed))  # the host sees exactly what guests see
 	_send_bytes(Meetpoint.EVERYONE, Msg.SNAP, packed)

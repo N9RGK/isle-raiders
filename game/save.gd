@@ -6,10 +6,22 @@ extends RefCounted
 const HOME := "user://campaign.json"
 const FOREVER := "user://keepsakes.json"
 const MARK := "ISLE1-"
+const SHELF := "isle-raiders-campaign"
+
+
+## Browsers write our files a moment after we ask, so closing the tab right after a change could lose it. localStorage
+## is written at once, so on the web it is the copy we trust first. Null elsewhere.
+static func _shelf() -> JavaScriptObject:
+	return JavaScriptBridge.get_interface("localStorage") if OS.has_feature("web") else null
 
 
 static func load_campaign() -> CoreCampaign:
 	var c := CoreCampaign.new(GameData.all())
+	var shelf := _shelf()
+	if shelf != null:
+		var json := JSON.new()
+		if json.parse(str(shelf.getItem(SHELF))) == OK and json.data is Dictionary and c.from_dict(json.data):
+			return c
 	var forever := _read(FOREVER)
 	if forever.is_empty():
 		forever = _read(FOREVER + ".bak")
@@ -24,6 +36,9 @@ static func load_campaign() -> CoreCampaign:
 
 
 static func store(c: CoreCampaign) -> void:
+	var shelf := _shelf()
+	if shelf != null:
+		shelf.setItem(SHELF, JSON.stringify(c.to_dict()))
 	_write(FOREVER, c.forever)
 	_write(HOME, c.home)
 

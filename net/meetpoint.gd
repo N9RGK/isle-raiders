@@ -75,6 +75,11 @@ func join_code(code: String, player_name: String) -> void:
 	_control({"t": "join", "code": code.strip_edges().to_upper(), "name": player_name})
 
 
+## Host only: new facts about the room for the lists. The site's lobby of all games reads isPlaying, freeSeats and canWatch.
+func describe(info: Dictionary) -> void:
+	_control({"t": "info", "info": info})
+
+
 ## Host only: puts someone out of the room.
 func kick(id: int) -> void:
 	_control({"t": "kick", "id": id})

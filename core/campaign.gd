@@ -268,11 +268,17 @@ func _roll(salt: int) -> int:
 	return CoreRng.new((int(home.seed) * 31 + int(home.trips) * FACT + salt * 977) & 0x7FFFFFFF).next_u32()
 
 
-## Everything CoreSim needs for an expedition. Raiders depend on the choice and the number of players, never on upgrades.
+## Later trips bring bigger and stranger raiders: the campaign moves on, whatever you have built.
+func _waves_for(choice: String) -> Array:
+	var stages: Array = book.trip_waves[choice]
+	return stages[mini(int(home.trips) / 3, stages.size() - 1)]
+
+
+## Everything CoreSim needs for an expedition. Raiders depend on the choice and the number of players, how far the campaign has come, never on upgrades.
 func trip_setup(choice: String) -> Dictionary:
 	var where := next_island(choice)
 	var isle: Dictionary = book.last if where == "last" else book.islands[where]
-	var out := {"seed": _roll(7) % 900000 + 1, "waves": book.trip_waves[choice], "scale": book.trip_scale[choice],
+	var out := {"seed": _roll(7) % 900000 + 1, "waves": _waves_for(choice), "scale": book.trip_scale[choice],
 		"trip": {"kind": "trip", "island": where, "title": isle.title, "story": isle.story, "danger": choice, "last": where == "last"}}
 	if isle.has("supplies"):
 		out.supplies = int(isle.supplies)

@@ -35,7 +35,9 @@ func _init() -> void:
 	_test_dragon()
 	_test_repair()
 	_test_own_house()
+	_test_lone_witch()
 	_test_lazy_dragon()
+	_test_cards_and_levels()
 	_test_sell()
 	_test_tower_gear()
 	_test_early()
@@ -540,6 +542,7 @@ func _test_house_heals() -> void:
 	ok(hurt.members.size() == 3, "a plain house sends nobody")
 	sim.apply(0, {"c": "upgrade", "tile": sim.buildings.keys()[0], "kind": "stone_house"})
 	for want: int in [4, 5, 5]:
+		sim.players[0].offer = []  # no card is taken for them, or "More friends" would muddle the count
 		sim._start_wave()
 		sim._end_wave()
 		ok(hurt.members.size() == want, "an upgraded house sends one soldier a wave (%d)" % hurt.members.size())
@@ -654,6 +657,71 @@ func _test_own_house() -> void:
 			high += 1 if sim.island.level[t] > 1 else 0
 		sim.dispose()
 	ok(high > all * 0.3 and high < all * 0.75, "houses like high ground a little: %d of %d" % [high, all])
+
+
+func _test_cards_and_levels() -> void:
+	var sim := _sim(5)
+	var s: CoreSquad = sim.squads[0]
+	ok(sim.players[0].offer.is_empty() and sim.apply(0, {"c": "card", "card": "strong"}) != "", "no cards before the first wave")
+	sim._start_wave()
+	sim._end_wave()
+	var hand: Array = sim.players[0].offer
+	ok(hand.size() == 3, "three cards after a wave")
+	ok(sim.apply(0, {"c": "card", "card": "free lunch"}) != "", "only your own cards")
+	ok(sim.apply(0, {"c": "card", "card": hand[0]}) == "" and sim.trained(0, hand[0]) == 1 and sim.players[0].offer.is_empty(), "pick one")
+	sim._start_wave()
+	sim._end_wave()
+	sim._start_wave()
+	sim._end_wave()
+	var total := 0
+	for c: String in sim.players[0].training:
+		total += int(sim.players[0].training[c])
+	ok(total == 2 and sim.players[0].offer.size() == 3, "a card left lying is taken for you")
+	sim.players[0].training = {}
+	s.level = 1
+	s.deeds = 0
+	var foe := sim._add_unit("raider", 5.0, 5.0)
+	var plain := sim._gear_factor(s.members[0], "blades")
+	var health := sim._gear_factor(s.members[0], "armor")
+	for i in 6:
+		sim._did_well(s, 1)
+	ok(s.level == 2 and sim._gear_factor(s.members[0], "blades") > plain and sim._gear_factor(s.members[0], "armor") > health, "beating raiders makes a squad better")
+	sim._train(0, "shield")
+	var before: float = s.members[0].hp
+	sim._hurt(s.members[0], 10.0)
+	ok(is_equal_approx(before - s.members[0].hp, 7.5), "a shield wall takes some of every blow")
+	foe.hp = 1.0
+	sim._hurt(foe, 5.0, s)
+	ok(foe.dead and s.deeds == 7, "a squad gets the credit")
+	for i in 400:
+		sim._did_well(s, 5)
+	ok(s.level == sim.rules.squad_levels.size() + 1, "levels stop somewhere")
+	for i in 60:
+		sim._deal_cards()
+	for c: String in sim.cards:
+		ok(sim.trained(0, c) <= int(sim.cards[c].most), "%s stops at its limit" % c)
+	sim.dispose()
+
+
+func _test_lone_witch() -> void:
+	var sim := _sim(5)
+	var guards: CoreSquad = sim.squads[0]
+	sim._start_wave()
+	sim._pending_boats.clear()
+	var spot := -1
+	for t in sim.island.level.size():
+		var d := sqrt(float((t % 13 - guards.tile % 13) ** 2 + (t / 13 - guards.tile / 13) ** 2))
+		if sim.can_stand(t) and d > 1.9 and d < 2.4 and sim.nav.field_to("probe", [guards.tile], true)[t] >= 0:
+			spot = t
+	sim.squads[1].tile = sim.island.landings[0][0]
+	sim._add_unit("witch", sim.island.center_x(spot), sim.island.center_y(spot))
+	for i in 500:
+		sim.step()
+	ok(sim.phase == CoreSim.LULL, "a lone witch gets chased down, and the wave can end")
+	for i in 200:
+		sim.step()
+	ok(guards.members.all(func(u: CoreUnit) -> bool: return sim.island.tile_at(u.x, u.y) == guards.tile), "then they come back to their post")
+	sim.dispose()
 
 
 func _test_lazy_dragon() -> void:
@@ -892,6 +960,16 @@ func _test_data() -> void:
 		for next: String in spec.upgrades:
 			var up: Dictionary = data.buildings.get(next, {})
 			ok(up.get("tier", 0) == spec.tier + 1 and up.family == spec.family and up.hp > spec.hp and up.rat_damage < spec.rat_damage, "%s to %s is a step up" % [kind, next])
+	for card: String in data.training:
+		ok(Models.get_mesh(data.training[card].icon) != null, "card %s has a picture" % card)
+	for id: String in data.campaign.keepsakes:
+		ok(Models.get_mesh(data.campaign.keepsakes[id].icon) != null, "keepsake %s has a picture" % id)
+	for kind: String in data.units:
+		ok(Models.get_mesh(kind) != null, "%s has a model" % kind)
+	for stages: Array in data.campaign.trip_waves.values() + [data.campaign.attack_waves]:
+		for list: Array in stages:
+			for n: Variant in list:
+				ok(int(n) >= 1 and int(n) <= data.waves.size(), "campaign wave %d exists" % int(n))
 	for wave: Array in data.waves:
 		for group: Dictionary in wave:
 			ok(data.units.has(group.kind), "wave unit %s exists" % group.kind)
@@ -1015,7 +1093,7 @@ func _test_campaign_battles() -> void:
 	_home_build(c, "tower")
 	var setup := c.trip_setup("normal")
 	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
-	ok(sim.waves.size() == 5 and sim.squads.size() == 1 and sim.squads[0].villagers and sim.squads[0].kind == "spear", "spearmen wait at the village")
+	ok(sim.waves.size() == 4 and sim.squads.size() == 1 and sim.squads[0].villagers and sim.squads[0].kind == "spear", "spearmen wait at the village")
 	sim.add_player(0, "Ann", -1, c.perks())
 	ok(sim.players[0].supplies == 15 and sim.squads_of(0).size() == 2 and sim.squads_of(0)[0].members.size() == 6, "home helps out here")
 	ok(sim.squads[0].owner == -1, "villagers stay villagers")

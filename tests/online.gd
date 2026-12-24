@@ -112,5 +112,61 @@ func _run() -> void:
 	root.add_child(back)
 	back.session.join_online(d, code, "Ben")
 	await _until("back in when the time is up", func() -> bool: return host.session.sim.players.size() == 2)
+	await _expedition()
 	print("online test passed")
 	quit()
+
+
+## Ann sounds the horn at home, Ben hears it at his, and they sail together. Both bring something home.
+func _expedition() -> void:
+	var homes: Array = []
+	for who: String in ["Ann", "Ben"]:
+		var h := HomeScreen.new()
+		h.campaign = CoreCampaign.new(GameData.all())
+		h.campaign.start(31 if who == "Ann" else 32)
+		h.campaign._gift("farm")
+		root.add_child(h)
+		homes.append(h)
+	var ann: HomeScreen = homes[0]
+	var ben: HomeScreen = homes[1]
+	var trip: Array = [null, null]
+	var said: Array = [[], []]
+	ann.sail.connect(func(net: Meetpoint, setup: Dictionary) -> void:
+		trip[0] = _battle(ann.campaign, said[0])
+		trip[0].add_child(net)
+		trip[0].session.trip = setup
+		trip[0].session.host_online(net, "Ann"))
+	ben.join.connect(func(net: Meetpoint, room: String) -> void:
+		trip[1] = _battle(ben.campaign, said[1])
+		trip[1].add_child(net)
+		trip[1].session.join_online(net, room, "Ben"))
+	await _until("both homes can hear", func() -> bool: return ann._net != null and ann._net.is_open() and ben._net != null and ben._net.is_open())
+	ann.hud.horn.emit("normal")
+	await _until("Ben hears the horn", func() -> bool: return ben.hud._calls.get_child_count() == 1)
+	ben.hud._calls.get_child(0).find_children("*", "Button", true, false)[0].pressed.emit()
+	await _until("they are on the same island", func() -> bool: return trip[1] != null and not trip[1]._meta.is_empty() and trip[1]._meta.players.size() == 2)
+	ok_or_quit(trip[1]._meta.trip.island == "village" and trip[1]._meta.squads.any(func(s: Dictionary) -> bool: return s.villagers), "it is the village, and its spearmen are there")
+	ok_or_quit(int(trip[0].session.sim.squads_of(trip[1].session.my_id)[0].members.size()) == 6, "Ben's farm came along")
+	trip[0].session.sim.phase = CoreSim.WON
+	trip[0].session.sim.meta_version += 1
+	await _until("both bring something home", func() -> bool: return ann.campaign.home.units.has("spear") and ben.campaign.home.units.has("spear") and not said[1].is_empty())
+	trip[0].queue_free()
+	await _until("the reward stays on screen when the host has gone", func() -> bool: return trip[1].hud._end.visible)
+	for n: Node in homes + [trip[1]]:
+		n.queue_free()
+
+
+func _battle(c: CoreCampaign, said: Array) -> MatchScreen:
+	var m := MatchScreen.new()
+	root.add_child(m)
+	m.session.perks = c.perks()
+	m.trip_over.connect(func(t: Dictionary, facts: Dictionary, lines: Array[Dictionary]) -> void:
+		lines.append_array(c.finish(t, facts))
+		said.append_array(lines))
+	return m
+
+
+func ok_or_quit(good: bool, what: String) -> void:
+	print("ok: " if good else "FAILED: ", what)
+	if not good:
+		quit(1)

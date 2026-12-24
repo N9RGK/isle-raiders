@@ -37,6 +37,13 @@ one line in `core/sim.gd` where it takes effect.
 - If the host leaves, the match ends. The relay supports handing over; the game does not yet.
 - A dropped guest can rejoin, and takes over the squads left behind, but loses their supplies.
 
+## The campaign
+
+`core/campaign.gd` (`CoreCampaign`) is one player's campaign: home island, gold, Star Hearts, units, keepsakes. It makes the `setup` a
+`CoreSim` starts from and turns a finished battle into rewards. `game/home_screen.gd` and `ui/home_hud.gd` show it, drawing the island
+from a `CoreSim` that never starts. `game/save.gd` stores it in two files (home, and what is kept forever), each with a `.bak`, and
+makes the island code. In a browser it also writes `localStorage`, which is saved at once and trusted first. Raise `save_version` in `data/campaign.json` and teach `from_dict` the old shape before changing a save.
+
 ## Problem reports
 
 `tools/shell.html` watches the page: graphics lost, script errors, freezes over 2.5 seconds, sudden brightness (with a
