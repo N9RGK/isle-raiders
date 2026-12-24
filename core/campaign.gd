@@ -255,10 +255,10 @@ func choices() -> Array:
 
 
 ## Where the next horn leads. The first island is always the village; after that the campaign's own mix.
-func next_island(choice: String) -> String:
+func next_island(choice: String, someone_new := false) -> String:
 	if choice == "last":
 		return "last"
-	if int(home.trips) < 3 and not home.units.has("spear"):
+	if someone_new or (int(home.trips) < 3 and not home.units.has("spear")):
 		return "village"
 	var names: Array = book.islands.keys()
 	return names[_roll(3 if choice == "scary" else 1) % names.size()]
@@ -275,8 +275,9 @@ func _waves_for(choice: String) -> Array:
 
 
 ## Everything CoreSim needs for an expedition. Raiders depend on the choice and the number of players, how far the campaign has come, never on upgrades.
-func trip_setup(choice: String) -> Dictionary:
-	var where := next_island(choice)
+## someone_new: a friend is coming along who has not learned spearmen yet, so it is the village again.
+func trip_setup(choice: String, someone_new := false) -> Dictionary:
+	var where := next_island(choice, someone_new)
 	var isle: Dictionary = book.last if where == "last" else book.islands[where]
 	var out := {"seed": _roll(7) % 900000 + 1, "waves": _waves_for(choice), "scale": book.trip_scale[choice],
 		"trip": {"kind": "trip", "island": where, "title": isle.title, "story": isle.story, "danger": choice, "last": where == "last"}}
@@ -290,12 +291,12 @@ func trip_setup(choice: String) -> Dictionary:
 ## Upgrading the hall brings raiders to the home island. Nothing is paid until the fight is won.
 func attack_setup() -> Dictionary:
 	return {"seed": _roll(11) % 900000 + 1, "waves": book.attack_waves[level_of("keep") - 1], "island": island(), "buildings": home.buildings.duplicate(true),
-		"trip": {"kind": "attack", "island": "home", "title": "Defend the hall", "story": "Raiders want your new hall. Don't let it fall.", "danger": "normal", "last": false}}
+		"trip": {"kind": "attack", "island": "home", "title": "Defend the hall", "story": "Raiders want this hall. Don't let it fall!", "owner": 0, "danger": "normal", "last": false}}
 
 
 # ---------------------------------------------------------------- battles: what comes of them
 
-## trip: meta.trip of the battle. facts: {won, mine (my own horn), alone, hearts (Star Hearts still in my pocket)}.
+## trip: meta.trip of the battle. facts: {won, mine (my own hall, for an attack), alone, hearts (Star Hearts still in my pocket)}.
 ## Changes the campaign and returns what happened, each with a picture: [{icon, text}].
 func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 	var said: Array[Dictionary] = []

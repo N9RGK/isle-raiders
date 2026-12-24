@@ -117,53 +117,84 @@ func _run() -> void:
 	quit()
 
 
-## Ann sounds the horn at home, Ben hears it at his, and they sail together. Both bring something home.
+## A shared campaign, with the whole game running twice: join, build, blow the horns, vote, sail, come home, defend a friend's hall.
 func _expedition() -> void:
-	var homes: Array = []
-	for who: String in ["Ann", "Ben"]:
-		var h := HomeScreen.new()
-		h.campaign = CoreCampaign.new(GameData.all())
-		h.campaign.start(31 if who == "Ann" else 32)
-		h.campaign._gift("farm")
-		root.add_child(h)
-		homes.append(h)
-	var ann: HomeScreen = homes[0]
-	var ben: HomeScreen = homes[1]
-	var trip: Array = [null, null]
-	var said: Array = [[], []]
-	ann.sail.connect(func(net: Meetpoint, setup: Dictionary) -> void:
-		trip[0] = _battle(ann.campaign, said[0])
-		trip[0].add_child(net)
-		trip[0].session.trip = setup
-		trip[0].session.host_online(net, "Ann"))
-	ben.join.connect(func(net: Meetpoint, room: String) -> void:
-		trip[1] = _battle(ben.campaign, said[1])
-		trip[1].add_child(net)
-		trip[1].session.join_online(net, room, "Ben"))
-	await _until("both homes can hear", func() -> bool: return ann._net != null and ann._net.is_open() and ben._net != null and ben._net.is_open())
-	ann.hud.horn.emit("normal")
-	await _until("Ben hears the horn", func() -> bool: return ben.hud._calls.get_child_count() == 1)
-	ben.hud._calls.get_child(0).find_children("*", "Button", true, false)[0].pressed.emit()
-	await _until("they are on the same island", func() -> bool: return trip[1] != null and not trip[1]._meta.is_empty() and trip[1]._meta.players.size() == 2)
-	ok_or_quit(trip[1]._meta.trip.island == "village" and trip[1]._meta.squads.any(func(s: Dictionary) -> bool: return s.villagers), "it is the village, and its spearmen are there")
-	ok_or_quit(int(trip[0].session.sim.squads_of(trip[1].session.my_id)[0].members.size()) == 6, "Ben's farm came along")
-	trip[0].session.sim.phase = CoreSim.WON
-	trip[0].session.sim.meta_version += 1
-	await _until("both bring something home", func() -> bool: return ann.campaign.home.units.has("spear") and ben.campaign.home.units.has("spear") and not said[1].is_empty())
-	trip[0].queue_free()
-	await _until("the reward stays on screen when the host has gone", func() -> bool: return trip[1].hud._end.visible)
-	for n: Node in homes + [trip[1]]:
+	var ann := _player(31)
+	var ben := _player(32)
+	var a := _net()
+	var b := _net()
+	await _until("both reach the relay again", func() -> bool: return a.is_open() and b.is_open())
+	ann._screen.host.emit(a, true)
+	await _until("Ann's campaign is open", func() -> bool: return ann._party != null and ann._party.code != "" and ann._screen is HomeScreen)
+	b.list_rooms()
+	var rooms: Array = [[]]
+	b.rooms_listed.connect(func(r: Array) -> void: rooms[0] = r)
+	await _until("it is on the list as a campaign", func() -> bool: return rooms[0].any(func(r: Dictionary) -> bool: return r.code == ann._party.code and r.info.party == true))
+	ben._screen.join.emit(b, ann._party.code)
+	await _until("Ben builds at his home, in the same game", func() -> bool: return ben._party != null and ben._screen is HomeScreen and ben._party.members.size() == 2 and ann._party.members.size() == 2)
+	ok_or_quit(ann._party.ticking and ben._party.ticking and ben._party.left > 60.0, "there is time to build")
+	var home: Node = ann._screen
+	ann._screen.hud.horn.emit("normal")
+	await _until("Ben sees that Ann is ready", func() -> bool: return ben._party.members[0].vote == "normal")
+	await create_timer(2.5).timeout
+	ok_or_quit(ann._screen == home, "nobody leaves without Ben")
+	ben._screen.hud.horn.emit("normal")
+	await _until("all horns blown: they sail together", func() -> bool: return ann._screen is MatchScreen and ben._screen is MatchScreen and not ben._screen._meta.is_empty() and ben._screen._meta.players.size() == 2)
+	ok_or_quit(ben._screen._meta.trip.island == "village" and ben._screen._meta.squads.any(func(s: Dictionary) -> bool: return s.villagers), "it is the village, and its spearmen are there")
+	_win(ann)
+	await _until("both learned spearmen", func() -> bool: return ann._campaign.home.units.has("spear") and ben._campaign.home.units.has("spear"))
+	ok_or_quit(ann._party.phase == "home" and ann._party.left > 100.0, "building time again")
+	ann._screen.hud.sail_home.emit()
+	await create_timer(1.0).timeout
+	ok_or_quit(ben._screen is MatchScreen, "Ben can look at his reward as long as he likes")
+	ben._screen.hud.sail_home.emit()
+	await _until("home again, still together", func() -> bool: return ann._screen is HomeScreen and ben._screen is HomeScreen and ben._party.members.size() == 2)
+	ben._campaign.home.gold = 100
+	ben._campaign.home.hearts = 1
+	ben._screen.hud.defend.emit()
+	await _until("Ben asks for help with his hall", func() -> bool: return ann._party.choices.any(func(c: Dictionary) -> bool: return str(c.id).begins_with("hall:")))
+	ann._screen.hud.horn.emit(str(ann._party.choices[-1].id))
+	await _until("they defend it on Ben's island", func() -> bool: return ben._screen is MatchScreen and not ben._screen._meta.is_empty() and ben._screen._meta.trip.kind == "attack" and ann._screen is MatchScreen)
+	ok_or_quit(int(ann._screen.session.sim.island.seed_value) == int(ben._campaign.home.seed), "it really is his island")
+	var gold := int(ann._campaign.home.gold)
+	_win(ann)
+	await _until("Ben's hall is better, and Ann was paid", func() -> bool: return ben._campaign.level_of("keep") == 2 and ann._campaign.level_of("keep") == 1 and int(ann._campaign.home.gold) == gold + 15)
+	ann._screen.hud.sail_home.emit()
+	ben._screen.hud.sail_home.emit()
+	await _until("home once more", func() -> bool: return ann._screen is HomeScreen and ben._screen is HomeScreen)
+	ann._party.left = 1.0
+	await _until("time runs out and the boats leave anyway", func() -> bool: return ann._screen is MatchScreen and ben._screen is MatchScreen and not ben._screen._meta.is_empty())
+	ann._leave_party()
+	await _until("Ann leaves in the middle: Ben is home, safe, and runs the game now", func() -> bool: return ben._screen is HomeScreen and ben._party != null and ben._party.hosting and ben._party.phase == "home" and ben._party.members.size() == 1)
+	ann._show_home("")
+	await _until("Ann is back at her island and gets a popup", func() -> bool: return ann._screen is HomeScreen and ann._screen.hud._found.get_child_count() == 1 and ann._screen.hud._card.visible)
+	ann._screen.hud.join_found.emit(ben._party.code)
+	await _until("one tap and they are together again", func() -> bool: return ann._party != null and not ann._party.hosting and ben._party.members.size() == 2 and ann._party.members.size() == 2)
+	var isle := int(ann._campaign.home.seed)
+	ann._party.net._ws.close()
+	await _until("Ann's connection drops: she keeps her island", func() -> bool: return ann._screen is HomeScreen and int(ann._campaign.home.seed) == isle and ben._party.members.size() == 1)
+	await _until("and finds Ben again by herself", func() -> bool: return ann._screen.hud._found.get_child_count() == 1, 40.0)
+	ben._screen.hud.horn.emit("normal")
+	await _until("Ben sails alone", func() -> bool: return ben._screen is MatchScreen)
+	ann._screen.hud.join_found.emit(ben._party.code)
+	await _until("Ann drops into his battle", func() -> bool: return ann._screen is MatchScreen and ben._screen.session.sim.players.size() == 2, 40.0)
+	ben._party.net._ws.close()
+	await _until("Ben loses the connection but keeps fighting, Ann goes home", func() -> bool: return ben._screen is MatchScreen and ben._screen.session.sim.players.size() == 1 and ann._screen is HomeScreen, 30.0)
+	for n: Node in [ann, ben]:
 		n.queue_free()
 
 
-func _battle(c: CoreCampaign, said: Array) -> MatchScreen:
-	var m := MatchScreen.new()
-	root.add_child(m)
-	m.session.perks = c.perks()
-	m.trip_over.connect(func(t: Dictionary, facts: Dictionary, lines: Array[Dictionary]) -> void:
-		lines.append_array(c.finish(t, facts))
-		said.append_array(lines))
-	return m
+func _player(seed_value: int) -> Node:
+	var main: Node = load("res://game/main.tscn").instantiate()
+	root.add_child(main)
+	main._campaign = CoreCampaign.new(GameData.all())
+	main._campaign.start(seed_value)
+	return main
+
+
+func _win(who: Node) -> void:
+	who._screen.session.sim.phase = CoreSim.WON
+	who._screen.session.sim.meta_version += 1
 
 
 func ok_or_quit(good: bool, what: String) -> void:

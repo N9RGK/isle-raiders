@@ -158,6 +158,16 @@ setInterval(() => {
 }, 10000);
 
 // ---------------------------------------------------------------- start
+// When an update replaces this file, start again with the new one as soon as nobody is in a game. The launcher sees code 75.
+const SELF = fileURLToPath(import.meta.url), BORN = fs.statSync(SELF).mtimeMs;
+if (process.env.ISLE_RESTARTS) setInterval(() => {
+  let now = BORN;
+  try { now = fs.statSync(SELF).mtimeMs; } catch { return; }   // being replaced this very moment
+  if (now !== BORN && ![...rooms.values()].some(r => r.peers.size > 1)) {
+    console.log('  Isle Raiders was updated. Starting again...');
+    process.exit(75);
+  }
+}, 4000);
 server.on('error', err => {
   if (err.code !== 'EADDRINUSE') throw err;
   port += 1;   // something else has that port

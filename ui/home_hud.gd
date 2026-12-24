@@ -1,6 +1,6 @@
 class_name HomeHud
 extends CanvasLayer
-## Everything drawn flat over the home island: gold, squads, the shop, the horn, and friends calling.
+## Everything drawn flat over the home island: gold, squads, the shop, the horn, and the friends building theirs.
 
 signal quit
 signal tool_picked(kind: String)
@@ -10,26 +10,34 @@ signal upgrade(tile: int)
 signal take_down(tile: int)
 signal move(tile: int)
 signal panel_closed
-signal horn(choice: String)
-signal defend(call_friends: bool)
-signal answer(code: String)
+signal horn(choice: String)  # "" takes it back
+signal defend
+signal more_time
+signal kick(id: int)
+signal invite  # open my campaign to friends
+signal join_found(code: String)
+signal friend_found
 signal keep(id: String)
 signal keep_going
 signal restore(code: String)
-
-const HORN_WORDS := {
-	"normal": ["Normal trip", "Win %d gold and %d Star Heart", "boat"],
-	"scary": ["Super scary trip", "Win %d gold and %d Star Hearts", "witch"],
-	"last": ["The last battle", "Win it and keep one thing forever", "star_heart"],
-}
 
 var _root := Control.new()
 var _me := HBoxContainer.new()
 var _colors := VBoxContainer.new()
 var _trip := UiKit.label("", 26)
 var _purse := UiKit.label("", 20)
-var _calls := VBoxContainer.new()
-var _calls_shown := "?"
+var _friends := VBoxContainer.new()
+var _friends_shown := ""
+var _kicking := -1
+var _clock := UiKit.label("", 30)
+var _more: Button
+var _blow: Button
+var _party: Party
+var _invite: Button
+var _found := VBoxContainer.new()
+var _found_shown := ""
+var _voting := {}  # the open card's choices: id -> its vote label
+var _voting_shown := ""
 var _squads := HBoxContainer.new()
 var _bar := HBoxContainer.new()
 var _tools := {}
@@ -53,12 +61,17 @@ func _ready() -> void:
 	var left := _stack()
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
-	top.add_child(UiKit.button("Menu", func() -> void: quit.emit()))
+	top.add_child(UiKit.sure_button("Menu", "Really leave?", func() -> void: quit.emit()))
 	top.add_child(UiKit.button("Treasures", _show_treasures))
 	top.add_child(UiKit.button("Island code", _show_code))
 	left.add_child(top)
 	left.add_child(_me)
 	left.add_child(_colors)
+	left.add_child(_friends)
+	_invite = UiKit.button("Let friends join", func() -> void: invite.emit())
+	_invite.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_invite.visible = false
+	left.add_child(_invite)
 	_corner(Control.PRESET_TOP_LEFT, left)
 	var middle := _stack()
 	var facts := PanelContainer.new()
@@ -70,17 +83,28 @@ func _ready() -> void:
 	facts.add_child(words)
 	facts.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	middle.add_child(facts)
-	middle.add_child(_calls)
+	middle.add_child(_found)
+	_more = UiKit.button("+1 minute", func() -> void: more_time.emit())
+	_more.add_theme_font_size_override("font_size", 17)
+	_more.custom_minimum_size = Vector2(44, 34)
+	_more.visible = false
+	var time := HBoxContainer.new()
+	time.alignment = BoxContainer.ALIGNMENT_CENTER
+	time.add_theme_constant_override("separation", 12)
+	_clock.visible = false
+	time.add_child(_clock)
+	time.add_child(_more)
+	words.add_child(time)
 	_corner(Control.PRESET_CENTER_TOP, middle)
 	var army := HBoxContainer.new()
 	army.add_theme_constant_override("separation", 8)
 	_squads.add_theme_constant_override("separation", 8)
 	army.add_child(_squads)
-	var blow := UiKit.button("Sound\nthe horn", _ask_horn, true)
-	blow.custom_minimum_size = Vector2(124, 112)
-	blow.add_theme_font_size_override("font_size", 23)
-	blow.tooltip_text = "Sail to a surprise island. Friends at home hear it and can come along."
-	army.add_child(blow)
+	_blow = UiKit.button("Sound\nthe horn", _ask_horn, true)
+	_blow.custom_minimum_size = Vector2(124, 112)
+	_blow.add_theme_font_size_override("font_size", 23)
+	_blow.tooltip_text = "Say you are ready, and pick where to go."
+	army.add_child(_blow)
 	_corner(Control.PRESET_BOTTOM_LEFT, army)
 	_bar.add_theme_constant_override("separation", 8)
 	_corner(Control.PRESET_BOTTOM_RIGHT, _bar)
@@ -283,6 +307,7 @@ func close_panel() -> void:
 # ---------------------------------------------------------------- cards in the middle
 
 func _open_card(title: String, about := "") -> VBoxContainer:
+	_voting = {}
 	_empty(_card)
 	var stack := _stack()
 	stack.custom_minimum_size.x = 430
@@ -324,24 +349,168 @@ func _ask_horn() -> void:
 	if c.home.won:
 		show_offer(c)
 		return
-	var last := c.last_trip_next()
-	var stack := _open_card("The last battle" if last else "Where to?", str(c.book.last.story) if last else "The horn calls your friends. The island is a surprise.")
+	if _party == null:
+		var alone := Party.new()  # nobody else here, but the choices are the same
+		alone.campaign = c
+		alone.members[0] = {"id": 0, "name": Menu.player_name(), "trips": int(c.home.trips), "vote": ""}
+		alone._make_choices()
+		_open_horn(alone.choices, "The island is a surprise.")
+		alone.free()
+		return
+	_voting_shown = ""
+	_open_horn(_party.choices, "Everyone votes. We sail when all the horns have sounded.")
+
+
+func _open_horn(choices: Array, about: String) -> void:
+	var stack := _open_card("Where to?", about)
 	var row := _row(stack)
-	for choice: String in c.choices():
-		var words: Array = HORN_WORDS[choice]
-		row.add_child(UiKit.picture_card(_portrait(words[2], 0), words[0], words[1] % [int(c.book.gold[choice]), int(c.book.hearts[choice])] if choice != "last" else words[1],
-			func() -> void: horn.emit(choice)))
-	_choice(stack, "Not yet", close_card)
+	_voting = {}
+	for choice: Dictionary in choices:
+		var one := _stack()
+		one.add_child(UiKit.picture_card(_portrait(str(choice.icon), 0), str(choice.title), str(choice.about), func() -> void:
+			close_card()
+			horn.emit(str(choice.id))))
+		var votes := UiKit.label("", 18)
+		votes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		votes.autowrap_mode = TextServer.AUTOWRAP_WORD
+		votes.visible = _party != null
+		one.add_child(votes)
+		_voting[str(choice.id)] = votes
+		row.add_child(one)
+	if _party != null and _party.me().get("vote", "") != "":
+		_choice(stack, "Wait, I'm still building", func() -> void:
+			close_card()
+			horn.emit(""))
+	_choice(stack, "Not yet" if _party == null or _party.me().get("vote", "") == "" else "Close", close_card)
+	_show_votes()
 
 
-func ask_defend(c: CoreCampaign, online: bool) -> void:
+func _show_votes() -> void:
+	if _party == null or not _card.visible or _voting.is_empty():
+		return
+	if _voting.keys() != _party.choices.map(func(c: Dictionary) -> String: return str(c.id)):
+		_ask_horn()  # something new to vote for, such as a friend's hall
+		return
+	for id: String in _voting:
+		if is_instance_valid(_voting[id]):
+			_voting[id].text = ", ".join(_party.members.values().filter(func(m: Dictionary) -> bool: return m.vote == id).map(func(m: Dictionary) -> String: return str(m.name)))
+
+
+func ask_defend(c: CoreCampaign, together: bool) -> void:
 	var next := c.next_level(str(c.home.buildings[0].kind))
+	_voting = {}
 	var stack := _open_card("Raiders will come!", "Building the %s takes %s, and it draws raiders to your island. Defend your hall to finish it. You only pay if you win." % [
 		str(c.data.buildings[next.kind].name).to_lower(), _price(next.gold, next.hearts)])
-	if online:
-		_choice(stack, "Sound the help horn", func() -> void: defend.emit(true), true)
-	_choice(stack, "Fight alone, for %d more gold" % int(c.book.gold.alone), func() -> void: defend.emit(false), not online)
+	_choice(stack, "Ask everyone to help defend it" if together else "Bring them on!", func() -> void:
+		close_card()
+		defend.emit(), true)
 	_choice(stack, "Not yet", close_card)
+
+
+# ---------------------------------------------------------------- playing together
+
+func show_party(p: Party) -> void:
+	_party = p
+	_clock.visible = p.ticking
+	_more.visible = p.ticking and p.hosting
+	if p.ticking:
+		var s := ceili(p.left)
+		_clock.text = "%d:%02d to build" % [s / 60, s % 60]
+		_clock.add_theme_color_override("font_color", Palette.PLAYERS[0] if s <= 10 else Palette.INK)
+	var mine := str(p.me().get("vote", ""))
+	_blow.text = "Sound\nthe horn" if mine == "" else "Ready!"
+	if p.phase == "battle":
+		_blow.text = "They're\nsailing"
+	_blow.disabled = p.phase == "battle"
+	_show_friends(p)
+	_show_votes()
+
+
+func show_alone(alone: bool) -> void:
+	if alone:
+		_party = null
+		_clock.visible = false
+		_more.visible = false
+		_empty(_friends)
+		_friends_shown = ""
+		_blow.text = "Sound\nthe horn"
+		_blow.disabled = false
+		show_found([], {})
+	_invite.visible = alone and not Meetpoint.among_friends()
+
+
+## Friends are playing without us: a big popup once, and a button that stays.
+func show_found(rooms: Array, not_now: Dictionary) -> void:
+	var now := str(rooms)
+	if now == _found_shown:
+		return
+	_found_shown = now
+	_empty(_found)
+	for r: Dictionary in rooms.slice(0, 3):
+		var code := str(r.code)
+		var who := str(r.who)
+		var b := UiKit.button("Join %s%s" % [who, " in battle" if r.battle else ""], func() -> void:
+			close_card()
+			join_found.emit(code))
+		for state: String in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(state, UiKit._box(Palette.GOLD, 12, 18, 10))
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_found.add_child(b)
+		if not not_now.has(code) and not _card.visible:
+			not_now[code] = true
+			friend_found.emit()
+			var many := "," in who
+			var stack := _open_card("%s %s playing!" % [who, "are" if many else "is"], "They're in a battle right now. You can jump in!" if r.battle else "Build your islands together, then sail out as a team. Your island comes with you.")
+			var picture := UiKit.big_picture(_portrait("pic_friends", 0), 130)
+			picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			stack.add_child(picture)
+			_choice(stack, "Join %s!" % ("them" if many else who), func() -> void:
+				close_card()
+				join_found.emit(code), true)
+			_choice(stack, "Not now", close_card)
+
+
+## Who is here, and whose horn has sounded. The host can kick.
+func _show_friends(p: Party) -> void:
+	var now := str([p.code, _kicking, p.members.values().map(func(m: Dictionary) -> Array: return [m.id, m.name, m.color, m.vote])])
+	if now == _friends_shown:
+		return
+	_friends_shown = now
+	_empty(_friends)
+	var room := UiKit.label("Game code " + p.code, 18)
+	room.add_theme_stylebox_override("normal", UiKit._box(Color(Palette.PAPER, 0.94), 8, 10, 2))
+	room.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_friends.add_child(room)
+	for m: Dictionary in p.members.values():
+		var id := int(m.id)
+		var row := HBoxContainer.new()
+		var tag := UiKit.label(str(m.name), 20, Palette.on_player(int(m.color)))
+		tag.add_theme_stylebox_override("normal", UiKit._box(Palette.player(int(m.color)), 8, 10, 2))
+		row.add_child(tag)
+		var state := UiKit.label("ready!" if m.vote != "" else "building", 18, Palette.INK)
+		state.add_theme_stylebox_override("normal", UiKit._box(Palette.GOLD if m.vote != "" else Color(Palette.PAPER, 0.8), 8, 8, 3))
+		row.add_child(state)
+		if p.hosting and id != p.my_id:
+			row.add_child(_small("Kick", func() -> void:
+				_kicking = -1 if _kicking == id else id
+				_show_friends(p)))
+		_friends.add_child(row)
+		if _kicking == id:
+			var sure := HBoxContainer.new()
+			sure.add_child(_small("Kick for %d minutes" % int(p.campaign.data.rules.kick_minutes), func() -> void:
+				_kicking = -1
+				kick.emit(id)))
+			sure.add_child(_small("No", func() -> void:
+				_kicking = -1
+				_show_friends(p)))
+			_friends.add_child(sure)
+
+
+static func _small(text: String, pressed: Callable) -> Button:
+	var b := UiKit.button(text, pressed)
+	b.add_theme_font_size_override("font_size", 16)
+	b.custom_minimum_size = Vector2(44, 34)
+	return b
 
 
 ## The campaign is won: choose what to keep.
@@ -419,30 +588,6 @@ func _show_code() -> void:
 		restore.emit(theirs.text))
 	stack.add_child(use)
 	_choice(stack, "Close", close_card)
-
-
-# ---------------------------------------------------------------- friends calling
-
-func show_calls(rooms: Array) -> void:
-	# Rebuild only when something changed, or a tap could land just as its button is replaced.
-	var now := str(rooms.map(func(r: Dictionary) -> Array: return [r.code, r.players]))
-	if now == _calls_shown:
-		return
-	_calls_shown = now
-	_empty(_calls)
-	for r: Dictionary in rooms.slice(0, 3):
-		var info: Dictionary = r.info
-		var code := str(r.code)
-		var who := str(info.get("by", "A friend")).left(16)
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", UiKit._box(Palette.GOLD, 12, 14, 8))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 14)
-		row.add_child(UiKit.label("%s needs help at home!" % who if info.get("horn") == "attack"
-			else "%s sounds the horn!%s" % [who, "  Super scary" if info.get("danger") == "scary" else ("  The last battle" if info.get("danger") == "last" else "")], 21))
-		row.add_child(UiKit.button("Go", func() -> void: answer.emit(code), true))
-		card.add_child(row)
-		_calls.add_child(card)
 
 
 # ---------------------------------------------------------------- words that come and go

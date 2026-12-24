@@ -139,6 +139,20 @@ static func swatches(current: int, taken: Dictionary, picked: Callable) -> GridC
 	return grid
 
 
+## For things that are sad to do by accident: the first tap only asks.
+static func sure_button(text: String, ask: String, pressed: Callable) -> Button:
+	var b := button(text, func() -> void: pass)
+	b.pressed.connect(func() -> void:
+		if b.text == ask:
+			pressed.call()
+			return
+		b.text = ask
+		b.get_tree().create_timer(3.0).timeout.connect(func() -> void:
+			if is_instance_valid(b):
+				b.text = text))
+	return b
+
+
 static func color_card(color: Color, picked: bool) -> StyleBoxFlat:
 	var b := _box(Palette.GOLD.lightened(0.55) if picked else Color.WHITE, 10, 10, 6)
 	b.border_width_bottom = 7

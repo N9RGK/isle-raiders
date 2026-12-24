@@ -3,6 +3,7 @@ extends Node
 ## Wires one match together: session <-> world view and HUD. Holds what the player has picked.
 
 signal finished(why: String)
+signal left  # the player pressed Leave
 ## A campaign battle is over. Whoever listens fills said with what the player wins, one line each.
 signal trip_over(trip: Dictionary, facts: Dictionary, said: Array[Dictionary])
 
@@ -59,10 +60,15 @@ func _ready() -> void:
 	hud.pause.connect(func() -> void: session.command({"c": "pause"}))
 	hud.card.connect(func(id: String) -> void: session.command({"c": "card", "card": id}))
 	hud.sail_home.connect(func() -> void: finished.emit(""))
-	hud.leave.connect(func() -> void: finished.emit(""))
+	hud.leave.connect(func() -> void: left.emit())
 	world.squad_tapped.connect(_pick_squad)
 	world.tile_tapped.connect(_on_tile)
 	add_child(session)
+
+
+## True once this battle has handed out its rewards.
+func reported() -> bool:
+	return _reported
 
 
 func _exit_tree() -> void:
@@ -119,7 +125,7 @@ func _end_trip() -> void:
 	_reported = true
 	var won := _phase == "won"
 	var said: Array[Dictionary] = []
-	trip_over.emit(_meta.trip, {"won": won, "mine": session.hosting, "alone": _meta.players.size() == 1, "hearts": int(_me().get("hearts", 0))}, said)
+	trip_over.emit(_meta.trip, {"won": won, "mine": int(_meta.trip.get("owner", 0)) == session.my_id, "alone": _meta.players.size() == 1, "hearts": int(_me().get("hearts", 0))}, said)
 	hud.hint("")
 	if won:
 		hud.banner("Perfect! Not one house lost!" if int(_meta.houses_lost) == 0 and _meta.trip.kind == "trip" else "Victory!")
@@ -219,7 +225,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_quiet += delta
-	if _quiet > 2.5 and not session.hosting and not _meta.is_empty() and not _meta.paused:
+	if _quiet > 2.5 and not _reported and not session.hosting and not _meta.is_empty() and not _meta.paused:
 		hud.toast("Waiting for the host. Is the game still showing on their screen?")
 	if _hover_wait <= 0.0:
 		return

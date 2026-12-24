@@ -33,6 +33,7 @@ var _host_id := 0
 var _devices := {}  # host only: player id -> the id of their browser, to know them again after a kick
 var _over := false
 var _told := {}  # the room facts the relay has now
+var party := false  # this battle is part of a shared campaign: Party owns the room and its comings and goings
 var _has_island := false  # a guest ignores everything until the island itself has arrived
 var _clock := 0.0
 var _sent_meta := -1
@@ -57,12 +58,37 @@ func host_online(net: Meetpoint, player_name: String) -> void:
 	_net.host_room(player_name + "'s islands", int(GameData.all().rules.max_players), _told)
 
 
-## What the lists show about this room: the first three for the site's lobby of all games, the rest for our own campaign.
+## A battle in a room that is open already: for a shared campaign.
+func host_here(net: Meetpoint, player_name: String) -> void:
+	_net = net
+	my_name = player_name
+	hosting = true
+	party = true
+	_wire()
+	new_island()
+
+
+## The same for a guest who is in the room already.
+func enter(net: Meetpoint, you: int, host: int, player_name: String) -> void:
+	_net = net
+	my_name = player_name
+	my_id = you
+	_host_id = host
+	_wire()
+	_say_hello()
+
+
+func _say_hello() -> void:
+	_send(_host_id, Msg.HELLO, {"name": my_name, "color": my_color, "device": Menu.device_id(), "perks": perks})
+
+
+## What the lists show about this room: the first three for the site's lobby of all games, party for our own menu.
 func _room_facts() -> Dictionary:
 	var here := sim.players.size() if sim != null else 1
 	var info := {"isPlaying": sim != null and sim.phase != CoreSim.PREP, "freeSeats": maxi(0, int(GameData.all().rules.max_players) - here), "canWatch": false}
-	if not trip.is_empty():
-		info.merge({"horn": trip.trip.kind, "title": trip.trip.title, "danger": trip.trip.danger, "by": my_name})
+	if party:
+		info.party = true
+		info.who = ", ".join(sim.players.values().map(func(p: Dictionary) -> String: return str(p.name))).left(100) if sim != null else my_name
 	return info
 
 
@@ -75,7 +101,7 @@ func join_online(net: Meetpoint, code: String, player_name: String) -> void:
 		my_id = you
 		_host_id = host
 		room_ready.emit(room_code)
-		_send(_host_id, Msg.HELLO, {"name": my_name, "color": my_color, "device": Menu.device_id(), "perks": perks}))
+		_say_hello())
 	_net.join_code(code, player_name)
 
 
@@ -89,11 +115,7 @@ func _end(why: String) -> void:
 func kick(id: int) -> void:
 	if not hosting or id == my_id or not sim.players.has(id):
 		return
-	var minutes := int(GameData.all().rules.kick_minutes)
-	var f := ConfigFile.new()
-	f.load(KICKED)
-	f.set_value("until", _devices.get(id, "?"), int(Time.get_unix_time_from_system()) + minutes * 60)
-	f.save(KICKED)
+	var minutes := shut_out(_devices.get(id, "?"))
 	var who := str(sim.players[id].name)
 	sim.remove_player(id)
 	_turn_away(id, minutes)
@@ -101,8 +123,22 @@ func kick(id: int) -> void:
 	_maybe_sail.call_deferred()
 
 
+## Remembers a browser that was kicked. Returns for how many minutes.
+static func shut_out(device: String) -> int:
+	var minutes := int(GameData.all().rules.kick_minutes)
+	var f := ConfigFile.new()
+	f.load(KICKED)
+	f.set_value("until", device, int(Time.get_unix_time_from_system()) + minutes * 60)
+	f.save(KICKED)
+	return minutes
+
+
+static func kicked_words(minutes: int) -> String:
+	return "The host took you out of the game. You can come back in %s." % ("a minute" if minutes <= 1 else "%d minutes" % minutes)
+
+
 func _turn_away(id: int, minutes: int) -> void:
-	_send(id, Msg.BYE, {"text": "The host took you out of the game. You can come back in %s." % ("a minute" if minutes <= 1 else "%d minutes" % minutes)})
+	_send(id, Msg.BYE, {"text": kicked_words(minutes)})
 	_net.kick(id)
 
 
@@ -120,7 +156,7 @@ func _wire() -> void:
 	_net.host_changed.connect(func(_id: int) -> void:
 		if not hosting:
 			_end("The host left the game."))
-	_net.lost.connect(func(why: String) -> void: _end("Sorry, %s." % why))
+	_net.lost.connect(_on_lost)
 	_net.refused.connect(func(code: String) -> void:
 		if sim == null:
 			_end({"no-room": "No game has that code.", "full": "That game is full."}.get(code, "The server said: " + code)))
@@ -261,6 +297,18 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 		Msg.META: meta_changed.emit(d)
 		Msg.EVENTS: events.emit(d.list)
 		Msg.NOTICE: notice.emit(str(d.text))
+
+
+## A host who loses the connection still has the whole battle here, so it goes on without the others.
+func _on_lost(why: String) -> void:
+	if not hosting or sim == null:
+		_end("Sorry, %s." % why)
+		return
+	_net = null
+	for id: int in sim.players.keys():
+		if id != my_id:
+			sim.remove_player(id)
+	notice.emit("Your friends lost the connection. You can finish this alone")
 
 
 func _on_left(id: int) -> void:

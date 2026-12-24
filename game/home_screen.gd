@@ -1,15 +1,14 @@
 class_name HomeScreen
 extends Node
-## Your own island between battles. Shows a CoreCampaign, passes on what the player wants to change, and listens for friends' horns.
+## Your own island between battles. Shows a CoreCampaign and passes on what the player wants to change. With a party, friends are
+## building theirs at the same time, and the horn means "I'm ready" and "let's go there".
 
-signal sail(net: Meetpoint, setup: Dictionary)  # net is null when nobody can be called
-signal join(net: Meetpoint, code: String)
+signal sail(setup: Dictionary)  # alone. A party decides for itself when to go
 signal changed  # time to save
 signal quit
 
-const LISTEN_EVERY := 3.0
-
 var campaign: CoreCampaign
+var party: Party  # null when playing alone
 var note := ""  # something to say on arrival
 var world := WorldView.new()
 var hud := HomeHud.new()
@@ -18,8 +17,6 @@ var sfx := Sfx.new()
 var _sim: CoreSim
 var _tool := ""
 var _moving := -1
-var _net: Meetpoint
-var _wait := 0.0
 
 
 func _ready() -> void:
@@ -32,6 +29,8 @@ func _ready() -> void:
 	hud.tool_picked.connect(_pick_tool)
 	hud.color_picked.connect(func(i: int) -> void:
 		Menu.save_color(i)
+		if party != null:
+			party.update_me()
 		_refresh())
 	hud.squad_changed.connect(func(slot: int) -> void:
 		campaign.next_pick(slot)
@@ -49,12 +48,25 @@ func _ready() -> void:
 		hud.hint("Tap its new spot")
 		_refresh_marks())
 	hud.panel_closed.connect(_close_panel)
-	hud.horn.connect(func(choice: String) -> void: _sail(campaign.trip_setup(choice), true))
-	hud.defend.connect(func(call_friends: bool) -> void: _sail(campaign.attack_setup(), call_friends))
-	hud.answer.connect(func(code: String) -> void:
-		if _net != null and _net.is_open():
-			sfx.play("horn", -6.0)
-			join.emit(_hand_over(), code))
+	hud.horn.connect(func(choice: String) -> void:
+		sfx.play("horn", -4.0)
+		if party != null:
+			party.vote(choice)
+		elif choice != "":
+			sail.emit(campaign.trip_setup(choice)))
+	hud.defend.connect(func() -> void:
+		sfx.play("horn", -4.0)
+		if party != null:
+			party.ask_for_hall()
+		else:
+			sail.emit(campaign.attack_setup()))
+	hud.friend_found.connect(func() -> void: sfx.play("horn", -4.0))
+	hud.more_time.connect(func() -> void:
+		if party != null:
+			party.more_time())
+	hud.kick.connect(func(id: int) -> void:
+		if party != null:
+			party.kick(id))
 	hud.keep.connect(func(id: String) -> void:
 		var why := campaign.keep_forever(id, randi_range(1, 900000))
 		if why == "":
@@ -76,7 +88,9 @@ func _ready() -> void:
 		else:
 			hud.toast(why, 4.0))
 	_arrive()
-	_listen()
+	if party != null:
+		take_party(party)
+	hud.show_alone(party == null)
 	if note != "":
 		hud.toast(note, 5.0)
 
@@ -107,12 +121,16 @@ func _refresh() -> void:
 	world.show_meta(_sim.meta())
 	world.show_snapshot(CoreCodec.unpack(CoreCodec.pack(_sim)))
 	hud.show_campaign(campaign, _tool)
+	if party != null:
+		hud.show_party(party)
 	_refresh_marks()
 
 
 func _done(sound: String) -> void:
 	sfx.play(sound, -6.0)
 	changed.emit()
+	if party != null and sound != "build":
+		party.update_me()
 	_refresh()
 
 
@@ -188,7 +206,7 @@ func _upgrade(tile: int) -> void:
 	var why := campaign.why_not_upgrade(tile)
 	if why == "" and campaign.main_of(campaign.at(tile).kind) == "keep":
 		_close_panel()
-		hud.ask_defend(campaign, _net != null and _net.is_open())
+		hud.ask_defend(campaign, party != null)
 		return
 	if why == "":
 		why = campaign.upgrade(tile)
@@ -198,50 +216,40 @@ func _upgrade(tile: int) -> void:
 		hud.show_panel(campaign, tile)
 
 
-# ---------------------------------------------------------------- horns
-
-func _sail(setup: Dictionary, call_friends: bool) -> void:
-	sfx.play("horn", -4.0)
-	sail.emit(_hand_over() if call_friends and _net != null and _net.is_open() else null, setup)
+var _horns := {}
 
 
-## Quietly asks the relay every few seconds whether a friend has sounded a horn. No relay, no problem: you can sail alone.
-func _listen() -> void:
-	_net = Meetpoint.new()
-	add_child(_net)
-	_net.rooms_listed.connect(func(rooms: Array) -> void:
-		hud.show_calls(rooms.filter(func(r: Dictionary) -> bool:
-			return r.get("info") is Dictionary and r.info.has("horn") and r.has("code") and int(r.players) < int(r.max))))
-	_net.opened.connect(func() -> void: _net.list_rooms())
-	_net.lost.connect(func(_why: String) -> void:
-		hud.show_calls([])
-		_net.queue_free()
-		_net = null
-		_wait = -20.0)
-	_net.open()
+## Friends can come and go while you build: your island stays as it is.
+func take_party(p: Party) -> void:
+	party = p
+	_horns = {}
+	p.changed.connect(_on_party)
+	p.said.connect(func(text: String) -> void:
+		hud.toast(text, 3.5)
+		if text.ends_with("is here!"):
+			hud.banner(text)
+			sfx.play("horn", -8.0))
+	p.update_me()  # the last trip may have changed what we know
+	hud.show_alone(false)
+	_on_party()
 
 
-func _process(delta: float) -> void:
-	_wait += delta
-	if _net == null:
-		if _wait > 0.0:
-			_wait = 0.0
-			_listen()
-	elif _wait > LISTEN_EVERY and _net.is_open():
-		_wait = 0.0
-		_net.list_rooms()
+func drop_party(why: String) -> void:
+	party = null
+	hud.show_alone(true)
+	if why != "":
+		hud.toast(why + " Your island is safe here.", 5.0)
 
 
-## The open connection moves to the battle, so home lets go of it.
-func _hand_over() -> Meetpoint:
-	var net := _net
-	_net = null
-	set_process(false)
-	remove_child(net)
-	for s: Signal in [net.rooms_listed, net.opened, net.lost]:
-		for c: Dictionary in s.get_connections():
-			s.disconnect(c.callable)
-	return net
+func _on_party() -> void:
+	if party == null:
+		return
+	for m: Dictionary in party.members.values():  # hear each friend's horn as they get ready
+		var is_ready: bool = m.vote != ""
+		if is_ready and not _horns.get(m.id, true) and m.id != party.my_id:
+			sfx.play("horn", -14.0, 0.4)
+		_horns[m.id] = is_ready
+	hud.show_party(party)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

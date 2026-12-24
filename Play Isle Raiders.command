@@ -8,4 +8,6 @@ if ! command -v node >/dev/null; then
   read -n 1 -s -r -p "Press any key to close."
   exit 1
 fi
+export ISLE_RESTARTS=1
 node tools/play.mjs --open
+while [ $? -eq 75 ]; do node tools/play.mjs; done

@@ -20,6 +20,7 @@ const EVERYONE := 255
 var _ws: WebSocketPeer
 var _was_open := false
 var _waited := 0.0
+var room_info := {}  # what the host says about the room we are in
 
 
 static func default_url() -> String:
@@ -32,6 +33,17 @@ static func default_url() -> String:
 		if loc != null:
 			return "%s//%s/v1/ws" % ["wss:" if str(loc.protocol) == "https:" else "ws:", str(loc.host)]
 	return _config().site_relay
+
+
+## True on the family's own network, where everyone who can see a game is a friend, so games find each other by themselves.
+## On the public site that would invite strangers: there, playing together is always something you choose.
+static func among_friends() -> bool:
+	if OS.get_environment("ISLE_RELAY") != "":
+		return true
+	if OS.has_feature("web"):
+		var loc := JavaScriptBridge.get_interface("location")
+		return loc != null and str(loc.protocol) == "http:"
+	return false
 
 
 static func _config() -> Dictionary:
@@ -131,7 +143,9 @@ func _on_control(text: String) -> void:
 	match str(m.get("t")):
 		"rooms": rooms_listed.emit(m.rooms)
 		"hosted": hosted.emit(str(m.code))
-		"welcome": welcomed.emit(int(m.you), int(m.host), str(m.code))
+		"welcome":
+			room_info = m.info if m.get("info") is Dictionary else {}
+			welcomed.emit(int(m.you), int(m.host), str(m.code))
 		"join": peer_joined.emit(int(m.id), str(m.name))
 		"leave": peer_left.emit(int(m.id))
 		"owner": host_changed.emit(int(m.id))

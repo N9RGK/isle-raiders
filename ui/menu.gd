@@ -1,11 +1,11 @@
 class_name Menu
 extends CanvasLayer
-## First screen: play alone, start a game for friends, or join one from the list.
+## First screen: play alone or with friends, a campaign or a quick game.
 
 signal campaign(player_name: String)
 signal alone(player_name: String)
-signal host(net: Meetpoint, player_name: String)
-signal join(net: Meetpoint, code: String, player_name: String)
+signal host(net: Meetpoint, together: bool)  # together: a shared campaign, else a quick game
+signal join(net: Meetpoint, code: String)
 
 const FIRST: Array[String] = ["Captain", "Mossy", "Salty", "Brave", "Sir", "Lady", "Stormy", "Old"]
 const LAST: Array[String] = ["Barnacle", "Puffin", "Lantern", "Thistle", "Kelp", "Pebble", "Heron", "Biscuit"]
@@ -18,6 +18,7 @@ var _face := HBoxContainer.new()  # your portrait: tap it to pick a color
 var _list := VBoxContainer.new()
 var _status := UiKit.label("", 19)
 var _online := VBoxContainer.new()
+var _solo := HBoxContainer.new()
 var _net: Meetpoint
 var _wait := 0.0
 var _shown := "?"
@@ -60,22 +61,28 @@ func _ready() -> void:
 	stack.add_child(_colors)
 	_colors.visible = false
 	_show_colors()
-	stack.add_child(UiKit.button("Campaign", func() -> void:
+	stack.add_child(UiKit.button("Play with friends", _open_online, true))
+	_solo.add_theme_constant_override("separation", 8)
+	stack.add_child(UiKit.button("Play alone", func() -> void:
+		_solo.visible = not _solo.visible
+		_online.visible = false))
+	_solo.add_child(_wide(UiKit.button("Campaign", func() -> void:
 		_save_name()
-		campaign.emit(_player_name()), true))
-	var quick := HBoxContainer.new()
-	quick.add_theme_constant_override("separation", 8)
-	for b: Button in [UiKit.button("Quick game alone", func() -> void:
-			_save_name()
-			alone.emit(_player_name())), UiKit.button("With friends", _open_online)]:
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		quick.add_child(b)
-	stack.add_child(quick)
+		campaign.emit(_player_name()), true)))
+	_solo.add_child(_wide(UiKit.button("Quick game", func() -> void:
+		_save_name()
+		alone.emit(_player_name()), true)))
+	_solo.visible = false
+	stack.add_child(_solo)
 	_online.visible = false
 	_online.add_theme_constant_override("separation", 8)
-	_online.add_child(UiKit.button("Start a game for friends", _host, true))
 	_online.add_child(_status)
 	_online.add_child(_list)
+	var start := HBoxContainer.new()
+	start.add_theme_constant_override("separation", 8)
+	start.add_child(_wide(UiKit.button("Start a campaign", func() -> void: _host(true), true)))
+	start.add_child(_wide(UiKit.button("Start a quick game", func() -> void: _host(false), true)))
+	_online.add_child(start)
 	var by_code := HBoxContainer.new()
 	_code.placeholder_text = "Or type a code"
 	_code.max_length = 6
@@ -181,7 +188,13 @@ static func save_color(index: int) -> void:
 	f.save("user://player.cfg")
 
 
+static func _wide(b: Button) -> Button:
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
+
+
 func _open_online() -> void:
+	_solo.visible = false
 	_colors.visible = false  # makes room for the list of games
 	_online.visible = true
 	_status.text = "Looking for games..."
@@ -199,7 +212,6 @@ func _open_online() -> void:
 
 
 func _show_rooms(rooms: Array) -> void:
-	rooms = rooms.filter(func(r: Dictionary) -> bool: return not (r.get("info") is Dictionary and r.info.has("horn")))  # those are for the campaign
 	# Rebuild only when something changed, or a tap could land just as its button is replaced.
 	var now := str(rooms.map(func(r: Dictionary) -> Array: return [r.get("code"), r.name, r.players]))
 	if now == _shown:
@@ -207,7 +219,7 @@ func _show_rooms(rooms: Array) -> void:
 	_shown = now
 	for c in _list.get_children():
 		c.queue_free()
-	_status.text = "Pick a game to join:" if not rooms.is_empty() else "No games open yet. Start one, and it shows up here for the others."
+	_status.text = "Pick a game to join:" if not rooms.is_empty() else "No games open yet. Start one, and your friends will see it here."
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	for r: Dictionary in rooms.slice(0, 5):
 		if not r.has("code"):
@@ -239,11 +251,11 @@ func _hand_over() -> Meetpoint:
 	return net
 
 
-func _host() -> void:
+func _host(together: bool) -> void:
 	if _net != null and _net.is_open():
-		host.emit(_hand_over(), _player_name())
+		host.emit(_hand_over(), together)
 
 
 func _join(code: String) -> void:
 	if _net != null and _net.is_open() and code.strip_edges() != "":
-		join.emit(_hand_over(), code, _player_name())
+		join.emit(_hand_over(), code)

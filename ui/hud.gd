@@ -120,7 +120,7 @@ func _center(child: Control, preset: Control.LayoutPreset, top: float, bottom: f
 func _make_top() -> void:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 8)
-	var out := UiKit.button("Leave", func() -> void: leave.emit())
+	var out := UiKit.sure_button("Leave", "Really leave?", func() -> void: leave.emit())
 	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
