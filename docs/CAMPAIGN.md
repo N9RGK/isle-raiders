@@ -128,7 +128,9 @@ only arrows and mage towers can hurt her; under-upgraded players are meant to lo
 
 ### Big upgrades
 
-The family's list of grand prizes (2026-12-23). Each belongs to the player who earned it.
+The family's list of grand prizes (2026-12-23). **At the end of a run each player is offered two or three, matching what was
+earned during that run, and keeps one.** It belongs to that player alone. **Every big upgrade has its own island and quest**;
+finishing the quest puts the upgrade among the possible choices.
 
 - **Super mage tower**, and **super walls**.
 - **Dragon nest**, for its owner only: a permanent dragon that does not take away a unit.
@@ -138,7 +140,22 @@ The family's list of grand prizes (2026-12-23). Each belongs to the player who e
 
 Claude's ideas, not decided: a friendly kraken that pulls a boat under now and then (kraken graveyard), a ghost guard where
 fallen soldiers fight on until the wave ends (undead island), a storm lighthouse that slows and strikes boats, and a giant's drum
-that knocks every raider down once a wave. Open: how many may one player bring to a battle? Suggested: one, to keep some risk.
+that knocks every raider down once a wave.
+
+| Upgrade | Island | Quest *(suggested, except the crags)* |
+|---|---|---|
+| Super mage tower | Mage college | guard the mages while they mend the cracked great crystal; it blasts the last wave |
+| Dragon nest | Dragon crags | defend the eggs, then the mother dragon |
+| Sheep farm | Sheep island | raiders steal the flock; keep enough sheep safe |
+| Super walls | Broken fortress | hold each gap while the masons rebuild the wall |
+| Ogre | Ogre's hollow | he smashes everybody until you win back his stolen dinner |
+| Floating archer platforms | Stilt village | houses in the water; fight from rafts and docks |
+| Friendly kraken | Kraken graveyard | cut a young kraken out of the nets before the boats drag it off |
+| Ghost guard | Undead island | keep the lanterns lit until dawn |
+| Storm lighthouse | Lighthouse rock | keep the lamp burning through a storm |
+| Giant's drum | Giant's table | take the drum back before the raiders wake the giant |
+
+Open: how many may one player bring to a battle? Suggested: one, to keep some risk.
 
 ### Quests
 
