@@ -97,9 +97,37 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
   standing beside the boat. A bigger boat carries more squads: this is what the ship quests are for.
 - On an island where fewer squads are allowed (many players), the rest **stay on the ship**, which is really there on that map.
 - Suggested, not confirmed: a beaten leader is hurt and rests for one trip, never gone for good.
-- This should become **the** way soldiers get better. Today squad levels, upgrade cards and the forge do nearly the same thing, which the family
-  finds clunky: four of the forge's six items (blades, armor, drums, bigger squads) repeat a card. Suggested: the forge keeps only what helps
-  towers. *Ask before changing the forge.*
+
+### Three ways to get stronger (agreed 2026-12-24, not built)
+
+Today squad levels, upgrade cards and the forge do nearly the same thing, and the family finds that clunky. Each gets its own job:
+
+1. **Squads level up** by fighting, for good: a bit more health, attack and defense each time. Small numbers, always growing.
+2. **Your island sells lasting gear:** better swords, arrows and so on. Gear for troops and gear for mages come from **separate buildings**. More
+   kinds of building at home, such as a siege workshop.
+3. **Cards between waves are mostly for this battle,** shared by the team, roguelike and random, from a **much bigger pool**. They must *look*
+   temporary: extra fighters are villagers in other clothes who run out of the houses, health is a blessing that a mage casts or a tower glows
+   with, arrows catch fire. **A few cards are small and last forever** (gold border *(suggested)*).
+
+- **Squad size is not a lasting card,** or squads would grow to hundreds. Lasting growth must feel strong but stay bounded.
+- A helper arrives **in their own boat,** with the squads they equipped at home, and can build basic things.
+
+### Longer battles with a shape (agreed 2026-12-24, not built)
+
+- **About ten waves** per battle; the first trips have four today, which is too short.
+- Harder within a battle, and harder from trip to trip, as one related progression.
+- **Mini bosses and bosses.** Each island has its own shape: a mini boss at 5 and a boss at 10; or a mini boss at 9 and a bigger one at 10; or the
+  mother dragon circling through wave 9 and coming down on 10.
+
+### New things without a new version (agreed 2026-12-24, not built)
+
+- The aim: a room full of kids is playing, and a new unit or an easier setting reaches them **without changing the game**.
+- *Numbers* (health, damage, costs, waves, bosses, card odds): live. This must cover **everything needed to tune how hard it is,** with **one main dial**
+  for easier or harder on top.
+- *New mixes of known parts* (a unit from an existing body, a color and an existing attack; a card from existing effects; an island): live too.
+- *Truly new* models, moves or behavior: a new version. So build a good box of parts early.
+- How: the server hands out the `data/` files, the host's copy is sent to guests with the island, and a battle keeps the one it started with. Data that
+  does not pass the checks in `_test_data` is refused, and the built-in copy is used.
 
 ### Helping a friend's hall (agreed 2026-12-24, not built)
 
