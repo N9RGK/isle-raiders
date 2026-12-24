@@ -72,6 +72,8 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 ## Horns: the lobby in disguise
 
 - **Expedition horn:** anyone, any time. The caller picks normal or super scary; the island is random.
+- **You can sail alone** (2026-12-23). *Maybe* the horn then summons NPC helpers, and the player's upgrades buff them too.
+  Suggested: they come from islands you saved (spearmen from the village), hold a spot by themselves, and need no orders.
 - **Help horn:** the battle is on the caller's home island.
 - Others choose go or stay; boats leave after about a minute; no penalty for staying.
 - Clients poll the relay's room list every few seconds; the room's `info` says which horn it is.
@@ -195,7 +197,7 @@ No limit on how many you use in one battle: you get all the rewards.
    shared, so everyone gets the same mix (suggested: yes)?
 1. *(answered: rebuild anything, see Home island)*
 2. What does losing an expedition cost?
-3. Can one player sail alone?
+3. *(answered: yes, see Horns)*
 4. What happens when one kid is far ahead?
 5. Who are the other heroes, and what is the Builder called? What do bonus points buy? Solo squad cap (4 for now)?
 6. Where is home saved? Browser storage is per web address and per computer, so a home made on the LAN server will not show
