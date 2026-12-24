@@ -33,6 +33,7 @@
   "cage_opens": 2.0,
   "cage_raids": {"kind": "raider", "every": 32, "count": 3},
   "net_shelter": 0.5,
+  "crowd_blow": {"share": 0.5, "fall": 3, "seconds": 0.5},
   "net_help": 1.35,
   "net_safe": 6,
   "dragon_return_cost": 9,

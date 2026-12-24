@@ -74,6 +74,7 @@ var _purses := 0
 var _luck_used := 0
 var _events: Array[Dictionary] = []
 var _next_id := 1
+var _fell: Array = []  # when our last few fell to a blow that hit a crowd, see _hurt_crowd
 var _pending_boats: Array[Dictionary] = []
 var _hits: Array[Dictionary] = []
 var _buckets: Array = []
@@ -1725,7 +1726,7 @@ func _swing(u: CoreUnit) -> void:
 		if u.spec.has("sweep"):  # a club that catches everyone near the one it was meant for
 			for f in units:
 				if f.home and f != u.target and not f.spec.get("flying", false) and _distance(f, u.target) <= float(u.spec.sweep):
-					_hurt(f, damage * 0.5)
+					_hurt_crowd(f, damage * 0.5)
 		if u.squad != null and trained("swing") > 0:
 			for f: CoreUnit in _buckets[island.tile_at(u.target.x, u.target.y)]:
 				if not f.home and f != u.target and _distance(f, u.target) <= float(cards.swing.reach):
@@ -1749,6 +1750,24 @@ func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:
 		u.dead = true
 		if by != null and not u.home:
 			_did_well(by, int(u.spec.get("deeds", 1)))
+
+
+## Clubs, barrels, boulders and fire that catch many at once. No single blow takes a healthy soldier down, and only a few may fall to such
+## blows within a moment; the others are left just standing. So a crowd never drops dead all together: there is time to see it and walk away.
+func _hurt_crowd(u: CoreUnit, damage: float) -> void:
+	if u.squad == null or u.dead or u.spec.get("flying", false):
+		_hurt(u, damage)
+		return
+	var most: Dictionary = rules.crowd_blow
+	_hurt(u, minf(damage, u.max_hp * float(most.share)))
+	if not u.dead:
+		return
+	_fell = _fell.filter(func(t: int) -> bool: return tick - t < roundi(float(most.seconds) / dt))
+	if _fell.size() >= int(most.fall):
+		u.dead = false
+		u.hp = 1.0
+	else:
+		_fell.append(tick)
 
 
 ## Some bosses call for more of a kind while they live: {kind, every (seconds), count, most (of that kind on the island)}.
@@ -2158,7 +2177,7 @@ func _step_mother(u: CoreUnit) -> void:
 					u.facing = atan2(prey.y - u.y, prey.x - u.x)
 					for f in units:
 						if f.home and _distance(u, f) <= float(spec.range) and not f.spec.get("flying", false):
-							_hurt(f, float(spec.damage))
+							_hurt_crowd(f, float(spec.damage))
 					_events.append({"e": "swing", "id": u.id, "at": prey.id})
 			if u.wait <= 0.0:
 				u.down = false
@@ -2256,7 +2275,7 @@ func _step_glows() -> void:
 			if g.wait <= 0.0:
 				for u in units:
 					if not u.spec.get("flying", false) and not u.spec.get("afloat", false) and _distance_to_strip(g, u.x, u.y) < g.r:
-						_hurt(u, float(g.hit) * (1.0 if g.get("rock", false) else _fireproof(u)))
+						_hurt_crowd(u, float(g.hit) * (1.0 if g.get("rock", false) else _fireproof(u)))
 				for b: CoreBuilding in buildings.values():
 					if _distance_to_strip(g, island.center_x(b.tile), island.center_y(b.tile)) < g.r + 0.2:
 						_hurt_building(b, g.building)
@@ -2265,7 +2284,7 @@ func _step_glows() -> void:
 		if tick % 5 == 0:
 			for u in units:
 				if not u.spec.get("flying", false) and _distance_to_strip(g, u.x, u.y) < g.r:
-					_hurt(u, float(g.damage) * dt * 5.0 * _fireproof(u))
+					_hurt_crowd(u, float(g.damage) * dt * 5.0 * _fireproof(u))
 	_glows = _glows.filter(func(g: Dictionary) -> bool: return g.wait > 0.0 or g.t > 0.0)
 
 
@@ -2464,7 +2483,7 @@ func _blow_up(u: CoreUnit) -> void:
 	_events.append({"e": "boom", "x": u.x, "y": u.y})
 	for f in units:
 		if f != u and not f.dead and not f.spec.get("flying", false) and _distance(u, f) < float(keg.radius):
-			_hurt(f, float(keg.damage))
+			_hurt_crowd(f, float(keg.damage))
 	for b: CoreBuilding in buildings.values():
 		if (island.center_x(b.tile) - u.x) ** 2 + (island.center_y(b.tile) - u.y) ** 2 < float(keg.radius) ** 2:
 			_hurt_building(b, float(keg.building))
@@ -2696,7 +2715,10 @@ func _step_hits() -> void:
 		if h.get("splash", 0.0) > 0.0:
 			for f in units:
 				if f.home == h.get("foe", false) and _distance(f, u) <= h.splash and not (h.get("foe", false) and f.spec.get("flying", false)):
-					_hurt(f, h.damage, h.get("by"))
+					if f.home:
+						_hurt_crowd(f, h.damage)
+					else:
+						_hurt(f, h.damage, h.get("by"))
 			if not h.get("burn", {}).is_empty() and not u.spec.get("afloat", false):  # the sea doesn't burn
 				_fires.append({"x": u.x, "y": u.y, "r": h.splash, "t": float(h.burn.seconds), "damage": float(h.burn.damage), "by": null})
 				_events.append({"e": "burning", "x": u.x, "y": u.y, "r": h.splash, "t": float(h.burn.seconds)})

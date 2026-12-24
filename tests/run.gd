@@ -65,6 +65,8 @@ func _init() -> void:
 	_test_map_pieces()
 	_test_dare()
 	_test_horn_clock()
+	_test_crowd_blows()
+	_test_nobody_falls_unsaid()
 	_test_crew_arrives()
 	_test_siege_ship()
 	_test_nets_and_eggs()
@@ -1511,6 +1513,68 @@ func _test_horn_clock() -> void:
 		ok(p.go_in < 0.0, "nobody going, no clock")
 	p.net.free()
 	p.free()
+
+
+## However many stand together, they never drop dead in one go (Dan, 0.15.1: "all the troops of two or three players").
+func _test_crowd_blows() -> void:
+	var most: Dictionary = GameData.all().rules.crowd_blow
+	for blow: String in ["hunter_king", "sapper"]:
+		var sim := CoreSim.new(GameData.all(), 3)
+		for n in 3:
+			sim.add_player(n, "P%d" % n)
+		sim.phase = CoreSim.FIGHT
+		var spot := sim.squads[0].tile
+		var x := sim.island.center_x(spot)
+		var y := sim.island.center_y(spot)
+		var ours: Array = sim.units.filter(func(u: CoreUnit) -> bool: return u.squad != null)
+		for u: CoreUnit in ours:
+			u.x = x
+			u.y = y
+		var foes: Array = []
+		for n in 4:
+			foes.append(sim._add_unit(blow, x, y))
+		if blow == "sapper":
+			for f: CoreUnit in foes:
+				sim._hurt(f, 9999.0)
+		else:
+			foes[0].target = ours[0]
+			foes[0].wait = 0.0
+			sim._swing(foes[0])
+			var others := ours.slice(1)
+			ok(others.all(func(u: CoreUnit) -> bool: return not u.dead), "one swing takes no healthy bystander down")
+			for f: CoreUnit in foes.slice(1):
+				f.target = ours[0]
+				f.wait = 0.0
+				sim._swing(f)
+		sim._sweep_dead()
+		var left: int = ours.filter(func(u: CoreUnit) -> bool: return not u.dead).size()
+		ok(left >= ours.size() - int(most.fall) - 1 and left < ours.size(), "%s: four blows at once, %d of %d still stand" % [blow, left, ours.size()])
+		sim.dispose()
+
+
+## Troops missing from the news are not dead until the host says so.
+func _test_nobody_falls_unsaid() -> void:
+	var sim := CoreSim.new(GameData.all(), 3)
+	sim.add_player(0, "Ann")
+	var view := UnitsView.new()
+	view.terrain = Terrain.new()
+	view.terrain.island = sim.island
+	var all: Array = CoreCodec.unpack(CoreCodec.pack(sim)).units
+	view.apply(all)
+	view.apply([])
+	ok(view.dying.is_empty() and view.unseen.size() == all.size() and view.where(int(all[0].id)) != Vector3.INF, "nobody falls because a message was missing")
+	view.apply(all)
+	ok(view.looks.size() == all.size() and view.unseen.is_empty(), "and they are simply there again")
+	view.apply(all.slice(1))
+	view.fall(int(all[0].id))
+	ok(view.dying.size() == 1 and view.unseen.is_empty() and not view.dying[0].quiet, "whoever really died falls over")
+	view.apply([])
+	for n in 6:
+		view._process(0.1)
+	ok(view.unseen.is_empty() and view.dying.filter(func(d: UnitsView.Look) -> bool: return d.quiet).size() == all.size() - 1, "the rest slip away without a fall")
+	view.terrain.free()
+	view.free()
+	sim.dispose()
 
 
 func _test_crew_arrives() -> void:

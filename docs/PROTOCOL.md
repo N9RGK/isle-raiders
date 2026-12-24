@@ -9,7 +9,7 @@ The first byte of each payload is its type. JSON is UTF-8. Numbers are little-en
 | 2 FULL | host | `{island: {size, seed, level[], ramp[], look?}}` (`look`: a name in `data/looks.json`) to a newcomer, or to all for a new island |
 | 3 META | host | `CoreSim.meta()`, whenever it changes |
 | 4 SNAP | host | snapshot, 10 a second |
-| 5 EVENTS | host | `{list: [{e, ...}]}` after the snapshot of the same tick |
+| 5 EVENTS | host | `{list: [{e, ...}]}` after the snapshot of the same tick. Only `died` means a unit died: one that is just missing from a snapshot leaves quietly |
 | 6 CMD | guest | `{c: "move", squad, tile}`, `{c: "build", kind, tile}`, `{c: "sheep", tile}`, `{c: "recruit"}`, `{c: "reinforce", squad}`, `{c: "vote", for: "stay" or "sail"}`, `{c: "repair", tile}`, `{c: "sell", tile}`, `{c: "claim", tile}`, `{c: "upgrade", tile, kind}`, `{c: "gear", item}`, `{c: "color", color}`, `{c: "land", tile}` (where my ship comes ashore), `{c: "auto", squad, on}` (may this dragon choose its own FOOMs), `{c: "pause"}` (stops or restarts, anyone may), `{c: "card", card}`, `{c: "next_wave"}` |
 | 7 NOTICE | host | `{text}` why a command was refused |
 | 8 BYE | host | `{text}` to someone kicked, or back too soon; the relay's own `kick` follows |

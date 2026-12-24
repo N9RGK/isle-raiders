@@ -24,12 +24,16 @@ class Look:
 	var carries := false  # an egg
 	var down := false  # a dragon on the ground
 	var netted := false
+	var unseen := 0.0  # seconds since the host last mentioned it
+	var quiet := false  # it left; nobody said it died
 
 const ROOM := 400
+const PATIENCE := 0.5  # how long we wait to hear what became of someone
 
 var terrain: Terrain
 var looks := {}
 var dying: Array[Look] = []
+var unseen := {}  # gone from the latest news, but not (yet) said to be dead
 var squad_colors: Array[int] = []  # palette index by squad number
 var squad_sizes: Array[float] = []  # a young dragon is smaller
 var _extras := {}  # what units wear on top: nets and stolen eggs
@@ -45,6 +49,9 @@ func apply(units: Array) -> void:
 	var seen := {}
 	for u: Dictionary in units:
 		seen[u.id] = true
+		if unseen.has(u.id):  # there after all
+			looks[u.id] = unseen[u.id]
+			unseen.erase(u.id)
 		var look: Look = looks.get(u.id)
 		var fresh := look == null
 		if fresh:
@@ -77,11 +84,23 @@ func apply(units: Array) -> void:
 		if not seen.has(id):
 			var gone: Look = looks[id]
 			looks.erase(id)
-			gone.dying = 0.001
-			if _flies[gone.kind]:
-				gone.at.y = terrain.ground(gone.at.x, gone.at.z)
-			gone.tilt = 1.0 if id % 2 else -1.0
-			dying.append(gone)
+			gone.unseen = 0.0
+			gone.moving = false
+			unseen[id] = gone
+
+
+## Only the host decides who dies. Nobody falls over just because we have not heard of them for a moment.
+func fall(id: int) -> void:
+	var gone: Look = unseen.get(id, looks.get(id))
+	if gone == null:
+		return
+	unseen.erase(id)
+	looks.erase(id)
+	gone.dying = 0.001
+	if _flies[gone.kind]:
+		gone.at.y = terrain.ground(gone.at.x, gone.at.z)
+	gone.tilt = 1.0 if id % 2 else -1.0
+	dying.append(gone)
 
 
 func act(id: int) -> void:
@@ -93,12 +112,15 @@ func act(id: int) -> void:
 ## Takes a unit away without the falling-over: it went indoors.
 func forget(id: int) -> void:
 	looks.erase(id)
+	unseen.erase(id)
 	dying = dying.filter(func(d: Look) -> bool: return d.id != id)
 
 
 func where(id: int) -> Vector3:
 	if looks.has(id):
 		return looks[id].at
+	if unseen.has(id):
+		return unseen[id].at
 	for d in dying:
 		if d.id == id:
 			return d.at
@@ -107,6 +129,7 @@ func where(id: int) -> Vector3:
 
 func clear() -> void:
 	looks.clear()
+	unseen.clear()
 	dying.clear()
 
 
@@ -170,12 +193,21 @@ func _process(delta: float) -> void:
 			_wear("egg:0", Transform3D(Basis(Vector3.UP, -look.facing), look.at + Vector3(0, 0.42 * _sizes[look.kind], 0)))
 		if look.netted:
 			_wear("net", Transform3D(Basis(Vector3.UP, look.id * 1.3), look.at))
+	for look: Look in unseen.values():
+		look.unseen += delta
+		look.walk = 0.0
+		_put(look, used, Basis(Vector3.UP, -look.facing), 0.0)
+		if look.unseen > PATIENCE:  # back on the boat, say: it slips away without a fall
+			unseen.erase(look.id)
+			look.quiet = true
+			look.dying = 0.6
+			dying.append(look)
 	for look: Look in dying.duplicate():
 		look.dying += delta * (0.4 if _afloat[look.kind] else 1.5)
 		if look.dying >= 1.0:
 			dying.erase(look)
 			continue
-		var fall := minf(1.0, look.dying * 3.0)
+		var fall := 0.0 if look.quiet else minf(1.0, look.dying * 3.0)
 		if _afloat[look.kind]:  # down by the stern, slowly
 			_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), look.dying * 0.9), -look.dying * look.dying * 3.2)
 			continue

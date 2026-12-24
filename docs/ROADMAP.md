@@ -50,6 +50,8 @@ sets and every tower in the map maker.
 
 **Fixed, 0.15.1:** "more time" before sailing could be tapped without end. It counts once per player now, and the leader has "Go now".
 
+**Fixed, 0.15.2:** whole armies dropping dead at once. A blow that hits a crowd never fells a healthy soldier, and only three can fall to such blows in half a second. Troops who leave without dying no longer fall over on screen.
+
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
 
 1. **One update at a time.** Dan says "go", and only that update is built.

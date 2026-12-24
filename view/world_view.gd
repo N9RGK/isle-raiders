@@ -327,6 +327,8 @@ func show_events(list: Array) -> void:
 				rig.shake(0.25)
 			"calmed":
 				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 1.6, e.y), Palette.GOLD, 26, 0.3)
+			"died":
+				units.fall(int(e.id))
 			"gone":
 				units.forget(int(e.id))
 			"net":
