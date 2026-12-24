@@ -53,6 +53,7 @@ var _banner := UiKit.label("", 64, Color.WHITE)
 var _end := PanelContainer.new()
 var _end_title := UiKit.label("", 44)
 var _end_text := UiKit.label("", 22)
+var _end_prizes := HBoxContainer.new()
 var _end_again: Button
 var _end_home: Button
 var _end_leave: Button
@@ -265,6 +266,9 @@ func _make_end() -> void:
 	_end_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(_end_title)
 	stack.add_child(_end_text)
+	_end_prizes.alignment = BoxContainer.ALIGNMENT_CENTER
+	_end_prizes.add_theme_constant_override("separation", 22)
+	stack.add_child(_end_prizes)
 	_end_again = UiKit.button("Sail to a new island", func() -> void: vote.emit("sail"), true)
 	_end_more = UiKit.button("Keep going", func() -> void: vote.emit("stay"), true)
 	_end_votes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -557,21 +561,27 @@ func finish(won: bool, wave: int, perfect: bool, players: Array) -> void:
 	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.score) > int(b.score))
 	_end_text.text += "\n"
 	for p: Dictionary in ranked:
-		var saved: bool = int(p.house) >= 0 and not p.house_lost
-		var note := "own house saved, bonus score!" if saved else ("own house lost" if p.house_lost else "no house chosen")
-		if p.let_down:
-			var alone: bool = not players.any(func(q: Dictionary) -> bool: return not q.house_lost)
-			note = "own house lost, half score" if p.house_lost and alone else note.trim_suffix(", bonus score!") + ", but a friend's fell: half score"
-		_end_text.text += "\n%s   %d   %s" % [str(p.name), int(p.score), note]
+		_end_text.text += "\n%s   %d" % [str(p.name), int(p.score)]
 	_end_more.visible = won
 	_end.visible = true
 
 
 ## The end of an expedition: what you bring home.
-func finish_trip(won: bool, trip: Dictionary, said: Array[String]) -> void:
+func finish_trip(won: bool, trip: Dictionary, said: Array[Dictionary]) -> void:
 	_end_title.text = ("The last battle is won!" if trip.get("last", false) else "You saved %s!" % str(trip.title) if trip.kind == "trip" else "The hall stands!") if won \
 		else ("The raiders took it" if trip.kind == "trip" else "The hall fell")
-	_end_text.text = "\n".join(said)
+	_end_text.text = "You bring home:" if won else "You still bring home a small prize:"
+	for c in _end_prizes.get_children():
+		c.queue_free()
+	for prize: Dictionary in said:
+		var one := VBoxContainer.new()
+		one.add_child(UiKit.big_picture(_portrait(str(prize.icon), 0), 112))
+		var words := UiKit.label(str(prize.text), 21)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		words.autowrap_mode = TextServer.AUTOWRAP_WORD
+		words.custom_minimum_size.x = 170
+		one.add_child(words)
+		_end_prizes.add_child(one)
 	for b: Button in [_end_more, _end_again, _end_leave]:
 		b.visible = false
 	_end_votes.visible = false

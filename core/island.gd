@@ -124,6 +124,15 @@ func _try_generate(rng: CoreRng) -> bool:
 		var d := (x - hx) * (x - hx) + (y - hy) * (y - hy)
 		if level[t] == 1 and d * 10 + rng.below(50) < 90:
 			level[t] = 2
+	if size >= 15:  # bigger islands get a second hill, across from the first
+		var ox := clampi(size - 1 - hx + (rng.below(3) - 1) * 2, 3, size - 4)
+		var oy := clampi(size - 1 - hy + (rng.below(3) - 1) * 2, 3, size - 4)
+		if absi(ox - hx) + absi(oy - hy) < 6:
+			ox = clampi(hx + (6 if hx < size / 2 else -6), 3, size - 4)
+		for t in n:
+			var d := (t % size - ox) * (t % size - ox) + (t / size - oy) * (t / size - oy)
+			if level[t] == 1 and d * 10 + rng.below(40) < 60:
+				level[t] = 2
 	_smooth(2)
 	for t in n:
 		var y := t / size

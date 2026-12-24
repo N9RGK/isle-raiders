@@ -49,7 +49,7 @@ func _ready() -> void:
 	sun.shadow_bias = 0.06
 	sun.shadow_normal_bias = 1.6
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 60.0
+	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
 	add_child(rig)
 	add_child(units)
@@ -372,7 +372,7 @@ func _show_house_flags() -> void:
 	var on_house := {}
 	for p: Dictionary in meta.players:
 		var t := int(p.house)
-		if t < 0 or p.house_lost or not _buildings.has(t):
+		if t < 0 or not _buildings.has(t):
 			continue
 		var place: int = on_house.get(t, 0)
 		on_house[t] = place + 1

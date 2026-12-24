@@ -18,16 +18,23 @@ var _dragging := false
 var _touches := {}
 var _pinch := 0.0
 var _shake := 0.0
+var farthest := 36.0
+var _framed := 0
 var aside := 0.0  # slides the picture sideways, to leave room for the menu
 
 
 func _ready() -> void:
 	camera.fov = 24.0
-	camera.far = 120.0
+	camera.far = 180.0
 	add_child(camera)
 
 
 func frame_island(size: int) -> void:
+	farthest = 36.0 * maxf(1.0, size / 13.0)
+	if size != _framed:  # step back for a bigger island, but leave the view alone when the same one is drawn again
+		_framed = size
+		distance = 27.0 * maxf(1.0, size / 13.0 * 0.82)
+		_distance = distance
 	position = Vector3(size / 2.0, 0.5, size / 2.0)
 
 
@@ -48,14 +55,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			var p: Array = _touches.values()
 			var gap: float = p[0].distance_to(p[1])
 			if _pinch > 0.0:
-				distance = clampf(distance * _pinch / maxf(gap, 1.0), 13.0, 36.0)
+				distance = clampf(distance * _pinch / maxf(gap, 1.0), 13.0, farthest)
 			_pinch = gap
 			_dragging = true
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			distance = maxf(13.0, distance * 0.92)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
-			distance = minf(36.0, distance * 1.08)
+			distance = minf(farthest, distance * 1.08)
 		elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			if event.pressed:
 				_pressed_at = event.position

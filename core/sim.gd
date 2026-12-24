@@ -128,8 +128,7 @@ func add_player(id: int, player_name: String, wish := -1, perks := {}) -> void:
 	var brings := _fair_perks(perks)
 	players[id] = {"id": id, "perks": brings, "name": short_name, "color": color, "supplies": old.get("supplies", purse + int(brings.supplies) + _gift),
 		"gear": gear, "hearts": old.get("hearts", 1 if relic == "found" else 0),
-		"score": old.get("score", 0), "house": old.get("house", -1), "house_lost": old.get("house_lost", false),
-		"let_down": old.get("let_down", false)}  # a friend's house fell on their watch
+		"score": old.get("score", 0), "house": old.get("house", -1)}  # house: where their flag flies, just for fun
 	_left.erase(short_name)
 	# A squad left behind by someone who dropped out comes first.
 	var given := 0
@@ -252,8 +251,7 @@ func _cmd_sell(player: int, tile: int) -> String:
 	return ""
 
 
-## Marks a house as yours. Save it for a better score; lose it and your score is halved.
-## You may change your mind until the first wave. Any number of players may share a house, so nobody is left out.
+## Flies your flag on a house, just for fun: it changes no score and no pay. Any number of players may share one.
 func _cmd_claim(player: int, tile: int) -> String:
 	if phase == WON or phase == LOST:
 		return "game over"
@@ -264,22 +262,10 @@ func _cmd_claim(player: int, tile: int) -> String:
 	var me: Dictionary = players[player]
 	if me.house == tile:
 		return "it's already yours"
-	if me.house >= 0 and phase != PREP or me.house_lost:
-		return "you already have a house"
 	me.house = tile
 	_events.append({"e": "claimed", "tile": tile})
 	meta_version += 1
 	return ""
-
-
-## The score as it stands. Saving your own house raises it; letting a friend's house fall lowers it, once.
-func final_score(p: Dictionary) -> int:
-	var share := 1.0
-	if p.house >= 0 and not p.house_lost:
-		share = float(rules.own_house_saved)
-	if p.let_down:
-		share *= float(rules.friend_house_lost)
-	return roundi(p.score * share)
 
 
 ## Trades a dragon back for a full squad of soldiers, whichever kind you have fewer of. No nest needed, no money back.
@@ -910,13 +896,16 @@ func _place_houses() -> void:
 	for l: Array in island.landings:
 		beach[l[0]] = true
 	var placed := 0
+	var wanted := int(rules.large_island_houses if island.size >= int(rules.large_island) else rules.houses)
 	for pass_index in 400:
-		if placed >= int(rules.houses):
+		if placed >= wanted:
 			return
 		var t := rng.below(island.level.size())
 		var spacing := 3 if pass_index < 200 else 2
 		if island.level[t] == 0 or (beach.has(t) and pass_index < 300) or why_not_build_quiet(t) != "":
 			continue
+		if pass_index < 200 and island.level[t] == 1 and rng.unit() < float(rules.high_ground_houses):
+			continue  # a slight taste for high ground
 		var crowded := false
 		for other: int in buildings:
 			var gap := absi(other % island.size - t % island.size) + absi(other / island.size - t / island.size)
@@ -1038,12 +1027,11 @@ func _end_wave() -> void:
 	var pay := int(rules.wave_supplies)
 	for b: CoreBuilding in buildings.values():
 		pay += int(b.spec.get("pay", 0))
-	var safe := _lost_this_wave == 0  # the whole village made it through this wave
-	if safe:
-		pay += int(rules.no_house_lost_bonus)
+	var saved := houses_standing()  # every house still up pays everyone, so all of them are worth guarding
+	pay += saved * int(rules.saved_house_supplies)
 	for p: Dictionary in players.values():
 		p.supplies += pay
-		p.score += int(rules.wave_score) + (int(rules.safe_wave_score) if safe else 0)
+		p.score += int(rules.wave_score) + saved * int(rules.saved_house_score)
 	for b: CoreBuilding in buildings.values():
 		b.hp = minf(b.max_hp, b.hp + b.max_hp * float(rules.repair_after_wave))
 	# An upgraded house sends a fresh soldier to every squad that needs one, wherever it stands. Fallen squads stay fallen.
@@ -1052,7 +1040,7 @@ func _end_wave() -> void:
 			if s.tile >= 0 and not s.members.is_empty():
 				for i in mini(int(rules.soldiers_back_per_wave), squad_size(s) - s.members.size()):
 					_add_member(s, island.center_x(s.tile), island.center_y(s.tile))
-	_events.append({"e": "cleared", "n": wave, "pay": pay, "safe": safe})
+	_events.append({"e": "cleared", "n": wave, "pay": pay, "saved": saved, "safe": _lost_this_wave == 0})
 	if relic == "none" and wave >= int(rules.relic_from_wave) and rng.unit() < float(rules.relic_chance):
 		_wash_up_relic()
 
@@ -1395,27 +1383,11 @@ func _hurt_building(b: CoreBuilding, damage: float) -> void:
 	_events.append({"e": "knock", "tile": b.tile})
 	if b.hp <= 0.0 and buildings.has(b.tile):
 		buildings.erase(b.tile)
-		var owners: Array = []
 		if b.spec.family == "house":
 			houses_lost += 1
-			owners = _house_falls(b.tile)
 			_lost_this_wave += 1
-		_events.append({"e": "fell", "tile": b.tile, "kind": b.kind, "owners": owners})
+		_events.append({"e": "fell", "tile": b.tile, "kind": b.kind})
 		_buildings_changed()
-
-
-## Everyone who does not live there pays for a friend's lost house, so the whole team guards every flag.
-## With nobody else to pay (playing alone, or all in one house) the owners pay themselves. Returns the owners.
-func _house_falls(tile: int) -> Array:
-	var owners: Array = players.values().filter(func(p: Dictionary) -> bool: return p.house == tile)
-	if owners.is_empty():
-		return []
-	for p: Dictionary in owners:
-		p.house_lost = true
-	var others: Array = players.values().filter(func(p: Dictionary) -> bool: return p.house != tile)
-	for p: Dictionary in (owners if others.is_empty() else others):
-		p.let_down = true
-	return owners.map(func(p: Dictionary) -> int: return p.id)
 
 
 ## Circles the island until told where to go, swoops, breathes fire, and climbs away again.
@@ -1445,6 +1417,10 @@ func _step_dragon(u: CoreUnit) -> void:
 	var tx := s.goal_x
 	var ty := s.goal_y
 	var pace := float(u.spec.dive_speed)
+	s.idle = s.idle + dt if s.wait <= 0.0 and s.goal_x < 0.0 and phase == FIGHT else 0.0
+	if s.idle >= float(u.spec.foom_alone_after):  # nobody said where, so it picks the biggest crowd by itself
+		s.idle = 0.0
+		_dive_at_crowd(s, float(u.spec.foom_radius))
 	if s.goal_x < 0.0:
 		var a := atan2(u.y - middle, u.x - middle) + 0.35
 		tx = middle + cos(a) * (middle - 1.6)
@@ -1464,6 +1440,20 @@ func _step_dragon(u: CoreUnit) -> void:
 		s.goal_x = -1.0
 		s.goal_y = -1.0
 		meta_version += 1
+
+
+func _dive_at_crowd(s: CoreSquad, radius: float) -> void:
+	var foes := units.filter(func(f: CoreUnit) -> bool: return not f.home)
+	var most := 0
+	for i in range(0, foes.size(), maxi(1, foes.size() / 24)):  # a couple of dozen guesses is plenty
+		var at: CoreUnit = foes[i]
+		var crowd := 0
+		for f: CoreUnit in foes:
+			crowd += 1 if (f.x - at.x) ** 2 + (f.y - at.y) ** 2 < radius * radius else 0
+		if crowd > most:
+			most = crowd
+			s.goal_x = at.x
+			s.goal_y = at.y
 
 
 func _foom(u: CoreUnit, x: float, y: float) -> void:
@@ -1686,7 +1676,6 @@ func meta() -> Dictionary:
 		"early": early_bonus(), "endless": endless, "stay": votes_for("stay"), "sail": votes_for("sail"), "enough": players.size() / 2 + 1,
 		"players": players.values().map(func(p: Dictionary) -> Dictionary:
 			var out := p.duplicate(true)
-			out.score = final_score(p)
 			out.vote = votes.get(p.id, "")
 			return out),
 		"squads": squads.map(func(s: CoreSquad) -> Dictionary: return {

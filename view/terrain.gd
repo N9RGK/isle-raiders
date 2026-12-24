@@ -232,13 +232,14 @@ func _build_sea() -> void:
 	mat.shader = preload("res://view/sea.gdshader")
 	mat.set_shader_parameter("shore", ImageTexture.create_from_image(img))
 	mat.set_shader_parameter("span", span)
+	mat.set_shader_parameter("reach", maxf(1.0, island.size / 13.0))
 	mat.set_shader_parameter("sea", Palette.SEA)
 	mat.set_shader_parameter("deep", Palette.SEA_DEEP)
 	mat.set_shader_parameter("foam", Palette.FOAM)
 	mat.set_shader_parameter("fog_color", Palette.FOG)
 	mat.set_shader_parameter("middle", Vector2(island.size, island.size) / 2.0)
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(160, 160)
+	plane.size = Vector2(240, 240)
 	var sea := MeshInstance3D.new()
 	sea.mesh = plane
 	sea.material_override = mat

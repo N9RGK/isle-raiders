@@ -3,6 +3,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 uniform sampler2D shore : filter_linear, repeat_disable;
 uniform float span = 21.0;
 uniform vec2 middle;
+uniform float reach = 1.0;  // how much bigger than a 13-tile island
 uniform vec3 sea : source_color;
 uniform vec3 deep : source_color;
 uniform vec3 foam : source_color;
@@ -27,5 +28,5 @@ void fragment() {
 	float glint = sin(spot.x * 1.3 + sin(spot.y * 0.8 + TIME * 0.25) * 2.0) * sin(spot.y * 3.1 + TIME * 0.4 + sin(spot.x * 0.6) * 2.0);
 	color = mix(color, foam, smoothstep(0.93, 0.98, glint) * 0.22);
 	// The world ends in fog.
-	ALBEDO = mix(color, fog_color, smoothstep(7.5, 17.0, distance(spot, middle)));
+	ALBEDO = mix(color, fog_color, smoothstep(7.5 * reach, 17.0 * reach, distance(spot, middle)));
 }

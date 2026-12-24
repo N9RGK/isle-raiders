@@ -35,6 +35,7 @@ func _init() -> void:
 	_test_dragon()
 	_test_repair()
 	_test_own_house()
+	_test_lazy_dragon()
 	_test_sell()
 	_test_tower_gear()
 	_test_early()
@@ -100,15 +101,16 @@ func _codec_values() -> Dictionary:
 	return {"hex": CoreCodec.pack(sim).hex_encode()}
 
 
+## Most rules are tested on a small island, where everything is near.
 func _sim(seed_value: int) -> CoreSim:
-	var sim := CoreSim.new(GameData.all(), seed_value)
+	var sim := CoreSim.new(GameData.all(), seed_value, {"size": 13})
 	sim.add_player(0, "Ann")
 	return sim
 
 
 func _test_islands() -> void:
 	for s in range(1, 151):
-		var isle := CoreIsland.generate(13, s)
+		var isle := CoreIsland.generate([13, 17, 21][s % 3], s)
 		var land := Array(isle.level).filter(func(v: int) -> bool: return v > 0).size()
 		if isle.reachable_from(isle.landings[0][0]).size() != land:
 			ok(false, "island %d has land you can't walk to" % s)
@@ -556,7 +558,7 @@ func _test_safe_bonus() -> void:
 	sim._hurt_building(house, 9999.0)
 	sim._end_wave()
 	var dented: int = sim.take_events().filter(func(e: Dictionary) -> bool: return e.e == "cleared")[0].pay
-	ok(perfect == dented + 4 + 1, "a bonus when no house falls (%d, %d)" % [perfect, dented])
+	ok(perfect == dented + 3, "every house saved pays (%d, %d)" % [perfect, dented])
 	sim.dispose()
 
 
@@ -629,34 +631,50 @@ func _test_repair() -> void:
 func _test_own_house() -> void:
 	var sim := _sim(5)
 	sim.add_player(1, "Ben")
-	sim.add_player(2, "Cat")
 	var houses: Array = sim.buildings.keys()
-	ok(sim.apply(0, {"c": "claim", "tile": houses[0]}) == "", "claim a house")
-	ok(sim.apply(1, {"c": "claim", "tile": houses[0]}) == "", "friends may share a house")
-	ok(sim.apply(1, {"c": "claim", "tile": houses[1]}) == "" and sim.apply(1, {"c": "claim", "tile": houses[2]}) == "", "change your mind before the first wave")
+	ok(sim.apply(0, {"c": "claim", "tile": houses[0]}) == "" and sim.apply(1, {"c": "claim", "tile": houses[0]}) == "", "friends may share a flag")
 	sim._start_wave()
-	ok(sim.apply(1, {"c": "claim", "tile": houses[1]}) != "", "but not after")
 	sim._end_wave()
+	var had: int = sim.players[0].supplies
+	ok(sim.players[0].score == 175 and sim.players[1].score == 175, "every house saved scores for everyone")
 	sim._start_wave()
 	sim._hurt_building(sim.buildings[houses[0]], 9999.0)
-	var scores: Array = sim.meta().players.map(func(p: Dictionary) -> int: return p.score)
-	ok(scores == [150, 113, 75], "the owner keeps theirs, everyone else is halved: %s" % [scores])
-	ok(sim.take_events().any(func(e: Dictionary) -> bool: return e.e == "fell" and e.owners == [0]), "everyone hears whose house it was")
-	sim._hurt_building(sim.buildings[houses[2]], 9999.0)
-	scores = sim.meta().players.map(func(p: Dictionary) -> int: return p.score)
-	ok(scores == [75, 75, 75], "a second house halves nobody twice: %s" % [scores])
-	ok(sim.apply(0, {"c": "claim", "tile": houses[1]}) == "you already have a house", "no swapping a lost house")
+	sim._end_wave()
+	ok(sim.players[0].score == 325 and sim.players[1].score == 325, "a lost house takes nothing away, from anyone")
+	ok(sim.players[0].supplies == had + 3 + 2 * 3, "and only the ones still standing pay: %d" % (sim.players[0].supplies - had))
+	ok(sim.apply(0, {"c": "claim", "tile": houses[1]}) == "", "move your flag whenever you like")
 	sim.dispose()
-	sim = _sim(5)
-	houses = sim.buildings.keys()
-	sim.apply(0, {"c": "claim", "tile": houses[0]})
+	var high := 0
+	var all := 0
+	for n in 150:
+		sim = CoreSim.new(GameData.all(), 5000 + n)
+		ok(sim.houses_standing() == 4, "four houses on a big island")
+		for t: int in sim.buildings:
+			all += 1
+			high += 1 if sim.island.level[t] > 1 else 0
+		sim.dispose()
+	ok(high > all * 0.3 and high < all * 0.75, "houses like high ground a little: %d of %d" % [high, all])
+
+
+func _test_lazy_dragon() -> void:
+	var sim := _sim(5)
+	var s: CoreSquad = sim.squads[0]
+	for m in s.members:
+		m.dead = true
+	sim._sweep_dead()
+	s.kind = "dragon"
+	s.tile = -1
+	sim._add_member(s, 6.0, 6.0)
 	sim._start_wave()
-	sim._end_wave()
-	sim._start_wave()
-	sim._hurt_building(sim.buildings[houses[1]], 9999.0)
-	ok(sim.meta().players[0].score == 225, "a house nobody claimed costs no one")
-	sim._hurt_building(sim.buildings[houses[0]], 9999.0)
-	ok(sim.meta().players[0].score == 75, "alone, you pay for it yourself")
+	sim._pending_boats.clear()
+	for i in 6:
+		sim._add_unit("raider", 8.0 + i * 0.1, 8.0)
+	var big := false
+	for i in 200:
+		sim.step()
+		for e in sim.take_events():
+			big = big or (e.e == "foom" and e.r > 1.0)
+	ok(big, "a dragon FOOMs by itself when nobody tells it where")
 	sim.dispose()
 
 

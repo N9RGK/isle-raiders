@@ -4,7 +4,7 @@ extends Node
 
 signal finished(why: String)
 ## A campaign battle is over. Whoever listens fills said with what the player wins, one line each.
-signal trip_over(trip: Dictionary, facts: Dictionary, said: Array[String])
+signal trip_over(trip: Dictionary, facts: Dictionary, said: Array[Dictionary])
 
 var session := GameSession.new()
 var world := WorldView.new()
@@ -78,7 +78,7 @@ func _on_island(d: Dictionary, my_id: int) -> void:
 	hud.drop_tool()
 	hud.panel.close()
 	hud.setup(my_id, session.hosting)
-	hud.hint("Tap a house to make it yours")
+	hud.hint("Tap a squad, then tap where it should stand")
 	world.show_island(island, my_id)
 
 
@@ -91,10 +91,6 @@ func _on_meta(meta: Dictionary) -> void:
 	if not meta.trip.is_empty() and _phase == "" and meta.phase == "prep":
 		hud.banner(str(meta.trip.title))
 		hud.toast(str(meta.trip.story), 7.0)
-	if meta.trip.get("kind", "") == "attack" and _phase == "" and _selected < 0 and _tool == "":
-		hud.hint("Tap a squad, then tap where it should stand")
-	if int(_me().get("house", -1)) >= 0 and _phase == "prep" and _selected < 0 and _tool == "":
-		hud.hint("Tap a squad, then tap where it should stand")
 	if meta.stay + meta.sail > 0 and _phase == "won" and not hud._end.visible:
 		hud.finish(true, int(meta.wave), int(meta.houses_lost) == 0, meta.players)  # a friend is already voting
 	if meta.phase != _phase:
@@ -121,7 +117,7 @@ func _end_trip() -> void:
 		return
 	_reported = true
 	var won := _phase == "won"
-	var said: Array[String] = []
+	var said: Array[Dictionary] = []
 	trip_over.emit(_meta.trip, {"won": won, "mine": session.hosting, "alone": _meta.players.size() == 1, "hearts": int(_me().get("hearts", 0))}, said)
 	hud.hint("")
 	if won:
@@ -155,30 +151,16 @@ func _on_events(list: Array) -> void:
 				for p: Dictionary in _meta.players:
 					if int(p.id) == int(e.by):
 						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
-			"fell": _say_house_fell(e.get("owners", []))
+			"fell":
+				if GameData.all().buildings[e.kind].family == "house" and _meta.trip.get("kind", "") != "attack":
+					hud.banner("A house fell!")
 			"sold":
 				if int(e.to) == session.my_id and int(e.by) != session.my_id:
 					for p: Dictionary in _meta.players:
 						if int(p.id) == int(e.by):
 							hud.toast("%s sold your %s. You got %d supplies" % [str(p.name), str(GameData.all().buildings[e.kind].name).to_lower(), int(e.pay)])
-			"claimed": hud.toast("A house has a new protector")
 			"hatched": hud.banner("A dragon rider joins the fight!")
-			"cleared": hud.banner(("Every house safe!  +%d supplies" if e.safe else "Wave beaten  +%d supplies") % int(e.pay))
-
-
-## owners: ids of the players who lived there.
-func _say_house_fell(owners: Array) -> void:
-	if owners.is_empty():
-		return
-	var ids := owners.map(func(id: Variant) -> int: return int(id))  # numbers arrive as floats over the network
-	var names: Array = _meta.players.filter(func(p: Dictionary) -> bool: return int(p.id) in ids).map(func(p: Dictionary) -> String: return str(p.name))
-	var others: bool = _meta.players.size() > names.size()
-	if session.my_id in ids:
-		hud.banner("Your house fell!")
-		hud.toast("Your friends' scores are cut in half" if others else "Your score is cut in half")
-	else:
-		hud.banner("%s's house fell!" % " and ".join(names))
-		hud.toast("Your score is cut in half. Protect your friends!")
+			"cleared": hud.banner("%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
 
 
 func _building_at(tile: int) -> Dictionary:
@@ -193,8 +175,6 @@ func _open_panel(tile: int) -> void:
 	if b.is_empty():
 		_close_panel()
 		return
-	hud.panel.alone = _meta.players.size() == 1
-	hud.panel.friends_here = _meta.players.filter(func(p: Dictionary) -> bool: return int(p.house) == tile and int(p.id) != session.my_id).map(func(p: Dictionary) -> String: return str(p.name))
 	hud.panel.builder = ""
 	for p: Dictionary in _meta.players:
 		if int(p.id) == int(b.owner) and int(p.id) != session.my_id:

@@ -290,23 +290,23 @@ func attack_setup() -> Dictionary:
 # ---------------------------------------------------------------- battles: what comes of them
 
 ## trip: meta.trip of the battle. facts: {won, mine (my own horn), alone, hearts (Star Hearts still in my pocket)}.
-## Changes the campaign and returns what happened, one line each, to show the player.
-func finish(trip: Dictionary, facts: Dictionary) -> Array[String]:
-	var said: Array[String] = []
+## Changes the campaign and returns what happened, each with a picture: [{icon, text}].
+func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
+	var said: Array[Dictionary] = []
 	var won: bool = facts.get("won", false)
 	var before := int(home.gold)
 	var found := clampi(int(facts.get("hearts", 0)), 0, 2)
 	if str(trip.get("kind")) == "attack":
 		if not facts.get("mine", false):
 			home.gold += int(book.gold.helped)
-			said.append("Thank you for helping!")
+			said.append({"icon": "keep1", "text": "Thank you for helping!"})
 		elif won:
 			_pay_for_level(at(int(home.buildings[0].tile)))
 			before = int(home.gold)
 			home.gold += int(book.gold.held) + (int(book.gold.alone) if facts.get("alone", false) else 0)
-			said.append("Your hall is now a %s!" % str(data.buildings[home.buildings[0].kind].name).to_lower())
+			said.append({"icon": home.buildings[0].kind, "text": "Your hall is now a %s!" % str(data.buildings[home.buildings[0].kind].name).to_lower()})
 		else:
-			said.append("The hall stays as it was. Try again when you're ready.")
+			said.append({"icon": home.buildings[0].kind, "text": "The hall stays as it was. Try again any time"})
 	else:
 		var danger := str(trip.get("danger", "normal"))
 		if not book.trip_waves.has(danger):
@@ -321,12 +321,11 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[String]:
 				var known: bool = home.units.has(unit)
 				_learn(unit)
 				var people := str(data.units[unit].name).to_lower()
-				said.append(("Your %s are veterans now: one more in each squad" if known else "You learned to lead %s!") % people)
+				said.append({"icon": unit, "text": ("Your %s are veterans now: one more in each squad" if known else "You learned to lead %s!") % people})
 				if not known:
 					home.picks[1] = unit if home.picks[1] == home.picks[0] else home.picks[1]
 		else:
 			home.gold += int(book.gold.lost)
-			said.append("A small prize for trying")
 		if last and last_trip_next():
 			if won:
 				home.trips = int(book.trips)
@@ -339,9 +338,9 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[String]:
 	home.hearts += found
 	home.hearts_won += found
 	if home.gold > before:
-		said.append("+%d gold" % (int(home.gold) - before))
+		said.append({"icon": "chest", "text": "%d gold" % (int(home.gold) - before)})
 	if found > 0:
-		said.append("+%d Star Heart%s" % [found, "" if found == 1 else "s"])
+		said.append({"icon": "star_heart", "text": "%d Star Heart%s" % [found, "" if found == 1 else "s"]})
 	return said
 
 

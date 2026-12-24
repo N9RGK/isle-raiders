@@ -64,6 +64,8 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"farm2": _farm(k, 2)
 			"farm3": _farm(k, 3)
 			"cottage": _cottage(k)
+			"star_heart": _star_heart(k)
+			"chest": _chest(k)
 			"boat": _boat(k)
 			"tree": _tree(k)
 			"bush": _bush(k)
@@ -177,6 +179,33 @@ static func _farm(k: MeshKit, level: int) -> void:
 			var a := i * PI / 2 + 0.4
 			k.box(Vector3(0.34, 0.09, 0.015), Vector3(0.22 + cos(a) * 0.19, 0.58 + sin(a) * 0.19, -0.08), Palette.THATCH.lightened(0.3), Vector3(0, 0, a))
 		k.ball(0.035, Vector3(0.22, 0.58, -0.075), Palette.WOOD_DARK)
+
+
+## Only seen as pictures on cards. Half a tile tall, like a soldier.
+static func _star_heart(k: MeshKit) -> void:
+	var side := Vector3(0.7071, 0, -0.7071)  # square to the picture's camera
+	for way: float in [-1.0, 1.0]:
+		k.ball(0.125, side * 0.095 * way + Vector3(0, 0.33, 0), Palette.GOLD, Vector3.ONE, 14)
+	for i in 9:  # tapers down to the point
+		var f := i / 8.0
+		var wide := 0.105 * (1.0 - f * f)
+		for way: float in [-1.0, 1.0]:
+			k.ball(0.115 * (1.0 - f) + 0.012, side * wide * way + Vector3(0, 0.3 - f * 0.25, 0), Palette.GOLD, Vector3.ONE, 10)
+	k.ball(0.03, side * -0.12 + Vector3(0.08, 0.4, 0.08), Color.WHITE, Vector3.ONE, 8)
+	for i in 5:
+		var a := TAU * i / 5.0 + 0.3
+		k.ball(0.022, side * cos(a) * 0.25 + Vector3(0, 0.25 + sin(a) * 0.22, 0), Palette.CRYSTAL, Vector3.ONE, 6)
+
+
+static func _chest(k: MeshKit) -> void:
+	k.box(Vector3(0.26, 0.17, 0.4), Vector3(0, 0.085, 0), Palette.WOOD)
+	k.cone(0.13, 0.13, 0.4, Vector3(-0.12, 0.27, 0), Palette.WOOD, 10, Vector3(PI / 2, 0, 0))
+	for z: float in [-0.17, 0.0, 0.17]:
+		k.box(Vector3(0.275, 0.18, 0.03), Vector3(0, 0.086, z), Palette.GOLD)
+	for i in 16:
+		var a := i * 2.4
+		k.ball(0.045, Vector3(0.03 + cos(a) * 0.07, 0.19 + (i % 4) * 0.014, sin(a) * 0.03 * (i % 6)), Palette.GOLD, Vector3(1, 0.6, 1), 6)
+	k.box(Vector3(0.02, 0.07, 0.06), Vector3(0.135, 0.12, 0), Palette.INK)
 
 
 static func _cottage(k: MeshKit) -> void:

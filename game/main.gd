@@ -77,7 +77,7 @@ func _show_home(note: String) -> void:
 func _start_trip() -> MatchScreen:
 	var m := _start(_show_home)
 	m.session.perks = _campaign.perks()
-	m.trip_over.connect(func(trip: Dictionary, facts: Dictionary, said: Array[String]) -> void:
+	m.trip_over.connect(func(trip: Dictionary, facts: Dictionary, said: Array[Dictionary]) -> void:
 		said.append_array(_campaign.finish(trip, facts))
 		Save.store(_campaign))
 	return m

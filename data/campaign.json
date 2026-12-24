@@ -2,7 +2,7 @@
   "save_version": 1,
   "season": 1,
   "trips": 10,
-  "home_size": 17,
+  "home_size": 21,
   "start_gold": 30,
   "start_units": ["guard", "archer"],
   "gold": {"normal": 30, "scary": 50, "last": 80, "lost": 10, "helped": 15, "held": 10, "alone": 10},
@@ -18,7 +18,7 @@
   },
   "everyday": {"cottage": 10, "tower": 8, "wall": 3, "gatehouse": 6},
   "trip_waves": {"normal": [1, 2, 3, 4, 5], "scary": [2, 3, 4, 5, 6, 7], "last": [1, 2, 3, 4, 5, 6, 7, 8]},
-  "trip_scale": {"normal": 1.0, "scary": 1.1, "last": 1.1},
+  "trip_scale": {"normal": 1.0, "scary": 1.35, "last": 1.35},
   "attack_waves": [[1, 2, 3], [2, 3, 4, 5]],
   "islands": {
     "village": {"title": "Spear village", "story": "A small village is about to be raided. Its spearmen will fight beside you.", "unit": "spear", "villagers": "spear"},
@@ -28,11 +28,11 @@
   },
   "last": {"title": "The last battle", "story": "Every raider ship there is. Hold out through all eight waves."},
   "keepsakes": {
-    "spear_banner": {"name": "Spear banner", "blurb": "You know spearmen from the very start.", "needs": "unit:spear"},
-    "golden_pick": {"name": "Golden pick", "blurb": "Your island starts with a gold mine.", "needs": "main:mine"},
-    "magic_seeds": {"name": "Magic seeds", "blurb": "Your island starts with a farm.", "needs": "main:farm"},
-    "lucky_heart": {"name": "Lucky Star Heart", "blurb": "You start with a Star Heart.", "needs": "hearts"},
-    "treasure_chest": {"name": "Treasure chest", "blurb": "You start with 30 more gold.", "needs": "gold"}
+    "spear_banner": {"name": "Spear banner", "blurb": "You know spearmen from the very start.", "needs": "unit:spear", "icon": "spear"},
+    "golden_pick": {"name": "Golden pick", "blurb": "Your island starts with a gold mine.", "needs": "main:mine", "icon": "mine1"},
+    "magic_seeds": {"name": "Magic seeds", "blurb": "Your island starts with a farm.", "needs": "main:farm", "icon": "farm1"},
+    "lucky_heart": {"name": "Lucky Star Heart", "blurb": "You start with a Star Heart.", "needs": "hearts", "icon": "star_heart"},
+    "treasure_chest": {"name": "Treasure chest", "blurb": "You start with 30 more gold.", "needs": "gold", "icon": "chest"}
   },
   "chest_gold": 30
 }

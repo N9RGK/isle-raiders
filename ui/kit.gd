@@ -71,6 +71,40 @@ static func button(text: String, pressed: Callable, main := false) -> Button:
 	return b
 
 
+## A choice with a big picture, so nobody has to read to know what it is.
+static func picture_card(picture: Texture2D, title: String, about: String, picked: Callable) -> Button:
+	var b := button("", picked)
+	b.custom_minimum_size = Vector2(186, 236)
+	for state: String in ["normal", "hover", "pressed"]:
+		var box := _box(Color.WHITE if state == "normal" else Color("fff3d6"), 16, 8, 8)
+		box.set_border_width_all(4)
+		box.border_color = Palette.GOLD if state != "normal" else Color(Palette.INK, 0.15)
+		b.add_theme_stylebox_override(state, box)
+	var stack := VBoxContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	stack.add_theme_constant_override("separation", 0)
+	stack.add_child(big_picture(picture, 128))
+	for words: Array in [[title, 24], [about, 17]]:
+		var l := label(words[0], words[1])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stack.add_child(l)
+	b.add_child(stack)
+	return b
+
+
+static func big_picture(picture: Texture2D, size: int) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = picture
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = Vector2(size, size)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
 ## Your own little guard. Tap it to change your color.
 static func portrait_button(picture: Texture2D, color: Color, pressed: Callable) -> Button:
 	var b := button("", pressed)
@@ -144,7 +178,7 @@ static func _wrap(text: String) -> String:
 ## A picture of a real model, for buttons. Drawn once.
 static func portrait(parent: Node, kind: String, tint := Palette.PLAYERS[0]) -> Texture2D:
 	var view := SubViewport.new()
-	view.size = Vector2i(128, 128)
+	view.size = Vector2i(192, 192)
 	view.transparent_bg = true
 	view.own_world_3d = true
 	view.msaa_3d = Viewport.MSAA_4X
@@ -161,7 +195,7 @@ static func portrait(parent: Node, kind: String, tint := Palette.PLAYERS[0]) -> 
 		mat.shader = load("res://view/units.gdshader")
 		mat.set_shader_parameter("tint", tint)
 		node.material_override = mat
-		tall = 1.5 if kind == "dragon" else 0.5
+		tall = {"dragon": 1.5, "boat": 1.7}.get(kind, 0.5)
 		if kind == "dragon":
 			node.position.y = 0.55
 	view.add_child(node)

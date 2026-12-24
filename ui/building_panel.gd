@@ -58,9 +58,7 @@ static func open_upgrades(kind: String, hearts: int) -> Array:
 	return all[kind].upgrades.filter(func(k: String) -> bool: return hearts > 0 or not all[k].get("legendary", false))
 
 
-var alone := false  # nobody else is playing
 var builder := ""  # the friend who built this, "" if it was me or someone gone
-var friends_here: Array = []  # names of friends whose house this is
 
 ## building: its entry in meta.buildings. me: my entry in meta.players.
 func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
@@ -69,7 +67,7 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 	tile = int(building.tile)
 	visible = true
 	# Rebuild only when something changed, so a tap never lands on a button that is being replaced.
-	var now := str([building.kind, building.bonus, me.get("supplies"), me.get("gear"), me.get("hearts"), building.repair, building.sell, building.owner, me.get("house"), me.get("house_lost"), _sure, alone, builder, friends_here, squads.map(func(s: Dictionary) -> Array: return [s.id, s.kind, s.count > 0])])
+	var now := str([building.kind, building.bonus, me.get("supplies"), me.get("gear"), me.get("hearts"), building.repair, building.sell, building.owner, me.get("house"), _sure, builder, squads.map(func(s: Dictionary) -> Array: return [s.id, s.kind, s.count > 0])])
 	if now == _shown:
 		return
 	_shown = now
@@ -94,14 +92,8 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 		_offers.remove_child(c)
 		c.queue_free()
 	if spec.family == "house" and not spec.get("home", false):
-		var own := int(me.get("house", -1))
-		if own == tile:
-			_about.text = "Your house! Save it for half again as many points. %s " % ("Lose it and you keep only half." if alone else "If it falls, your friends lose half of theirs.") + _about.text
-		elif not friends_here.is_empty():
-			_about.text = "%s lives here. If this house falls, you lose half your points! " % " and ".join(friends_here) + _about.text
-		if own < 0 and not me.get("house_lost", false):
-			_small_offer("Make this my house", "Save it: bonus score. Lose it: half" if alone else "Save it: bonus score. Lose it: friends pay", true,
-				"Puts your flag on this house.", func() -> void: claim_picked.emit())
+		if int(me.get("house", -1)) != tile:
+			_small_offer("Put my flag here", "Just for fun", true, "Flies your flag on this house.", func() -> void: claim_picked.emit())
 	var mend := int(building.repair)
 	if mend > 0:
 		_small_offer("Repair   %d supplies" % mend, "Good as new" if supplies >= mend else "Mends as much as you can pay for", supplies > 0,

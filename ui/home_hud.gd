@@ -18,9 +18,9 @@ signal keep_going
 signal restore(code: String)
 
 const HORN_WORDS := {
-	"normal": ["Normal trip", "Win %d gold and %d Star Heart"],
-	"scary": ["Super scary trip", "Win %d gold and %d Star Hearts"],
-	"last": ["The last battle", "Win it and keep one thing forever"],
+	"normal": ["Normal trip", "Win %d gold and %d Star Heart", "boat"],
+	"scary": ["Super scary trip", "Win %d gold and %d Star Hearts", "witch"],
+	"last": ["The last battle", "Win it and keep one thing forever", "star_heart"],
 }
 
 var _root := Control.new()
@@ -305,6 +305,14 @@ func close_card() -> bool:
 	return was
 
 
+func _row(stack: VBoxContainer) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	stack.add_child(row)
+	return row
+
+
 func _choice(stack: VBoxContainer, text: String, picked: Callable, main := false) -> Button:
 	var b := UiKit.button(text, picked, main)
 	stack.add_child(b)
@@ -318,10 +326,11 @@ func _ask_horn() -> void:
 		return
 	var last := c.last_trip_next()
 	var stack := _open_card("The last battle" if last else "Where to?", str(c.book.last.story) if last else "The horn calls your friends. The island is a surprise.")
+	var row := _row(stack)
 	for choice: String in c.choices():
 		var words: Array = HORN_WORDS[choice]
-		_choice(stack, "%s\n%s" % [words[0], words[1] % [int(c.book.gold[choice]), int(c.book.hearts[choice])] if choice != "last" else words[1]],
-			func() -> void: horn.emit(choice), true)
+		row.add_child(UiKit.picture_card(_portrait(words[2], 0), words[0], words[1] % [int(c.book.gold[choice]), int(c.book.hearts[choice])] if choice != "last" else words[1],
+			func() -> void: horn.emit(choice)))
 	_choice(stack, "Not yet", close_card)
 
 
@@ -338,11 +347,12 @@ func ask_defend(c: CoreCampaign, online: bool) -> void:
 ## The campaign is won: choose what to keep.
 func show_offer(c: CoreCampaign) -> void:
 	var stack := _open_card("You won the campaign!", "Pick one thing to keep forever. Then a new island is waiting for you.")
+	var row := _row(stack)
 	for id: String in c.home.offer:
 		var k: Dictionary = c.book.keepsakes[id]
-		_choice(stack, "%s\n%s" % [k.name, k.blurb], func() -> void:
+		row.add_child(UiKit.picture_card(_portrait(str(k.icon), 0), str(k.name), str(k.blurb), func() -> void:
 			close_card()
-			keep.emit(id), true)
+			keep.emit(id)))
 	_choice(stack, "Not yet: stay on this island", func() -> void:
 		close_card()
 		keep_going.emit())
@@ -359,15 +369,22 @@ func _show_treasures() -> void:
 		lines.append("Win a whole campaign to keep something forever.")
 	else:
 		lines.append("Yours forever:")
-	var counts := {}
-	for k: Dictionary in c.forever.keepsakes:
-		counts[k.id] = counts.get(k.id, 0) + 1
-	for id: String in counts:
-		var k: Dictionary = c.book.keepsakes.get(id, {"name": id, "blurb": ""})
-		lines.append("%s%s. %s" % [k.name, " x%d" % counts[id] if counts[id] > 1 else "", k.blurb])
 	var text := UiKit.label("\n".join(lines), 21)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD
 	stack.add_child(text)
+	var counts := {}
+	for k: Dictionary in c.forever.keepsakes:
+		counts[k.id] = counts.get(k.id, 0) + 1
+	var row := _row(stack)
+	for id: String in counts:
+		var k: Dictionary = c.book.keepsakes.get(id, {"name": id, "blurb": "", "icon": "chest"})
+		var one := VBoxContainer.new()
+		one.tooltip_text = str(k.blurb)
+		one.add_child(UiKit.big_picture(_portrait(str(k.icon), 0), 84))
+		var name_tag := UiKit.label(str(k.name) + (" x%d" % counts[id] if counts[id] > 1 else ""), 17)
+		name_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		one.add_child(name_tag)
+		row.add_child(one)
 	_choice(stack, "Close", close_card)
 
 
