@@ -11,6 +11,9 @@ var _joining: Meetpoint
 var _retry := 0.0  # seconds until we look for the relay again
 var _not_now := {}  # campaigns we said no to
 var _maps := MapShelf.new()
+var _box: CallBox  # the alliance's horn calls, over the home island and the map maker
+var _battle: GameSession  # host: a battle that runs here while I am at home
+var _jumping := false  # we are on our way into a friend's battle
 
 
 func _ready() -> void:
@@ -30,6 +33,7 @@ func _swap(next: Node) -> void:
 	_remove_backdrop()
 	_screen = next
 	add_child(next)
+	_place_box()
 
 
 func _remove_backdrop() -> void:
@@ -78,7 +82,8 @@ func _join(net: Meetpoint, code: String) -> void:
 		if net.room_info.get("party") == true:
 			_load_campaign()
 			_new_party()
-			_party.enter(net, _campaign, you, host, room)
+			_party.enter(net, _campaign, you, host, room, _jumping)
+			_jumping = false
 			if _screen is HomeScreen:
 				_screen.take_party(_party)
 			else:
@@ -104,6 +109,7 @@ func _join_failed(why: String) -> void:
 		return
 	_joining.queue_free()
 	_joining = null
+	_jumping = false
 	if _screen is HomeScreen:
 		_screen.hud.toast(why, 4.0)
 		_retry = 3.0
@@ -123,6 +129,26 @@ func _new_party() -> void:
 	_party = Party.new()
 	add_child(_party)
 	_party.sail.connect(_party_sails)
+	_party.set_off.connect(func(setup: Dictionary) -> void:
+		_drop_battle()
+		_battle = GameSession.new()
+		add_child(_battle)
+		_battle.trip = setup
+		_watch_battle()
+		_battle.host_here(_party.net, Menu.player_name(), false))
+	_party.stepped_out.connect(func(id: int) -> void:
+		if _battle != null:
+			_battle.step_out(id)
+		elif _screen is MatchScreen and _screen.session.party:
+			_screen.session.step_out(id))
+	_party.deserted.connect(_drop_battle)
+	_box = CallBox.new()
+	_box.party = _party
+	_party.add_child(_box)
+	_box.rang.connect(func() -> void:
+		if _screen is HomeScreen or _screen is EditorScreen:
+			_screen.sfx.play("horn", -8.0))
+	_place_box()
 	_party.ended.connect(_party_ended)
 	_party.old_server.connect(func() -> void:
 		if _screen is HomeScreen:
@@ -132,11 +158,34 @@ func _new_party() -> void:
 			_screen.hud.show_found(rooms, _not_now))
 
 
+## A battle that runs here without me: when it is decided, everyone is at home again.
+func _watch_battle() -> void:
+	var b := _battle
+	b.meta_changed.connect(func(meta: Dictionary) -> void:
+		if b == _battle and meta.phase in ["won", "lost"]:
+			_battle = null
+			b.queue_free()  # at the end of this frame, when the others have been told
+			if _party != null:
+				_party.battle_over())
+
+
+func _drop_battle() -> void:
+	if _battle != null:
+		_battle.queue_free()
+		_battle = null
+
+
+func _place_box() -> void:
+	if _party != null and is_instance_valid(_box):
+		_box.show_over("home" if _screen is HomeScreen else ("maps" if _screen is EditorScreen else ""))
+
+
 ## The connection is gone, or the host asked us to leave. Your island is yours: carry on there, and look for friends again.
 func _party_ended(why: String) -> void:
 	var was_hosting := _party.hosting
 	_party.queue_free()
 	_party = null
+	_drop_battle()
 	_retry = 6.0
 	if _screen is HomeScreen:
 		_screen.drop_party(why)
@@ -151,12 +200,15 @@ func _open_up() -> void:
 	var net := Meetpoint.new()
 	add_child(net)
 	net.opened.connect(func() -> void:
-		if _party != null or _joining != null or not _screen is HomeScreen:
+		if _party != null or _joining != null or not (_screen is HomeScreen or _screen is EditorScreen):
 			net.queue_free()
 			return
 		_new_party()
 		_party.host_on(net, _campaign)
-		_screen.take_party(_party), CONNECT_ONE_SHOT)
+		if _screen is HomeScreen:
+			_screen.take_party(_party)
+		else:
+			_screen.hud.together = true, CONNECT_ONE_SHOT)
 	net.lost.connect(func(_why: String) -> void:
 		if _party == null:
 			net.queue_free()
@@ -165,7 +217,8 @@ func _open_up() -> void:
 
 
 ## Leave my own empty room for a friend's.
-func _go_to(code: String) -> void:
+func _go_to(code: String, into_battle := false) -> void:
+	_jumping = into_battle
 	if _party != null:
 		_party.leave()
 		_party = null
@@ -179,6 +232,7 @@ func _go_to(code: String) -> void:
 
 
 func _leave_party() -> void:
+	_drop_battle()
 	if _party != null:
 		_party.leave()
 		_party = null
@@ -204,8 +258,18 @@ func _show_home(note: String) -> void:
 	_swap(home)
 
 
-## Everyone goes at once, wherever they are: still building, or still looking at the last reward.
+## I am in: everyone who said so goes at once.
 func _party_sails(setup: Dictionary) -> void:
+	if _party.hosting and setup.is_empty():  # back into the battle that runs here
+		if _battle != null:
+			var running := _battle
+			_battle = null
+			var back := _start_trip(running)
+			back.session.my_color = int(_party.me().get("color", Menu.saved_color()))
+			back.session.come_aboard()
+			back.hud.show_room(_party.code)
+		return
+	_drop_battle()
 	var m := _start_trip()
 	m.session.party = true
 	m.session.my_color = int(_party.me().get("color", Menu.saved_color()))
@@ -217,15 +281,17 @@ func _party_sails(setup: Dictionary) -> void:
 		m.session.enter(_party.net, _party.my_id, _party.host_id, Menu.player_name())
 
 
-func _start_trip() -> MatchScreen:
+func _start_trip(running: GameSession = null) -> MatchScreen:
 	var m := _start(func(why: String) -> void:
-		_show_home(why + " That trip doesn't count." if why != "" else ""))
+		_show_home(why + " That trip doesn't count." if why != "" else ""), running)
 	m.left.disconnect(_leave_match)
 	m.left.connect(func() -> void:
-		if _party != null and not m.reported():  # walking out of a battle leaves the alliance; once it is over, it is just going home
-			_party.leave()
-			_party = null
-			_retry = 6.0
+		if _party != null and m.session.party and not m.reported():  # you can always sail home. The alliance stays
+			if _party.hosting:
+				_battle = m.session
+				_battle.reparent(self)
+				_watch_battle()
+			_party.step_out()
 		_show_home(""))
 	m.session.perks = _campaign.perks()
 	return m
@@ -260,8 +326,11 @@ func _leave_match() -> void:
 	_show_menu("")
 
 
-func _start(after := _show_menu) -> MatchScreen:
+func _start(after := _show_menu, running: GameSession = null) -> MatchScreen:
 	var m := MatchScreen.new()
+	if running != null:
+		m.session.free()
+		m.session = running
 	m.session.my_color = Menu.saved_color()
 	m.session.maps = _maps.pool()
 	_swap(m)
@@ -269,9 +338,11 @@ func _start(after := _show_menu) -> MatchScreen:
 	m.trip_over.connect(func(trip: Dictionary, facts: Dictionary, said: Array[Dictionary]) -> void:  # however someone got here, they earned it
 		_load_campaign()
 		said.append_array(_campaign.finish(trip, facts))
+		said.append({"icon": "star_heart", "text": "Now you have %d gold and %d Star Heart%s" % [_campaign.home.gold, _campaign.home.hearts, "" if int(_campaign.home.hearts) == 1 else "s"]})
 		Save.store(_campaign)
 		if _party != null:
-			_party.battle_over())
+			_party.battle_over()
+			m.session.go_quiet.call_deferred())  # the others hear the end of it first
 	m.finished.connect(func(why: String) -> void:
 		if m == _screen:  # one that is already on its way out has nothing more to say
 			after.call(why))
@@ -279,7 +350,7 @@ func _start(after := _show_menu) -> MatchScreen:
 
 
 func _process(delta: float) -> void:
-	if _screen is HomeScreen and _party == null and _joining == null and Meetpoint.among_friends():
+	if (_screen is HomeScreen or _screen is EditorScreen) and _party == null and _joining == null and Meetpoint.among_friends():
 		_retry -= delta
 		if _retry <= 0.0:
 			_retry = 15.0

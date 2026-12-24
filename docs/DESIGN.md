@@ -92,6 +92,11 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
   battle ends with a boss, most have a mini boss before it, and each island has its own shape (`bosses` in `data/campaign.json`). Harder within
   a battle and from trip to trip. One boss, not more, for more players: he gets tougher instead (`boss_growth`). The next boss is announced a
   wave ahead. Checked with bots: a casual player wins normal trips nearly always and the last battle about 3 times in 4.
+- **No forge bonus** (2026-12-24): standing beside a forge no longer helps. It made people build forges everywhere.
+- **Bosses have thick skin** (`lasts`): a strong team deals thousands of damage a second, so health alone never saved them. Now each takes at least 13 to
+  28 seconds to beat. Fire arrows also work for arrow and crossbow towers.
+- **A decided battle goes quiet** (`GameSession.go_quiet`): the alliance can sail again while someone still looks at their reward, and the old battle
+  must not be mistaken for the new one.
 - **Corner gaps:** where two buildings touch only at their corners, your own squads slip through (2026-12-23). Raiders do not, so a
   diagonal wall still holds them.
 - **Room above normal:** quickplay and normal trips are comfortable so that scary trips, the last battle and quests can be harder.

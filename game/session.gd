@@ -36,7 +36,10 @@ var _net: Meetpoint
 var _host_id := 0
 var _devices := {}  # host only: player id -> the id of their browser, to know them again after a kick
 var _over := false
+var _quiet := false
 var _told := {}  # the room facts the relay has now
+## Host only, shared campaigns: I am not in the battle myself, but it runs here.
+var _at_home := false
 var party := false  # this battle is part of a shared campaign: Party owns the room and its comings and goings
 var _has_island := false  # a guest ignores everything until the island itself has arrived
 var _clock := 0.0
@@ -62,8 +65,9 @@ func host_online(net: Meetpoint, player_name: String) -> void:
 	_net.host_room(player_name + "'s islands", int(GameData.all().rules.max_players), _told)
 
 
-## A battle in a room that is open already: for a shared campaign.
-func host_here(net: Meetpoint, player_name: String) -> void:
+## A battle in a room that is open already: for a shared campaign. me_too: false when the host stays home and only runs it.
+func host_here(net: Meetpoint, player_name: String, me_too := true) -> void:
+	_at_home = not me_too
 	_net = net
 	my_name = player_name
 	hosting = true
@@ -92,6 +96,7 @@ func _room_facts() -> Dictionary:
 	var info := {"isPlaying": sim != null and sim.phase != CoreSim.PREP, "freeSeats": maxi(0, int(GameData.all().rules.max_players) - here), "canWatch": false}
 	if party:
 		info.party = true
+		info.key = Party._key()
 		info.help = sim != null and sim.trip.get("kind") == "attack"  # a hall is under attack: neighbors get called
 		info.who = ", ".join(sim.players.values().map(func(p: Dictionary) -> String: return str(p.name))).left(100) if sim != null else my_name
 	return info
@@ -176,7 +181,7 @@ func _exit_tree() -> void:
 func new_island(seed_value: int = 0) -> void:
 	if not hosting:
 		return
-	var people := {my_id: [my_name, my_color, perks]}
+	var people := {} if _at_home else {my_id: [my_name, my_color, perks]}
 	if sim != null:
 		for p: Dictionary in sim.players.values():
 			people[p.id] = [p.name, p.color, p.perks]
@@ -198,6 +203,29 @@ func new_island(seed_value: int = 0) -> void:
 	_clock = 0.0
 	island_ready.emit(sim.island.to_dict(), my_id)
 	_send(Meetpoint.EVERYONE, Msg.FULL, {"island": sim.island.to_dict()})
+	_publish()
+
+
+## The battle is decided and everyone knows. From now on it neither speaks nor listens, or it would be mistaken for the alliance's next one.
+func go_quiet() -> void:
+	_quiet = true
+
+
+## Someone leaves the battle but not the alliance. Their squads stay for the others to lead.
+func step_out(id: int) -> void:
+	if id == my_id:
+		_at_home = true
+	if sim != null and sim.players.has(id):
+		notice.emit("%s sailed home. Anyone can lead their squads" % sim.players[id].name)
+		sim.remove_player(id)
+
+
+## The host joins the battle that has been running here all along. Whoever shows it hears everything again.
+func come_aboard() -> void:
+	_at_home = false
+	sim.add_player(my_id, my_name, my_color, perks)
+	island_ready.emit(sim.island.to_dict(), my_id)
+	_sent_meta = -1
 	_publish()
 
 
@@ -242,7 +270,7 @@ func _publish() -> void:
 		var facts := sim.meta()
 		meta_changed.emit(facts)
 		_send(Meetpoint.EVERYONE, Msg.META, facts)
-		if _net != null and _room_facts() != _told:
+		if _net != null and not _quiet and _room_facts() != _told:
 			_told = _room_facts()
 			_net.describe(_told)
 	var packed := CoreCodec.pack(sim)
@@ -260,7 +288,7 @@ func _send(to: int, type: Msg, what: Dictionary) -> void:
 
 
 func _send_bytes(to: int, type: Msg, body: PackedByteArray) -> void:
-	if _net == null:
+	if _net == null or _quiet:
 		return
 	var out := PackedByteArray([type])
 	out.append_array(body)
@@ -268,6 +296,8 @@ func _send_bytes(to: int, type: Msg, body: PackedByteArray) -> void:
 
 
 func _on_data(from: int, bytes: PackedByteArray) -> void:
+	if _quiet:
+		return
 	var type := bytes[0]
 	var body := bytes.slice(1)
 	if type == Msg.SNAP:

@@ -1,23 +1,26 @@
 class_name Party
 extends Node
-## An alliance of islands: friends playing the campaign together. One room for the whole evening: everyone builds at home at the same time, blows their
-## horn to say "ready" and to vote where to go, sails together, and comes home together. Lives longer than any one battle.
-## The host keeps the list and the votes. Nobody is hurried: we sail when every horn has sounded, or when the host says go. Battles run in GameSession over the same connection.
-## Everyone knows the whole (small) state, so when the host goes, the player the relay picks simply carries on. Whoever is alone
-## keeps an ear out for friends (found), and a friend can drop in at any time.
+## An alliance of islands: friends playing the campaign together, for as long as they like. Everyone lives on their own island. Now and then
+## someone sounds the horn, and each friend answers: "I'm in" or "not now". Whoever is in sails; the rest carry on at home, and may jump in later.
+## Nobody is ever taken along without saying so, and leaving a battle never means leaving the alliance.
+## The host keeps the list and the votes, and battles run in a GameSession on the host's computer, whether the host sails or not.
+## Everyone knows the whole (small) state, so when the host goes, the player the relay picks simply carries on.
 
 signal changed
-signal sail(setup: Dictionary)  # time to go. Empty for guests: the host's battle tells them everything
+signal sail(setup: Dictionary)  # I am going. Empty for guests, and for a host who jumps back in: the running battle tells them everything
+signal set_off(setup: Dictionary)  # host only: the others sail and I stay home, but the battle runs here
+signal stepped_out(id: int)  # host only: this player left the battle but not the alliance
+signal deserted  # host only: nobody is left in the battle
 signal said(text: String)
 signal ended(why: String)
 signal found(rooms: Array)  # islands nearby that are not linked with mine: [{code, who, battle, help, ask}]. ask: worth a popup
 signal old_server  # the relay on the family computer is from before parties
 
-enum Msg { HI = 20, PARTY = 21, SAY = 22, BYE = 8 }
+enum Msg { HI = 20, PARTY = 21, SAY = 22, MORE = 23, GO = 24, BYE = 8 }
 
 const LISTEN_EVERY := 3.0
 const ROOM_NAME := "'s alliance"
-const ALL_READY_PAUSE := 1.5  # so everyone sees the last horn before leaving
+const STAY := "stay"  # the answer "not now"
 
 var net: Meetpoint
 var campaign: CoreCampaign  # mine
@@ -26,12 +29,17 @@ var my_id := 0
 var host_id := 0
 var code := ""
 var phase := "home"  # or "battle"
-var members := {}  # id -> {id, name, color, vote, trips, spear, hall}. A vote means ready.
+var members := {}  # id -> {id, name, color, vote, in, trips, spear, hall, map}. vote: "" (no answer yet), STAY, or a choice. in: in the battle
 var choices: Array = []  # [{id, title, about, icon}]
+static var one_browser := false  # tests: both players share a browser, so their rooms have the same key
 var speed := 1.0  # tests use this to hurry
 
 var _round := 0
-var _go_in := -1.0
+var go_in := -1.0  # seconds until we sail, below 0 when no countdown is running
+var where := ""  # what the running battle is called
+var _in := false  # I want to be in the battle
+var _aboard := false  # my battle screen has been asked for
+var _hurry := false  # someone said "go now": stop waiting for answers
 var _devices := {}
 var _told := {}
 var _over := false
@@ -53,8 +61,9 @@ func host_on(p_net: Meetpoint, p_campaign: CoreCampaign) -> void:
 	_refresh()
 
 
-## The room has let us in; say hello to the host.
-func enter(p_net: Meetpoint, p_campaign: CoreCampaign, you: int, host: int, room: String) -> void:
+## The room has let us in; say hello to the host. jump: straight into the battle that is going on.
+func enter(p_net: Meetpoint, p_campaign: CoreCampaign, you: int, host: int, room: String, jump := false) -> void:
+	_in = jump
 	_take(p_net, p_campaign)
 	my_id = you
 	host_id = host
@@ -101,8 +110,11 @@ func _on_new_host(id: int) -> void:
 	net.rooms_listed.connect(_on_rooms)
 	if phase == "battle":  # that battle lived on their computer
 		phase = "home"
+		_in = false
+		_aboard = false
 		for m: Dictionary in members.values():
 			m.vote = ""
+			m.in = false
 	for m: Dictionary in members.values():
 		m.merge({"spear": true, "hall": {}, "map": {}, "trips": 0})  # until each says hello again
 	if not members.has(my_id):
@@ -125,6 +137,8 @@ func _on_rooms(rooms: Array) -> void:
 	var friends: Array = []
 	if members.size() == 1:
 		for r: Dictionary in rooms:
+			if r.get("info") is Dictionary and r.info.get("key") == _key() and not one_browser:
+				continue  # that is me: another window, or one I closed a moment ago
 			var facts: Dictionary = r.info if r.get("info") is Dictionary else {}  # an old home server leaves these out; the name still tells
 			if (facts.get("party") == true or str(r.get("name")).ends_with(ROOM_NAME)) and r.has("code") and r.code != code and int(r.players) < int(r.max):
 				var older: bool = float(r.get("age", 0)) > float(mine[0].get("age", 0)) or (float(r.get("age", 0)) == float(mine[0].get("age", 0)) and str(r.code) < code)
@@ -141,22 +155,68 @@ func _about_me() -> Dictionary:
 	if _asked_hall:
 		hall = {"seed": campaign.home.seed, "buildings": campaign.home.buildings, "slopes": campaign.home.slopes, "units": {}}
 	return {"id": my_id, "name": Menu.player_name(), "color": Menu.saved_color(), "vote": me().get("vote", ""), "trips": int(campaign.home.trips),
-		"spear": campaign.home.units.has("spear"), "hall": hall, "map": _asked_map}
+		"spear": campaign.home.units.has("spear"), "hall": hall, "map": _asked_map, "in": _in}
 
 
 func me() -> Dictionary:
 	return members.get(my_id, {})
 
 
-func ready_count() -> int:
-	return members.values().filter(func(m: Dictionary) -> bool: return m.vote != "").size()
+## Everyone who said where they want to go.
+func goers() -> Array:
+	return members.values().filter(func(m: Dictionary) -> bool: return m.vote != "" and m.vote != STAY)
+
+
+func waiting_for() -> Array:
+	return members.values().filter(func(m: Dictionary) -> bool: return m.vote == "")
+
+
+func in_battle() -> Array:
+	return members.values().filter(func(m: Dictionary) -> bool: return m.get("in", false))
+
+
+## Tells this browser's own rooms from a friend's, without giving the id away.
+static func _key() -> String:
+	return Menu.device_id().md5_text().left(8)
 
 
 # ---------------------------------------------------------------- what a player can say
 
-## Blow the horn: ready to go, and this is where I want to go. "" takes it back.
+## Sound the horn or join a call: I want to go, and this is where. STAY means "not now", "" takes any answer back.
 func vote(choice: String) -> void:
 	_say(choice)
+
+
+## Join the battle that is going on.
+func jump_in() -> void:
+	_in = true
+	_say(str(me().get("vote", "")))
+
+
+## Leave the battle, stay in the alliance.
+func step_out() -> void:
+	_in = false
+	_aboard = false
+	_say("")
+
+
+## Anyone may ask for more time before we sail.
+func more_time() -> void:
+	if not hosting:
+		_send(host_id, Msg.MORE, {})
+	elif go_in >= 0.0:
+		go_in += float(campaign.book.more_seconds)
+		_publish()
+		changed.emit()
+
+
+## Sail without waiting for more answers. Whoever has not answered stays home.
+func go_now() -> void:
+	if not hosting:
+		_send(host_id, Msg.GO, {})
+	elif phase == "home" and not goers().is_empty():
+		_hurry = true
+		_refresh()
 
 
 ## Ask everyone to come and defend my hall, so it can be made better.
@@ -193,7 +253,7 @@ func _hear(id: int, d: Dictionary) -> void:
 			return
 		if id != my_id:
 			said.emit("%s joined the alliance!" % str(d.get("name", "A friend")).left(16))
-		members[id] = {"id": id, "vote": ""}
+		members[id] = {"id": id, "vote": "", "in": false}
 	var m: Dictionary = members[id]
 	m.name = str(d.get("name", "Friend")).left(16)
 	m.color = _free_color(id, _whole(d.get("color")))
@@ -203,7 +263,16 @@ func _hear(id: int, d: Dictionary) -> void:
 	m.map = _good_map(d.get("map"))
 	_make_choices()
 	var wish := str(d.get("vote", ""))
-	m.vote = wish if phase == "home" and choices.any(func(c: Dictionary) -> bool: return c.id == wish) else ""
+	m.vote = wish if phase == "home" and (wish == STAY or choices.any(func(c: Dictionary) -> bool: return c.id == wish)) else ""
+	if phase == "battle":
+		var was: bool = m.in
+		m.in = d.get("in") == true
+		if was and not m.in:
+			stepped_out.emit(id)
+		if in_battle().is_empty():
+			deserted.emit()
+			battle_over()
+			return
 	_refresh()
 
 
@@ -247,22 +316,35 @@ func _make_choices() -> void:
 		choices.append({"id": "last", "title": "The last battle", "about": "Win it to keep one thing forever", "icon": "star_heart"})
 	for m: Dictionary in members.values():
 		if not m.get("hall", {}).is_empty():
-			choices.append({"id": "hall:%d" % m.id, "title": "Defend %s's hall" % m.name, "about": "Raiders are coming for it! Helpers win %d gold" % int(gold.helped), "icon": "keep2"})
+			choices.append({"id": "hall:%d" % m.id, "title": "Defend %s's hall" % m.name, "about": "Raiders are coming for it! Helpers win %d gold and a Star Heart" % int(gold.helped), "icon": "keep2"})
 		if not m.get("map", {}).is_empty():
-			choices.append({"id": "map:%d" % m.id, "title": "Play %s" % m.map.title, "about": "%s made this island! Win %d gold" % [m.map.maker, int(gold.helped)], "icon": "pic_map"})
+			choices.append({"id": "map:%d" % m.id, "title": "Play %s" % m.map.title, "about": "%s made this island! Win %d gold" % [m.map.maker, int(gold.visit)], "icon": "pic_map"})
 
 
 func _refresh() -> void:
 	_make_choices()
 	for m: Dictionary in members.values():
-		if m.vote != "" and not choices.any(func(c: Dictionary) -> bool: return c.id == m.vote):
+		if m.vote != "" and m.vote != STAY and not choices.any(func(c: Dictionary) -> bool: return c.id == m.vote):
 			m.vote = ""
-	if phase != "home" or ready_count() < members.size():
-		_go_in = -1.0
-	elif _go_in < 0.0:
-		_go_in = ALL_READY_PAUSE if members.size() > 1 else 0.4
+	if phase != "home" or goers().is_empty():
+		go_in = -1.0
+		_hurry = false
+		for m: Dictionary in members.values():
+			m.vote = ""  # nothing to say no to any more
+	elif not waiting_for().is_empty() and not _hurry:
+		go_in = -1.0
+	elif go_in < 0.0:
+		go_in = 0.4 if members.size() == 1 else (3.0 if _hurry else float(campaign.book.sail_seconds))
 	_publish()
 	changed.emit()
+	_board()
+
+
+## Opens my battle, once, when I am in it.
+func _board() -> void:
+	if phase == "battle" and me().get("in", false) and not _aboard:
+		_aboard = true
+		sail.emit({})
 
 
 func _publish() -> void:
@@ -275,23 +357,12 @@ func _publish() -> void:
 
 
 func _tell(who: int) -> void:
-	_send(who, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "trips": m.trips}),
-		"choices": choices, "phase": phase, "round": _round})
+	_send(who, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "in": m.in, "trips": m.trips}),
+		"choices": choices, "phase": phase, "round": _round, "go_in": go_in, "where": where})
 
 
 func _facts() -> Dictionary:
-	return {"isPlaying": phase == "battle", "freeSeats": maxi(0, _most() - members.size()), "canWatch": false, "party": true, "who": ", ".join(members.values().map(func(m: Dictionary) -> String: return str(m.name))).left(100)}
-
-
-## What the votes say right now: [{title, count}], most votes first.
-func tally() -> Array:
-	var out: Array = []
-	for c: Dictionary in choices:
-		var n := members.values().filter(func(m: Dictionary) -> bool: return m.vote == c.id).size()
-		if n > 0:
-			out.append({"title": str(c.title), "count": n})
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.count > b.count)
-	return out
+	return {"isPlaying": phase == "battle", "freeSeats": maxi(0, _most() - members.size()), "canWatch": false, "party": true, "key": _key(), "who": ", ".join(members.values().map(func(m: Dictionary) -> String: return str(m.name))).left(100)}
 
 
 func title_of(choice: String) -> String:
@@ -301,39 +372,45 @@ func title_of(choice: String) -> String:
 	return ""
 
 
-## Host only: someone is away from their computer, so sail without waiting for their horn. They come along.
-func go_now() -> void:
-	if hosting and phase == "home" and ready_count() > 0:
-		_go()
-
-
 func _process(delta: float) -> void:
 	_wait += delta
 	if hosting and code != "" and members.size() == 1 and _wait > LISTEN_EVERY:
 		_wait = 0.0
 		net.list_rooms()
-	if not hosting or phase != "home":
+	if phase != "home" or go_in < 0.0:
 		return
-	if _go_in >= 0.0:
-		_go_in -= delta * speed
-		if _go_in < 0.0:
-			_go()
+	var before := ceili(go_in)
+	go_in = maxf(0.0, go_in - delta * speed)
+	if hosting and go_in <= 0.0:
+		_go()
+	elif ceili(go_in) != before:
+		changed.emit()
 
 
-## Most votes wins; a tie is settled by luck.
+## Most votes wins; a tie is settled by luck. Only those who said they are in sail.
 func _go() -> void:
-	_go_in = -1.0
+	go_in = -1.0
+	_hurry = false
 	var votes := {}
-	for m: Dictionary in members.values():
-		if m.vote != "":
-			votes[m.vote] = int(votes.get(m.vote, 0)) + 1
+	for m: Dictionary in goers():
+		votes[m.vote] = int(votes.get(m.vote, 0)) + 1
 	var best: Array = votes.keys().filter(func(v: String) -> bool: return votes[v] == votes.values().max())
-	var pick: String = best.pick_random() if not best.is_empty() else str(choices[0].id)
+	var pick: String = best.pick_random()
+	where = title_of(pick)
+	var setup := _setup_for(pick)
 	phase = "battle"
 	_round += 1
-	var setup := _setup_for(pick)
-	sail.emit(setup)  # our own battle must be running before the others knock
+	for m: Dictionary in members.values():
+		m.in = m.vote != "" and m.vote != STAY
+		m.vote = ""
+	_in = me().in
+	_aboard = _in
+	if _in:
+		sail.emit(setup)  # our own battle must be running before the others knock
+	else:
+		set_off.emit(setup)
 	_publish()
+	changed.emit()
 
 
 func _setup_for(pick: String) -> Dictionary:
@@ -347,7 +424,7 @@ func _setup_for(pick: String) -> Dictionary:
 		return fight
 	if pick.begins_with("map:"):
 		return campaign.visit_setup(CoreMap.from_dict(campaign.data.maps, members[int(pick.trim_prefix("map:"))].map))
-	var someone_new := members.values().any(func(m: Dictionary) -> bool: return not m.spear and int(m.trips) < 3)
+	var someone_new := goers().any(func(m: Dictionary) -> bool: return not m.spear and int(m.trips) < 3)
 	return campaign.trip_setup(pick, someone_new)
 
 
@@ -358,13 +435,22 @@ func battle_over() -> void:
 	if not hosting:
 		return
 	phase = "home"
+	_in = false
+	_aboard = false
 	for m: Dictionary in members.values():
 		m.vote = ""
+		m.in = false
 		m.hall = {}
 		m.map = {}
 	members[my_id].merge(_about_me(), true)
 	members[my_id].vote = ""
 	_refresh()
+
+
+func _end_if_empty() -> void:
+	if phase == "battle" and in_battle().is_empty():
+		deserted.emit()
+		battle_over()
 
 
 ## Host only. They can't come back for a while, not even to another game on this computer.
@@ -375,6 +461,7 @@ func kick(id: int) -> void:
 	said.emit("%s is out for %d minutes" % [members[id].name, minutes])
 	_turn_away(id, minutes)
 	members.erase(id)
+	_end_if_empty()
 	_refresh()
 
 
@@ -395,7 +482,7 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 	var type := bytes[0]
 	if hosting and type == GameSession.Msg.HELLO and not members.has(from):
 		_tell(from)  # they think this is a quick game: now they know better
-	if not type in [Msg.HI, Msg.PARTY, Msg.SAY, Msg.BYE]:
+	if not type in [Msg.HI, Msg.PARTY, Msg.SAY, Msg.MORE, Msg.GO, Msg.BYE]:
 		return
 	var json := JSON.new()
 	if json.parse(bytes.slice(1).get_string_from_utf8()) != OK or not json.data is Dictionary:
@@ -411,6 +498,10 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 			_hear(from, d)
 		elif type == Msg.SAY and members.has(from):
 			_hear(from, d)
+		elif type == Msg.MORE and members.has(from):
+			more_time()
+		elif type == Msg.GO and members.has(from) and not members[from].vote in ["", STAY]:
+			go_now()
 	elif from == host_id:
 		if type == Msg.BYE:
 			_end(str(d.get("text", "")))
@@ -429,14 +520,21 @@ func _learn(d: Dictionary) -> void:
 			said.emit("%s joined the alliance!" % m.name)
 	choices = d.choices
 	phase = str(d.phase)
-	if phase == "battle" and int(d.round) != _round:
-		_round = int(d.round)
-		sail.emit({})
+	go_in = float(d.go_in)
+	where = str(d.where)
+	_round = int(d.round)
+	if phase == "home":
+		_in = false
+		_aboard = false
+	elif me().get("in", false):
+		_in = true
 	changed.emit()
+	_board()
 
 
 func _on_left(id: int) -> void:
 	if hosting and members.has(id):
 		said.emit("%s left" % members[id].name)
 		members.erase(id)
+		_end_if_empty()
 		_refresh()

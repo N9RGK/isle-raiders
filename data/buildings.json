@@ -35,7 +35,7 @@
             "blurb":"Legendary. Three crystals, three beams, one very bad day for raiders.","upgrades":[]},
 
   "forge": {"name":"Forge","family":"forge","tier":1,"tiers":1,"buildable":true,"cost":5,"hp":340,"rat_damage":0.6,"spikes":0,
-            "blurb":"Tap it to buy gear for the whole team. Towers and squads right next to it also hit half again as hard.","upgrades":[]},
+            "blurb":"Tap it to buy gear for the whole team.","upgrades":[]},
 
   "wall": {"name":"Wall","family":"wall","tier":1,"tiers":3,"buildable":true,"cost":2,"hp":600,"rat_damage":0.7,"spikes":0,
             "blurb":"Raiders must go around it or break it. Tap it to add an archer or turn it into a gatehouse.","upgrades":["stone_wall","gatehouse"]},

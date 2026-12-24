@@ -55,6 +55,7 @@ func _init() -> void:
 	_test_secret_upgrades()
 	_test_walled_in_house()
 	_test_campaign()
+	_test_home_keeps()
 	_test_campaign_battles()
 	_test_saves()
 	_test_core_is_portable()
@@ -161,10 +162,6 @@ func _test_bonuses() -> void:
 			break
 	ok(tower >= 0 and "high" in sim.buildings[tower].bonus, "towers like high ground")
 	ok(sim.range_of("tower", tower) > float(sim.building_specs.tower.range), "high ground reaches further")
-	for dir in 4:
-		if sim.apply(0, {"c": "build", "kind": "forge", "tile": sim.island.step_tile(tower, dir)}) == "":
-			break
-	ok("forge" in sim.buildings[tower].bonus, "towers like forges")
 	sim.dispose()
 
 
@@ -1289,7 +1286,38 @@ func _test_campaign() -> void:
 	c.finish(c.attack_setup().trip, {"won": true, "mine": true, "alone": true})
 	ok(c.level_of("keep") == 2 and c.home.gold == 80 and c.home.hearts == 0, "a won one builds it")
 	c.finish(c.attack_setup().trip, {"won": true, "mine": false})
-	ok(c.level_of("keep") == 2 and c.home.gold == 95, "helpers go home with gold")
+	ok(c.level_of("keep") == 2 and c.home.gold == 80 + 45 and c.home.hearts == 1, "helpers go home with gold")
+
+
+func _test_home_keeps() -> void:
+	var c := _campaign()
+	c.home.gold = 500
+	var spot := _home_build(c, "tower")
+	ok(c.upgrades_at(spot).map(func(u: Dictionary) -> String: return u.kind) == ["arrow_tower", "mage_tower"] and c.improve(spot, "arrow_tower") == "" and c.at(spot).kind == "arrow_tower" and c.home.gold == 482, "towers get better at home")
+	ok(c.improve(spot, "star_tower") != "" and c.improve(9999, "wall") != "", "only what comes next")
+	c.home.hearts = 1
+	c.improve(spot, "crossbow_tower")
+	ok(c.improve(spot, "crossbow_castle") == "" and c.home.hearts == 0 and c.worth_at(spot).hearts == 1, "a Star Heart makes one legendary, and comes back")
+	var hall := int(c.home.buildings[0].tile)
+	var free := _home_spot(c, "tower")
+	var before: int = c.home.buildings.size()
+	var built := [{"kind": "dragon_nest", "tile": free, "by": "Helen", "color": 3}, {"kind": "house", "tile": free + 1, "by": "x"}, {"kind": "tower", "tile": spot}, {"kind": "tower", "tile": -4}, {"kind": "keep3", "tile": hall}, "junk"]
+	c.finish(c.attack_setup().trip, {"won": false, "mine": true, "built": built})
+	ok(c.home.buildings.size() == before + 1 and c.at(free).by == "Helen" and c.at(spot).kind == "crossbow_castle" and c.level_of("keep") == 1, "what friends build stays, win or lose, and nothing gets worse")
+	ok(c.worth_at(free).gold == 1, "gifts are not for selling")
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.at(free).get("by") == "Helen" and again.home.buildings.size() == c.home.buildings.size(), "and is saved")
+	c.finish(c.attack_setup().trip, {"won": true, "mine": false, "built": built})
+	ok(c.home.buildings.size() == before + 1, "helping a friend brings none of it to my island")
+	var sim := c.home_sim()
+	var slope := -1
+	for t in sim.island.level.size():
+		if slope < 0 and c.why_not_slope(sim, t) == "":
+			slope = t
+	var many: int = c.home.slopes.size()
+	ok(slope >= 0 and c.build(sim, "slope", slope) == "" and c.home.slopes.size() == many + 1 and c.island().ramp[slope] >= 0, "a slope of my own")
+	sim.dispose()
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.island().ramp == c.island().ramp, "slopes are saved")
 
 
 func _test_campaign_battles() -> void:
@@ -1318,7 +1346,7 @@ func _test_campaign_battles() -> void:
 	setup = c.attack_setup()
 	sim = CoreSim.new(GameData.all(), int(setup.seed), setup)
 	sim.add_player(0, "Ann", -1, c.perks())
-	ok(sim.buildings.size() == 4 and sim.houses_standing() == 1 and sim.waves.size() == 6, "the whole home island is there")
+	ok(sim.buildings.size() == 4 and sim.houses_standing() == 1 and sim.waves.size() == 8, "the whole home island is there")
 	ok(sim.apply(0, {"c": "claim", "tile": int(c.home.buildings[0].tile)}) != "" and sim.apply(0, {"c": "sell", "tile": int(c.home.buildings[1].tile)}) != "", "home is not for sale")
 	sim._start_wave()
 	sim._hurt_building(sim.buildings[int(c.home.buildings[0].tile)], 9999.0)
@@ -1345,7 +1373,7 @@ func _test_saves() -> void:
 			{"home": {"seed": 3, "buildings": [{"kind": "mine1", "tile": 40}], "units": {}}, "forever": {"keepsakes": []}}]:
 		ok(not d.from_dict(junk) and JSON.stringify(d.to_dict()) == text, "a bad save changes nothing")
 	var odd: Dictionary = JSON.parse_string(text)
-	odd.home.buildings.append_array([{"kind": "castle_in_the_sky", "tile": 50}, {"kind": "mine3", "tile": 51}, {"kind": "tower", "tile": 99999}, 7, {"kind": "star_tower", "tile": 60}])
+	odd.home.buildings.append_array([{"kind": "castle_in_the_sky", "tile": 50}, {"kind": "mine3", "tile": 51}, {"kind": "tower", "tile": 99999}, 7, {"kind": "stronghold", "tile": 60}])
 	odd.home.gold = -50
 	ok(d.from_dict(odd) and d.home.buildings.size() == c.home.buildings.size() and d.home.gold == 0, "odd parts are dropped, the rest is kept")
 

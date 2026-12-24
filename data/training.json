@@ -1,10 +1,10 @@
 {
   "strong": {"name":"Strong arms","blurb":"Everyone's squads hit much harder.","icon":"pic_sword","most":5,"power":0.35,"shared":true},
-  "tough":  {"name":"Tough as rocks","blurb":"Everyone's soldiers can take much more.","icon":"rock","most":5,"power":0.4,"shared":true},
+  "tough":  {"name":"Brave hearts","blurb":"Everyone's soldiers can take much more.","icon":"pic_heart","most":5,"power":0.4,"shared":true},
   "quick":  {"name":"Quick feet","blurb":"Everyone's squads run and strike faster.","icon":"pic_boots","most":3,"power":0.2,"shared":true},
   "more":   {"name":"More friends","blurb":"Two more soldiers in every squad on the team.","icon":"pic_friends","most":3,"soldiers":2},
   "shield": {"name":"Shield wall","blurb":"Raiders hurt everyone's soldiers a quarter less.","icon":"pic_shield","most":2,"power":0.25},
   "swing":  {"name":"Big swings","blurb":"All guards and spearmen hit many at once.","icon":"pic_axe","most":1,"kinds":["guard","spear"],"reach":0.45,"share":0.7},
-  "fire":   {"name":"Fire arrows","blurb":"All archers' arrows burst into flame.","icon":"pic_fire","most":1,"kinds":["archer"],"reach":0.5},
+  "fire":   {"name":"Fire arrows","blurb":"Arrows burst into flame, from archers and towers.","icon":"pic_fire","most":1,"kinds":["archer"],"reach":0.5},
   "song":   {"name":"Healing song","blurb":"New soldiers join, even in a fight.","icon":"pic_horn","most":2,"seconds":9}
 }

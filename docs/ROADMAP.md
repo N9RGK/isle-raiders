@@ -28,16 +28,17 @@ joining works with an old home server, slopes where the walk was long, one islan
 
 **Done, 0.9.0:** ten-wave battles with four bosses (Rat King, Witch Queen, Raider Captain, Raider King) and a shape for each island.
 
-**Next** (design in `CAMPAIGN.md`)
+**Done, 0.10:** calls you answer, staying home, jumping in and sailing home without leaving the alliance; what is built on a home island stays; towers, walls and
+slopes at home; gold and Star Hearts in plain sight; better rewards for helpers; pictures in the forge; bosses that last.
 
-1. A page that is older than the server should say so and offer to reload. Pages of different versions cannot see each other's islands, and
-   nothing tells the players (Helen's island was missing from the list, 2026-12-24; cause not confirmed).
-2. **Squads that last,** managed at home beside the boat, and the three ways to get stronger (CAMPAIGN.md).
-3. Rickety towers for helpers. Upgrading towers on your own island (asked for 2026-12-24; today only hall, mine and farm can be). Data handed out by the server, so new units and tuning need no new version.
-4. Shoot at ships before they land.
-5. The first big upgrades with their own islands and quests; then the rest of the list.
-6. Boats: circling, landing, storming the raider camp, and the shipwright, lumber camp and shipyard quests that upgrade your ship.
-7. Dragon chain, heroes, the other scary islands.
+**Next** (design in `CAMPAIGN.md`; order set by Dan 2026-12-24: new things to play before polish)
+
+1. **More islands** with their own rewards: mage college, sheep island, siege engineer.
+2. **Your own boat:** choose your squads beside it, squads that last with a named leader, circling and landing, the three shipwright quests.
+3. Shoot at ships before they land. Choosing a trip's length.
+4. The three ways to get stronger, with many more cards. Data handed out by the server, so new units and tuning need no new version.
+5. The big upgrades with their quests, then the dragon chain, heroes and scary islands, each as a whole series.
+6. The wishes list in `CAMPAIGN.md`. A page older than the server should offer to reload.
 
 Alongside: the art upgrade, seasons, and **the site's networking library** (step 2 of `docs/porting.md` in julicher-games): games
 would survive the host leaving. It needs players keyed by a lasting id, a full saved state of `CoreSim` (today `CoreCodec` packs only

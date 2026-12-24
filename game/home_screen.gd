@@ -61,9 +61,6 @@ func _ready() -> void:
 		else:
 			sail.emit(campaign.attack_setup()))
 	hud.friend_found.connect(func() -> void: sfx.play("horn", -4.0))
-	hud.go_now.connect(func() -> void:
-		if party != null:
-			party.go_now())
 	hud.kick.connect(func(id: int) -> void:
 		if party != null:
 			party.kick(id))
@@ -119,6 +116,7 @@ func _refresh() -> void:
 	_sim = campaign.home_sim()
 	_sim.add_player(0, Menu.player_name(), Menu.saved_color(), campaign.perks())
 	world.show_meta(_sim.meta())
+	world.show_gifts(campaign.home.buildings)
 	world.show_snapshot(CoreCodec.unpack(CoreCodec.pack(_sim)))
 	hud.show_campaign(campaign, _tool)
 	if party != null:
@@ -148,7 +146,7 @@ func _refresh_marks() -> void:
 	var kind := _tool if _moving < 0 else str(campaign.at(_moving).get("kind", ""))
 	if kind != "":
 		for t in _sim.island.level.size():
-			if _sim.why_not_build(t, kind) == "":
+			if (campaign.why_not_slope(_sim, t) if kind == "slope" else _sim.why_not_build(t, kind)) == "":
 				colors[t] = Color(1, 1, 1, 0.3)
 	world.show_marks(colors)
 
@@ -161,7 +159,7 @@ func _pick_tool(kind: String) -> void:
 	_close_panel()
 	if kind == "":
 		hud.drop_tool()
-	hud.hint(str(GameData.all().buildings[kind].blurb) if kind != "" else "")
+	hud.hint(("Tap at the foot of a hill" if kind == "slope" else str(GameData.all().buildings[kind].blurb)) if kind != "" else "")
 	_refresh_marks()
 
 
@@ -187,6 +185,8 @@ func _on_tile(tile: int) -> void:
 		world.effects.puff(world.terrain.tile_top(tile), Palette.CHALK, 9, 0.17)
 		if campaign.shop().get(kind, 9999) > int(campaign.home.gold) or campaign.main_of(kind) != "":
 			_pick_tool("")
+		if kind == "slope":
+			world.show_island(campaign.island(), 0)
 		_done("build")
 	elif not campaign.at(tile).is_empty():
 		sfx.play("tap", -8.0)
@@ -202,7 +202,15 @@ func _close_panel() -> void:
 	world.mark_building(-1, 0.0)
 
 
-func _upgrade(tile: int) -> void:
+func _upgrade(tile: int, kind: String) -> void:
+	if campaign.main_of(kind) == "":  # a tower or a wall
+		var no := campaign.improve(tile, kind)
+		if no == "":
+			world.effects.puff(world.terrain.tile_top(tile) + Vector3(0, 0.5, 0), Palette.GOLD, 14, 0.17)
+		_say(no, "build")
+		if no == "":
+			hud.show_panel(campaign, tile)
+		return
 	var why := campaign.why_not_upgrade(tile)
 	if why == "" and campaign.main_of(campaign.at(tile).kind) == "keep":
 		_close_panel()
@@ -216,13 +224,9 @@ func _upgrade(tile: int) -> void:
 		hud.show_panel(campaign, tile)
 
 
-var _horns := {}
-
-
 ## Friends can come and go while you build: your island stays as it is.
 func take_party(p: Party) -> void:
 	party = p
-	_horns = {}
 	p.changed.connect(_on_party)
 	p.said.connect(func(text: String) -> void:
 		hud.toast(text, 3.5)
@@ -244,11 +248,6 @@ func drop_party(why: String) -> void:
 func _on_party() -> void:
 	if party == null:
 		return
-	for m: Dictionary in party.members.values():  # hear each friend's horn as they get ready
-		var is_ready: bool = m.vote != ""
-		if is_ready and not _horns.get(m.id, true) and m.id != party.my_id:
-			sfx.play("horn", -14.0, 0.4)
-		_horns[m.id] = is_ready
 	hud.show_party(party)
 
 

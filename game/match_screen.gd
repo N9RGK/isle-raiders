@@ -63,7 +63,10 @@ func _ready() -> void:
 	hud.leave.connect(func() -> void: left.emit())
 	world.squad_tapped.connect(_pick_squad)
 	world.tile_tapped.connect(_on_tile)
-	add_child(session)
+	if session.get_parent() != null:
+		session.reparent(self)
+	else:
+		add_child(session)
 
 
 ## True once this battle has handed out its rewards.
@@ -128,11 +131,22 @@ func _end_trip() -> void:
 	_reported = true
 	var won := _phase == "won"
 	var said: Array[Dictionary] = []
-	trip_over.emit(_meta.trip, {"won": won, "mine": int(_meta.trip.get("owner", 0)) == session.my_id, "alone": _meta.players.size() == 1, "hearts": int(_me().get("hearts", 0))}, said)
+	trip_over.emit(_meta.trip, {"built": _built(), "won": won, "mine": int(_meta.trip.get("owner", 0)) == session.my_id, "alone": _meta.players.size() == 1, "hearts": int(_me().get("hearts", 0))}, said)
 	hud.hint("")
 	if won:
 		hud.banner("Perfect! Not one house lost!" if int(_meta.houses_lost) == 0 and _meta.trip.kind != "attack" else "Victory!")
 	get_tree().create_timer(4.0 if won else 1.5).timeout.connect(func() -> void: hud.finish_trip(won, _meta.trip, said))
+
+
+## Everything standing at the end, and who built it. On a home island it stays.
+func _built() -> Array:
+	return _meta.buildings.map(func(b: Dictionary) -> Dictionary:
+		var out := {"kind": b.kind, "tile": int(b.tile), "by": "", "color": -1}
+		for p: Dictionary in _meta.players:
+			if int(p.id) == int(b.owner) and int(p.id) != session.my_id:
+				out.by = str(p.name)
+				out.color = int(p.color)
+		return out)
 
 
 func _on_events(list: Array) -> void:

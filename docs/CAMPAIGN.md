@@ -72,9 +72,10 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 ## Playing together (rebuilt 2026-12-23, after the family tried horns that called people from separate games: nobody saw them)
 
 - **Everyone is in the same campaign from the start.** All build at the same time, and nobody is hurried.
-- **The horn means "I'm ready" and is a vote** for where to go: normal, super scary, the last battle, defending someone's hall, or playing an
-  island someone made. Sail when all horns have sounded. **No timer** (2026-12-24: it meant nothing next to the ready button); the host can say
-  "Go now" when someone is away. Everyone sees who voted for what, and where the votes point.
+- **The horn is a call, and everyone answers it** (reworked 2026-12-24 in 0.10). A small box in the corner, never a popup in the way, says "Maddie is
+  calling! Defend Maddie's hall" with "I'm in!" and "Not now". Once everyone has answered, a short countdown runs, and anyone can ask for more time.
+- **Nobody is ever taken along without saying so.** Whoever stays home can jump in later. Anyone can sail home from a battle, the host too, and is
+  still in the alliance. "The alliance just persists. You guys are all doing your own thing, but every now and then the call goes out."
 - **The game opens on your island** (2026-12-23), as you left it. There is no "campaign" to choose; quick games are behind Menu.
 - **Your island is always yours.** Anyone can leave or lose the connection and carry on alone; the others go on too, and someone takes over
   when the host goes.
@@ -130,11 +131,28 @@ Today squad levels, upgrade cards and the forge do nearly the same thing, and th
 - How: the server hands out the `data/` files, the host's copy is sent to guests with the island, and a battle keeps the one it started with. Data that
   does not pass the checks in `_test_data` is refused, and the built-in copy is used.
 
-### Helping a friend's hall (agreed 2026-12-24, not built)
+### Helping a friend's hall (built in 0.10; replaces the rickety towers)
 
-- Helpers build **rickety wooden towers**. They can become a mage tower, but not reach high levels.
-- When the battle is over they stay on the owner's island, a bit broken down, and the owner can sell them. So helpers really take part and never
-  mess up someone's island. (Until this is built, helpers build normal towers that vanish after the battle.)
+- **What anyone builds while defending a home island stays there,** win or lose, with a flag in the color of whoever built it. Dan: little kids
+  "should be getting a big boost" from friends who are good at building. Your own buildings stay too, and yours are never lost.
+- Gifts can be upgraded and taken down, but are worth 1 gold, or friends could build money.
+- Helpers win 45 gold and a Star Heart. Helping should be a better deal than going off alone.
+
+### Wishes from 2026-12-24, for later
+
+**Expeditions:** choose the length (easy and short, medium, long) apart from how scary it is; quest finds are better the longer and scarier it is. Whole
+quest chains arrive at once, as a series of about ten islands with their own bosses; the mother dragon belongs to the dragon chain.
+**Fewer, scarier enemies** as things get harder, never hordes (Bad North, not Diplomacy Is Not an Option).
+**Upgrades must be felt.** Never 1%.
+**Siege engineer** found on an island: builds a siege workshop at home, turns squads into catapult crews, and unlocks trebuchet towers that shoot slowly
+and very far.
+**Cards for buildings** (spikes, stronger walls). Team cards stack up fast: watch "More friends".
+**Home:** move your squads around, a training ground where they spar, birds, a name for your island ("Laser City"), slopes that look like wood or
+stone, more house tiers below the castle with archers (stone, spikes, two floors), walls that bend into the cliff beside them.
+**Walls:** double-tap to pick a whole stretch and upgrade it at once; corner towers stand taller; no brown pad under wall archers.
+**Dragons:** one more nest level; spearmen run to the nest and climb on.
+**Map maker:** small, medium, large and extra large.
+**Look:** spearmen's hats are too much like archers' hats; make it clear which squad is picked; alliance list in the top right.
 
 ## Making islands (built in 0.8.0)
 

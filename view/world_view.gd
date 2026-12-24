@@ -19,6 +19,7 @@ var _ring: MeshInstance3D
 var _flags := {}
 var _relic: Node3D
 var _house_flags := {}
+var _gifts: Array[Node] = []
 var _big_bars := {}
 var _chosen: MeshInstance3D
 var _reach: MeshInstance3D
@@ -153,7 +154,7 @@ func show_meta(p_meta: Dictionary) -> void:
 	var standing := {}
 	for b: Dictionary in meta.buildings:
 		standing[int(b.tile)] = true
-		_show_building(int(b.tile), b.kind, float(b.hp), "forge" in b.bonus, _arms_of(int(b.tile), b.kind))
+		_show_building(int(b.tile), b.kind, float(b.hp), _arms_of(int(b.tile), b.kind))
 	_show_house_flags()
 	_show_relic(str(meta.relic) == "shore", int(meta.relic_tile))
 	for t: int in _buildings.keys():
@@ -328,7 +329,7 @@ func _gate_arms(t: int) -> int:
 	return 10 if score[0] > score[1] else 5
 
 
-func _show_building(t: int, kind: String, hp: float, forged: bool, arms := -1) -> void:
+func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 	var rejoined: bool = _buildings.has(t) and _buildings[t].kind == kind and _buildings[t].arms != arms
 	if _buildings.has(t) and (_buildings[t].kind != kind or rejoined):  # upgraded or rejoined: swap the old one out
 		_buildings[t].node.queue_free()
@@ -361,7 +362,6 @@ func _show_building(t: int, kind: String, hp: float, forged: bool, arms := -1) -
 	b.bar.visible = hp < 0.995
 	b.bar.material_override.set_shader_parameter("fill", hp)
 	b.bar.material_override.set_shader_parameter("tone", Palette.LEAF_LIGHT if hp > 0.5 else (Palette.GOLD if hp > 0.25 else Palette.PLAYERS[0]))
-	b.node.get_node("Ember").visible = forged and GameData.all().buildings[kind].has("attack")
 
 
 ## How tall a building stands, floating stones included.
@@ -395,6 +395,32 @@ func _beam_start(t: int, n: int) -> Vector3:
 	return gems[n % gems.size()].global_position if not gems.is_empty() else _buildings[t].node.global_position + Vector3.UP
 
 
+static func _flag(color: int) -> MeshInstance3D:
+	var k := MeshKit.new()
+	k.cone(0.022, 0.018, 0.75, Vector3(0, 0.37, 0), Palette.WOOD_DARK, 6)
+	k.ball(0.04, Vector3(0, 0.76, 0), Palette.GOLD)
+	k.box(Vector3(0.36, 0.24, 0.016), Vector3(0.19, 0.6, 0), Palette.player(color))
+	k.box(Vector3(0.36, 0.04, 0.02), Vector3(0.19, 0.6, 0), Palette.PAPER)
+	var flag := MeshInstance3D.new()
+	flag.mesh = k.build()
+	flag.material_override = MeshKit.matte()
+	return flag
+
+
+## On the home island: what friends built flies their color. list: CoreCampaign's buildings.
+func show_gifts(list: Array) -> void:
+	for g: Node in _gifts:
+		g.queue_free()
+	_gifts.clear()
+	for b: Dictionary in list:
+		if str(b.get("by", "")) != "" and int(b.get("color", -1)) >= 0:
+			var flag := _flag(int(b.color))
+			flag.scale = Vector3.ONE * 0.75
+			flag.position = terrain.tile_top(int(b.tile)) + Vector3(0.3, 0, 0.3)
+			add_child(flag)
+			_gifts.append(flag)
+
+
 ## A banner in its owner's color on every claimed house.
 func _show_house_flags() -> void:
 	var wanted := {}
@@ -409,14 +435,7 @@ func _show_house_flags() -> void:
 		wanted[key] = true
 		if _house_flags.has(key):
 			continue
-		var k := MeshKit.new()
-		k.cone(0.022, 0.018, 0.75, Vector3(0, 0.37, 0), Palette.WOOD_DARK, 6)
-		k.ball(0.04, Vector3(0, 0.76, 0), Palette.GOLD)
-		k.box(Vector3(0.36, 0.24, 0.016), Vector3(0.19, 0.6, 0), Palette.player(int(p.color)))
-		k.box(Vector3(0.36, 0.04, 0.02), Vector3(0.19, 0.6, 0), Palette.PAPER)
-		var flag := MeshInstance3D.new()
-		flag.mesh = k.build()
-		flag.material_override = MeshKit.matte()
+		var flag := _flag(int(p.color))
 		flag.position = terrain.tile_top(t) + Vector3([0.0, -0.24, 0.24, -0.24, 0.24, 0.0][place % 6], building_height(_buildings[t].kind) - 0.12, [0.0, 0.16, 0.16, -0.16, -0.16, -0.22][place % 6])
 		add_child(flag)
 		_house_flags[key] = flag
@@ -505,16 +524,6 @@ static func make_building(kind: String, arms := -1) -> Node3D:
 		gem.scale = Vector3.ONE * g[1]
 		gem.set_meta("rest", g[0].y)
 		gems.add_child(gem)
-	# A little lit brazier shows that a forge is helping this tower.
-	var ember := MeshInstance3D.new()
-	ember.name = "Ember"
-	var k := MeshKit.new()
-	k.cone(0.03, 0.06, 0.14, Vector3(0.34, 0.07, 0.3), Palette.INK, 6)
-	k.ball(0.055, Vector3(0.34, 0.17, 0.3), Palette.EMBER, Vector3(1, 1.5, 1), 6)
-	ember.mesh = k.build()
-	ember.material_override = MeshKit.matte()
-	ember.visible = false
-	node.add_child(ember)
 	return node
 
 
@@ -600,7 +609,7 @@ func _process(delta: float) -> void:
 		_smoke_wait = 0.3
 	_update_flags(now)
 	_update_big_bars()
-	for f: Node3D in _house_flags.values():
+	for f: Node3D in _house_flags.values() + _gifts:
 		f.rotation.y = rig.yaw + sin(now * 2.4 + f.position.x) * 0.16
 
 

@@ -67,7 +67,7 @@ func _good_slopes(list: Variant, h: Dictionary) -> Array:
 		return _fresh_slopes(h)
 	var isle := CoreIsland.generate(int(book.home_size), int(h.seed), false)
 	var good: Array = []
-	for s: Variant in list.slice(0, 16):
+	for s: Variant in list.slice(0, int(book.most_slopes)):
 		if s is Array and s.size() == 2:
 			var spot := [_number(s[0], -1), _number(s[1], -1)]
 			if spot in isle._ramp_spots() and not h.buildings.any(func(b: Dictionary) -> bool: return b.tile == spot[0]):
@@ -151,6 +151,28 @@ func at(tile: int) -> Dictionary:
 	return {}
 
 
+## Slopes you build yourself at the foot of a hill. Returns "" when one fits here, else why not.
+func why_not_slope(sim: CoreSim, tile: int) -> String:
+	if home.slopes.size() >= int(book.most_slopes):
+		return "that's enough slopes"
+	return "" if not _slope_for(sim, tile).is_empty() else "a slope goes at the foot of a hill, with nothing in the way"
+
+
+func _slope_for(sim: CoreSim, tile: int) -> Array:
+	var isle := sim.island
+	for s: Array in isle._ramp_spots():
+		if s[0] != tile or sim.buildings.has(tile) or sim.buildings.has(isle.step_tile(tile, s[1])) or sim.buildings.has(isle.step_tile(tile, (s[1] + 2) % 4)):
+			continue
+		var below := isle.step_tile(tile, (s[1] + 2) % 4)
+		var before := isle.reachable_from(below).size()
+		isle.ramp[tile] = s[1]
+		var after := isle.reachable_from(below).size()
+		isle.ramp[tile] = -1
+		if after >= before:
+			return s
+	return []
+
+
 ## What can be placed: {kind: gold}. A main building leaves the list once you have it.
 func shop() -> Dictionary:
 	var out := {}
@@ -159,6 +181,7 @@ func shop() -> Dictionary:
 			out[main + "1"] = int(book.main[main][0].gold)
 	for kind: String in book.everyday:
 		out[kind] = int(book.everyday[kind])
+	out.slope = int(book.slope_gold)
 	return out
 
 
@@ -166,12 +189,15 @@ func build(sim: CoreSim, kind: String, tile: int) -> String:
 	var price := int(shop().get(kind, -1))
 	if price < 0:
 		return "you can't build that"
-	var why := sim.why_not_build(tile, kind)
+	var why := sim.why_not_build(tile, kind) if kind != "slope" else why_not_slope(sim, tile)
 	if why != "":
 		return why
 	if home.gold < price:
 		return "not enough gold"
 	home.gold -= price
+	if kind == "slope":
+		home.slopes.append(_slope_for(sim, tile))
+		return ""
 	home.buildings.append({"kind": kind, "tile": tile})
 	return ""
 
@@ -183,6 +209,65 @@ func next_level(kind: String) -> Dictionary:
 		return {}
 	var step: Dictionary = book.main[main][level_of(main)]
 	return {"kind": main + str(level_of(main) + 1), "gold": int(step.get("gold", 0)), "hearts": int(step.get("hearts", 0))}
+
+
+## Everything the building here can become: [{kind, gold, hearts}]. A main building has one next level. Towers and walls grow the way they do in
+## battle, for gold. Legendary ones stay a secret until there is a Star Heart to spend.
+func upgrades_at(tile: int) -> Array:
+	var b := at(tile)
+	if b.is_empty():
+		return []
+	if main_of(b.kind) != "":
+		var next := next_level(b.kind)
+		return [next] if not next.is_empty() else []
+	var out: Array = []
+	for kind: String in data.buildings[b.kind].upgrades:
+		var spec: Dictionary = data.buildings[kind]
+		var legendary: bool = spec.get("legendary", false)
+		if not legendary or int(home.hearts) > 0:
+			out.append({"kind": kind, "gold": int(spec.cost) * int(book.gold_per_supply), "hearts": 1 if legendary else 0})
+	return out
+
+
+## A tower or wall. Main buildings go through upgrade().
+func improve(tile: int, kind: String) -> String:
+	for up: Dictionary in upgrades_at(tile):
+		if up.kind == kind and main_of(kind) == "":
+			if home.gold < up.gold:
+				return "not enough gold"
+			if home.hearts < up.hearts:
+				return "needs a Star Heart"
+			home.gold -= up.gold
+			home.hearts -= up.hearts
+			at(tile).kind = kind
+			return ""
+	return "it can't become that"
+
+
+## What may stand on a home island besides the main buildings: anything built in battle but houses.
+func _may_stay(kind: String) -> bool:
+	return book.everyday.has(kind) or (data.buildings.has(kind) and data.buildings[kind].get("family") in ["tower", "wall", "forge"])
+
+
+## After a battle at home, whatever was built there stays, with the name and color of who built it: [{kind, tile, by, color}].
+## Nothing of yours is ever lost.
+func _keep_built(built: Array) -> int:
+	var isle := island()
+	var n := 0
+	for b: Variant in built:
+		if not b is Dictionary or not b.get("kind") is String or not _may_stay(b.kind):
+			continue
+		var tile := _number(b.get("tile"), -1)
+		if tile < 0 or tile >= isle.level.size() or isle.level[tile] == 0 or isle.ramp[tile] >= 0:
+			continue
+		var old := at(tile)
+		if old.is_empty():
+			home.buildings.append({"kind": b.kind, "tile": tile, "by": str(b.get("by", "")).left(16), "color": clampi(_number(b.get("color"), -1), -1, 20), "free": true})
+			n += 1
+		elif main_of(old.kind) == "" and int(data.buildings[b.kind].tier) > int(data.buildings[old.kind].tier):
+			old.kind = b.kind
+			n += 1
+	return n
 
 
 func why_not_upgrade(tile: int) -> String:
@@ -225,6 +310,14 @@ func worth(kind: String) -> Dictionary:
 	var main := main_of(kind)
 	if main == "":
 		gold = int(book.everyday.get(kind, 0))
+		var step := kind
+		while not book.everyday.has(step):  # what it was, and what each step up cost
+			gold += int(data.buildings[step].get("cost", 0)) * int(book.gold_per_supply)
+			var from: Array = data.buildings.keys().filter(func(k: String) -> bool: return step in data.buildings[k].upgrades)
+			if from.is_empty():
+				break
+			step = from[0]
+			gold += int(book.everyday.get(step, 0))
 	else:
 		for i in int(kind.right(1)):
 			gold += int(book.main[main][i].get("gold", 0))
@@ -232,11 +325,19 @@ func worth(kind: String) -> Dictionary:
 	return {"gold": floori(gold * float(book.give_back)), "hearts": hearts}
 
 
+## The same for one that stands here. What came free from a battle is worth next to nothing, or friends could build gold.
+func worth_at(tile: int) -> Dictionary:
+	var b := at(tile)
+	if main_of(b.kind) != "":
+		return worth(b.kind)
+	return {"gold": 1 if b.get("free", false) else worth(b.kind).gold, "hearts": 1 if data.buildings[b.kind].get("legendary", false) else 0}
+
+
 func take_down(tile: int) -> String:
 	var b := at(tile)
 	if b.is_empty() or main_of(b.kind) == "keep":
 		return "the hall stays" if not b.is_empty() else "nothing there"
-	var back := worth(b.kind)
+	var back := worth_at(tile)
 	home.gold += back.gold
 	home.hearts += back.hearts
 	home.buildings.erase(b)
@@ -361,7 +462,8 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 	var found := clampi(int(facts.get("hearts", 0)), 0, 2)
 	if str(trip.get("kind")) == "attack":
 		if not facts.get("mine", false):
-			home.gold += int(book.gold.helped)
+			home.gold += int(book.gold.helped) if won else int(book.gold.lost)
+			found += int(book.hearts.helped) if won else 0
 			said.append({"icon": "keep1", "text": "Thank you for helping!"})
 		elif won:
 			_pay_for_level(at(int(home.buildings[0].tile)))
@@ -370,9 +472,13 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 			said.append({"icon": home.buildings[0].kind, "text": "Your hall is now a %s!" % str(data.buildings[home.buildings[0].kind].name).to_lower()})
 		else:
 			said.append({"icon": home.buildings[0].kind, "text": "The hall stays as it was. Try again any time"})
+		if facts.get("mine", false) and facts.get("built") is Array:
+			var kept := _keep_built(facts.built)
+			if kept > 0:
+				said.append({"icon": "tower", "text": "%d new building%s on your island" % [kept, "" if kept == 1 else "s"]})
 	elif str(trip.get("kind")) == "visit":
 		if won:
-			home.gold += int(book.gold.helped)
+			home.gold += int(book.gold.visit)
 	else:
 		var danger := str(trip.get("danger", "normal"))
 		if not book.trip_waves.has(danger):
@@ -495,14 +601,17 @@ func from_dict(d: Dictionary) -> bool:
 		var main := main_of(b.kind)
 		if tile < 0 or tile >= int(book.home_size) * int(book.home_size) or used.has(tile) or (main != "" and mains.has(main)):
 			continue
-		if main == "" and not book.everyday.has(b.kind):
+		if main == "" and not _may_stay(b.kind):
 			continue
 		used[tile] = true
 		mains[main] = true
 		if main == "keep":
 			fresh.buildings.push_front({"kind": b.kind, "tile": tile})  # the hall is always first
 		else:
-			fresh.buildings.append({"kind": b.kind, "tile": tile})
+			var one := {"kind": b.kind, "tile": tile}
+			if b.get("free") == true:
+				one.merge({"free": true, "by": str(b.get("by", "")).left(16), "color": clampi(_number(b.get("color"), -1), -1, 20)})
+			fresh.buildings.append(one)
 	if not mains.has("keep"):
 		return false
 	fresh.slopes = _good_slopes(h.get("slopes"), fresh)

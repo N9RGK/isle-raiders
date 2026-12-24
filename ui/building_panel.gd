@@ -73,7 +73,7 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 	_shown = now
 	var spec: Dictionary = GameData.all().buildings[building.kind]
 	var supplies := int(me.get("supplies", 0))
-	_offers.columns = 2 if spec.family == "forge" else 1
+	_offers.columns = 3 if spec.family == "forge" else 1
 	_title.text = spec.name
 	_pips.visible = int(spec.tiers) > 1
 	if spec.get("legendary", false):
@@ -85,8 +85,6 @@ func show_for(building: Dictionary, me: Dictionary, squads: Array = []) -> void:
 	var extra := ""
 	if "high" in building.bonus:
 		extra += " High ground: reaches farther."
-	if "forge" in building.bonus and spec.has("attack"):
-		extra += " Beside a forge: hits harder."
 	_about.text = spec.blurb + extra
 	for c in _offers.get_children():
 		_offers.remove_child(c)
@@ -132,14 +130,45 @@ func _show_gear(me: Dictionary, supplies: int) -> void:
 		var level := int(me.get("gear", {}).get(item, 0))
 		var most: bool = level >= g.costs.size()
 		var price := "Best there is" if most else "%d supplies" % int(g.costs[level])
-		var b := _offer("%s  %d/%d\n%s" % [g.badge, level, g.costs.size(), g.short], price,
-			not most and supplies >= int(g.costs[level]), "%s\n%s" % [g.name, UiKit._wrap(g.blurb)], "", func() -> void: gear_picked.emit(item))
-		b.custom_minimum_size = Vector2(196, 88)
-		b.add_theme_font_size_override("font_size", 17)
+		_offers.add_child(_gear_card(g, level, price, not most and supplies >= int(g.costs[level]), func() -> void: gear_picked.emit(item)))
+
+
+## A big picture, a word or two, a row of dots for how far it has come, and the price.
+func _gear_card(g: Dictionary, level: int, price: String, can_buy: bool, pressed: Callable) -> Button:
+	var b := UiKit.button("", pressed)
+	b.disabled = not can_buy
+	b.tooltip_text = "%s\n%s" % [g.name, UiKit._wrap(g.blurb)]
+	b.custom_minimum_size = Vector2(118, 146)
+	var stack := VBoxContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
+	stack.add_theme_constant_override("separation", -3)
+	if not _portraits.has(g.icon):
+		_portraits[g.icon] = UiKit.portrait(self, str(g.icon))
+	stack.add_child(UiKit.big_picture(_portraits[g.icon], 66))
+	for words: Array in [[str(g.badge), 18], [price.replace(" supplies", ""), 22 if price.ends_with("supplies") else 15]]:
+		var l := UiKit.label(words[0], words[1])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stack.add_child(l)
+	var dots := HBoxContainer.new()
+	dots.alignment = BoxContainer.ALIGNMENT_CENTER
+	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dots.add_theme_constant_override("separation", 4)
+	for i in g.costs.size():
+		var dot := Panel.new()
+		dot.custom_minimum_size = Vector2(10, 10)
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.add_theme_stylebox_override("panel", UiKit._box(Palette.GOLD.darkened(0.15) if i < level else Color(Palette.INK, 0.2), 5, 0, 0))
+		dots.add_child(dot)
+	stack.add_child(dots)
+	stack.modulate.a = 1.0 if can_buy or price == "Best there is" else 0.55
+	b.add_child(stack)
+	return b
 
 
 func _small_offer(title: String, under: String, can_buy: bool, tip: String, pressed: Callable) -> void:
-	_offer(title, under, can_buy, tip, "", pressed).custom_minimum_size = Vector2(290, 58)
+	_offer(title, under, can_buy, tip, "", pressed).custom_minimum_size = Vector2(118 if _offers.columns == 3 else 290, 58)
 
 
 func _offer(title: String, price: String, can_buy: bool, tip: String, kind: String, pressed: Callable) -> Button:

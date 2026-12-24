@@ -964,16 +964,12 @@ func _buildings_changed() -> void:
 	meta_version += 1
 
 
-## The good spots, on purpose few and easy to guess: high ground, and next to a forge.
+## The one kind of good spot, easy to guess: high ground. (Standing beside a forge used to count too, and made people build forges everywhere.)
 func bonuses_for(kind: String, tile: int) -> Array[String]:
 	var out: Array[String] = []
 	var shoots: bool = building_specs[kind].has("attack")
 	if shoots and island.level[tile] > 1:
 		out.append("high")
-	if shoots and _beside(tile, func(k: String) -> bool: return building_specs[k].family == "forge"):
-		out.append("forge")
-	if kind == "forge" and _beside(tile, func(k: String) -> bool: return building_specs[k].has("attack")):
-		out.append("forge")
 	return out
 
 
@@ -1423,7 +1419,7 @@ func _shoot(u: CoreUnit) -> void:
 	u.wait = float(u.spec.cooldown) * (0.85 + rng.unit() * 0.3) / _gear_factor(u, "drums")
 	var flight := 0.18 + _distance(u, u.target) * (0.14 if u.home else 0.26)
 	var fiery := u.squad != null and trained("fire") > 0
-	_hits.append({"t": flight, "unit": u.target, "damage": float(u.spec.damage) * _forge_boost(u) * _gear_factor(u, "bows"), "by": u.squad,
+	_hits.append({"t": flight, "unit": u.target, "damage": float(u.spec.damage) * _gear_factor(u, "bows"), "by": u.squad,
 		"splash": float(cards.fire.reach) if fiery else 0.0})
 	_events.append({"e": "shot", "k": ("fire" if fiery else "arrow") if u.home else "hex", "x": u.x, "y": u.y, "h": 0.3, "to": u.target.id, "t": flight})
 
@@ -1433,7 +1429,7 @@ func _swing(u: CoreUnit) -> void:
 	u.facing = atan2(u.target.y - u.y, u.target.x - u.x)
 	if u.wait <= 0.0:
 		u.wait = float(u.spec.cooldown) * (0.85 + rng.unit() * 0.3) / _gear_factor(u, "drums")
-		var damage := float(u.spec.damage) * _forge_boost(u) * _gear_factor(u, "blades")
+		var damage := float(u.spec.damage) * _gear_factor(u, "blades")
 		_hurt(u.target, damage, u.squad)
 		if u.spec.has("sweep"):  # a club that catches everyone near the one it was meant for
 			for f in units:
@@ -1446,17 +1442,14 @@ func _swing(u: CoreUnit) -> void:
 		_events.append({"e": "swing", "id": u.id, "at": u.target.id})
 
 
-func _forge_boost(u: CoreUnit) -> float:
-	if u.squad != null and u.squad.tile >= 0 and _beside(u.squad.tile, func(k: String) -> bool: return building_specs[k].family == "forge"):
-		return 1.0 + float(rules.forge_damage_bonus)
-	return 1.0
-
-
 func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:
 	if u.dead:
 		return
 	if u.squad != null:
 		damage *= 1.0 - card_power("shield")
+	if u.spec.has("lasts"):  # thick skin: however strong the team, a boss gets his moment
+		damage = minf(damage, u.hurt_room)
+		u.hurt_room -= damage
 	u.hp -= damage
 	if u.hp <= 0.0:
 		u.dead = true
@@ -1482,6 +1475,9 @@ func _step_calls(u: CoreUnit) -> void:
 
 func _step_foe(u: CoreUnit) -> void:
 	u.wait -= dt
+	if u.spec.has("lasts"):  # at most this much of its health a second
+		var a_second := u.max_hp / float(u.spec.lasts)
+		u.hurt_room = minf(a_second, u.hurt_room + a_second * dt)
 	if u.spec.has("calls"):
 		_step_calls(u)
 	u.moving = false
@@ -1755,7 +1751,8 @@ func _step_buildings() -> void:
 			b.wait = 0.2
 			continue
 		b.wait = float(b.spec.cooldown)
-		var damage := float(b.spec.damage) * (1.0 + (float(rules.forge_damage_bonus) if "forge" in b.bonus else 0.0))
+		var damage := float(b.spec.damage)
+		var fiery: bool = trained("fire") > 0 and b.spec.attack in ["arrow", "bolt"]  # the card is for towers too
 		if tower_gear != "":
 			damage *= 1.0 + gear_level(tower_gear) * float(gear_specs[tower_gear].per_level)
 		for i in b.targets.size():
@@ -1765,8 +1762,8 @@ func _step_buildings() -> void:
 				_events.append({"e": "beam", "tile": b.tile, "n": i, "to": u.id, "t": b.wait + 0.05})
 			else:
 				var flight := 0.2 + sqrt((u.x - x) ** 2 + (u.y - y) ** 2) * (0.07 if b.spec.attack == "bolt" else 0.13)
-				_hits.append({"t": flight, "unit": u, "damage": damage, "splash": float(b.spec.get("splash", 0.0))})
-				_events.append({"e": "shot", "k": b.spec.attack, "x": x, "y": y, "h": float(b.spec.muzzle), "to": u.id, "t": flight})
+				_hits.append({"t": flight, "unit": u, "damage": damage, "splash": float(cards.fire.reach) if fiery else float(b.spec.get("splash", 0.0))})
+				_events.append({"e": "shot", "k": "fire" if fiery else b.spec.attack, "x": x, "y": y, "h": float(b.spec.muzzle), "to": u.id, "t": flight})
 
 
 ## Which gear helps a tower: bows for arrows and bolts, magic for fire and beams.

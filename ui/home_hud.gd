@@ -6,17 +6,16 @@ signal quit
 signal tool_picked(kind: String)
 signal color_picked(index: int)
 signal squad_changed(slot: int)
-signal upgrade(tile: int)
+signal upgrade(tile: int, kind: String)
 signal take_down(tile: int)
 signal move(tile: int)
 signal panel_closed
 signal horn(choice: String)  # "" takes it back
 signal defend
-signal go_now  # host: sail without waiting for the last horns
 signal make_maps
 signal kick(id: int)
 signal invite  # open my campaign to friends
-signal join_found(code: String)
+signal join_found(code: String, into_battle: bool)
 signal friend_found
 signal keep(id: String)
 signal keep_going
@@ -26,12 +25,11 @@ var _root := Control.new()
 var _me := HBoxContainer.new()
 var _colors := VBoxContainer.new()
 var _trip := UiKit.label("", 26)
-var _purse := UiKit.label("", 20)
+var _purse := HBoxContainer.new()
+var _next_trip := UiKit.label("", 18)
 var _friends := VBoxContainer.new()
 var _friends_shown := ""
 var _kicking := -1
-var _next := UiKit.label("", 24)  # where the votes point
-var _more: Button
 var _blow: Button
 var _party: Party
 var _invite: Button
@@ -95,24 +93,16 @@ func _ready() -> void:
 	var facts := PanelContainer.new()
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", -2)
-	for l: Label in [_trip, _purse]:
+	_purse.alignment = BoxContainer.ALIGNMENT_CENTER
+	_purse.add_theme_constant_override("separation", 6)
+	for l: Label in [_trip, _next_trip]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		words.add_child(l)
+	words.add_child(_trip)
+	words.add_child(_purse)
+	words.add_child(_next_trip)
 	facts.add_child(words)
 	facts.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	middle.add_child(facts)
-	_more = UiKit.button("Go now", func() -> void: go_now.emit(), true)
-	_more.add_theme_font_size_override("font_size", 19)
-	_more.custom_minimum_size = Vector2(44, 38)
-	_more.tooltip_text = "Sail without waiting for the last horns. Everyone comes along."
-	_more.visible = false
-	var time := HBoxContainer.new()
-	time.alignment = BoxContainer.ALIGNMENT_CENTER
-	time.add_theme_constant_override("separation", 12)
-	_next.visible = false
-	time.add_child(_next)
-	time.add_child(_more)
-	words.add_child(time)
 	_corner(Control.PRESET_CENTER_TOP, middle)
 	var army := HBoxContainer.new()
 	army.add_theme_constant_override("separation", 8)
@@ -206,8 +196,19 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 	_campaign = c
 	var home := c.home
 	_trip.text = "%s's island" % Menu.player_name()
-	_purse.text = "%d gold     %d Star Heart%s     %s" % [home.gold, home.hearts, "" if int(home.hearts) == 1 else "s",
-		"The last battle is next" if c.last_trip_next() else "Trip %d of %d is next" % [int(home.trips) + 1, int(c.book.trips)]]
+	_next_trip.text = "The last battle is next" if c.last_trip_next() else "Trip %d of %d is next" % [int(home.trips) + 1, int(c.book.trips)]
+	_empty(_purse)
+	for one: Array in [["chest", home.gold, "Gold"], ["star_heart", home.hearts, "Star Hearts"]]:
+		var pic := UiKit.big_picture(_portrait(str(one[0])), 46)
+		_purse.add_child(pic)
+		var many := UiKit.label("%d" % int(one[1]), 34)
+		many.tooltip_text = str(one[2])
+		many.mouse_filter = Control.MOUSE_FILTER_PASS
+		_purse.add_child(many)
+		if one[0] == "chest":
+			var gap := Control.new()
+			gap.custom_minimum_size.x = 20
+			_purse.add_child(gap)
 	var color := maxi(0, Menu.saved_color())
 	_empty(_me)
 	_me.add_child(UiKit.portrait_button(_portrait("guard", color), Palette.player(color), func() -> void:
@@ -241,17 +242,18 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 	var shop := c.shop()
 	for kind: String in shop:
 		var price := int(shop[kind])
-		var b := UiKit.button("%s  %d" % [str(c.data.buildings[kind].name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine"), price], func() -> void: pass)
+		var spec: Dictionary = c.data.buildings.get(kind, {"name": "Slope", "blurb": "A way up a hill."})
+		var b := UiKit.button("%s  %d" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine"), price], func() -> void: pass)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(kind == tool)
-		b.icon = _portrait(kind)
+		b.icon = _portrait(kind if kind != "slope" else "pic_slope")
 		b.expand_icon = true
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size = Vector2(92, 112)
+		b.custom_minimum_size = Vector2(84, 112)
 		b.add_theme_font_size_override("font_size", 20)
 		b.add_theme_constant_override("icon_max_width", 76)
-		b.tooltip_text = "%s\n%s\n%d gold" % [c.data.buildings[kind].name, UiKit._wrap(c.data.buildings[kind].blurb), price]
+		b.tooltip_text = "%s\n%s\n%d gold" % [spec.name, UiKit._wrap(spec.blurb), price]
 		b.disabled = int(home.gold) < price
 		b.toggled.connect(func(on: bool) -> void:
 			for other: String in _tools:
@@ -284,11 +286,24 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 	var about := UiKit.label(str(spec.blurb), 19)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD
 	stack.add_child(about)
+	if str(c.at(tile).get("by", "")) != "":
+		stack.add_child(UiKit.label("Built by %s" % c.at(tile).by, 19, Palette.player(int(c.at(tile).get("color", 0))).darkened(0.25)))
+	if c.main_of(kind) == "":
+		for up: Dictionary in c.upgrades_at(tile):
+			var better := UiKit.button("%s\n%s" % [c.data.buildings[up.kind].name, _price(up.gold, up.hearts)], func() -> void: upgrade.emit(tile, str(up.kind)))
+			better.icon = _portrait(up.kind)
+			better.expand_icon = true
+			better.add_theme_constant_override("icon_max_width", 68)
+			better.custom_minimum_size.y = 80
+			better.add_theme_font_size_override("font_size", 20)
+			better.tooltip_text = UiKit.building_tip(up.kind)
+			better.disabled = int(c.home.gold) < int(up.gold) or int(c.home.hearts) < int(up.hearts)
+			stack.add_child(better)
 	var next := c.next_level(kind)
 	if not next.is_empty():
 		var up: Dictionary = c.data.buildings[next.kind]
 		var why := c.why_not_upgrade(tile)
-		var b := UiKit.button("%s\n%s" % [up.name, _price(next.gold, next.hearts)], func() -> void: upgrade.emit(tile))
+		var b := UiKit.button("%s\n%s" % [up.name, _price(next.gold, next.hearts)], func() -> void: upgrade.emit(tile, str(next.kind)))
 		b.icon = _portrait(next.kind)
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width", 60)
@@ -307,7 +322,7 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 	shift.disabled = int(c.home.gold) < int(c.book.move_gold)
 	var both: Array[Button] = [shift]
 	if c.main_of(kind) != "keep":
-		var back := c.worth(kind)
+		var back := c.worth_at(tile)
 		both.append(UiKit.button("Take down\n+%s" % _price(back.gold, back.hearts).replace(" and ", ", "), func() -> void: take_down.emit(tile)))
 	for b in both:
 		b.add_theme_font_size_override("font_size", 17)
@@ -376,7 +391,7 @@ func _ask_horn() -> void:
 		alone.free()
 		return
 	_voting_shown = ""
-	_open_horn(_party.choices, "Everyone votes, and the most votes wins. We sail when all the horns have sounded.")
+	_open_horn(_party.choices, "Your friends get a call and can come along. If you pick different trips, the most votes wins.")
 
 
 func _open_horn(choices: Array, about: String) -> void:
@@ -395,11 +410,11 @@ func _open_horn(choices: Array, about: String) -> void:
 		one.add_child(votes)
 		_voting[str(choice.id)] = votes
 		row.add_child(one)
-	if _party != null and _party.me().get("vote", "") != "":
+	if _party != null and not _party.me().get("vote", "") in ["", Party.STAY]:
 		_choice(stack, "Wait, I'm still building", func() -> void:
 			close_card()
 			horn.emit(""))
-	_choice(stack, "Not yet" if _party == null or _party.me().get("vote", "") == "" else "Close", close_card)
+	_choice(stack, "Not yet" if _party == null or _party.me().get("vote", "") in ["", Party.STAY] else "Close", close_card)
 	_show_votes()
 
 
@@ -429,16 +444,10 @@ func ask_defend(c: CoreCampaign, together: bool) -> void:
 
 func show_party(p: Party) -> void:
 	_party = p
-	var tally := p.tally()
-	_next.visible = p.phase == "home" and not tally.is_empty() and p.members.size() > 1
-	_more.visible = _next.visible and p.hosting and p.ready_count() < p.members.size()
-	if _next.visible:
-		if tally.size() > 1 and tally[0].count == tally[1].count:
-			_next.text = "It's a tie: %s" % " or ".join(tally.filter(func(t: Dictionary) -> bool: return t.count == tally[0].count).map(func(t: Dictionary) -> String: return t.title))
-		else:
-			_next.text = "Next: %s" % tally[0].title
+	if p.members.size() > 1:
+		show_found([], {})  # already linked: nobody left to link up with
 	var mine := str(p.me().get("vote", ""))
-	_blow.text = "Sound\nthe horn" if mine == "" else "Ready!"
+	_blow.text = "Sound\nthe horn" if mine in ["", Party.STAY] else "Ready!"
 	if p.phase == "battle":
 		_blow.text = "They're\nsailing"
 	_blow.disabled = p.phase == "battle"
@@ -449,8 +458,6 @@ func show_party(p: Party) -> void:
 func show_alone(alone: bool) -> void:
 	if alone:
 		_party = null
-		_next.visible = false
-		_more.visible = false
 		_empty(_friends)
 		_friends_shown = ""
 		_blow.text = "Sound\nthe horn"
@@ -472,7 +479,7 @@ func show_found(rooms: Array, not_now: Dictionary) -> void:
 		var who := str(r.who)
 		var b := UiKit.button("%s: %s" % [who, "help them!" if r.help else ("jump in" if r.battle else "link up")], func() -> void:
 			close_card()
-			join_found.emit(code))
+			join_found.emit(code, r.battle))
 		for state: String in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(state, UiKit._box(Palette.GOLD, 12, 18, 10))
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -490,13 +497,13 @@ func show_found(rooms: Array, not_now: Dictionary) -> void:
 			stack.add_child(picture)
 			_choice(stack, "I'm coming!" if r.help else ("Jump in!" if r.battle else "Link our islands!"), func() -> void:
 				close_card()
-				join_found.emit(code), true)
+				join_found.emit(code, r.battle), true)
 			_choice(stack, "Not now", close_card)
 
 
 ## Who is here, and whose horn has sounded. The host can kick.
 func _show_friends(p: Party) -> void:
-	var now := str([p.code, _kicking, p.choices.map(func(c: Dictionary) -> String: return str(c.title)), p.members.values().map(func(m: Dictionary) -> Array: return [m.id, m.name, m.color, m.vote])])
+	var now := str([p.code, _kicking, p.choices.map(func(c: Dictionary) -> String: return str(c.title)), p.members.values().map(func(m: Dictionary) -> Array: return [m.id, m.name, m.color, m.vote, m.get("in", false)])])
 	if now == _friends_shown:
 		return
 	_friends_shown = now
@@ -509,8 +516,8 @@ func _show_friends(p: Party) -> void:
 		var tag := UiKit.label(str(m.name), 20, Palette.on_player(int(m.color)))
 		tag.add_theme_stylebox_override("normal", UiKit._box(Palette.player(int(m.color)), 8, 10, 2))
 		row.add_child(tag)
-		var state := UiKit.label(p.title_of(m.vote) if m.vote != "" else ("you" if id == p.my_id and p.members.size() == 1 else "building"), 18, Palette.INK)
-		state.add_theme_stylebox_override("normal", UiKit._box(Palette.GOLD if m.vote != "" else Color(Palette.PAPER, 0.8), 8, 8, 3))
+		var state := UiKit.label("in battle" if m.get("in", false) else ("staying home" if m.vote == Party.STAY else (p.title_of(m.vote) if m.vote != "" else ("you" if id == p.my_id and p.members.size() == 1 else "building"))), 18, Palette.INK)
+		state.add_theme_stylebox_override("normal", UiKit._box(Palette.GOLD if not m.vote in ["", Party.STAY] else Color(Palette.PAPER, 0.8), 8, 8, 3))
 		row.add_child(state)
 		if p.hosting and id != p.my_id:
 			row.add_child(_small("Kick", func() -> void:

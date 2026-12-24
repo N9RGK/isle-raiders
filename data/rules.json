@@ -44,12 +44,11 @@
   "sheep_cost": 2,
   "max_sheep": 12,
   "high_range_bonus": 0.6,
-  "forge_damage_bonus": 0.5,
   "soldiers_back_per_wave": 1,
   "heal_every": 1.2,
   "lull_seconds": 25,
   "boat_seconds": 9,
-  "foe_scale": [1.2, 1.4, 2.1, 3.0, 3.6, 4.4],
+  "foe_scale": [0.95, 1.1, 1.6, 2.2, 2.7, 3.2],
   "repair_after_wave": 0.35,
   "relic_from_wave": 3,
   "relic_chance": 0.25

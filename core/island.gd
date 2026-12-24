@@ -16,7 +16,7 @@ var landings: Array = []
 
 
 ## Nobody should have to walk farther than this to reach the top of a cliff beside them, or a slope is added.
-const LONGEST_WAY_ROUND := 7
+const LONGEST_WAY_ROUND := 9
 
 
 ## more_slopes: off only to rebuild a home island saved before 0.7.1, which keeps its own list of added slopes.

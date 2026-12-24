@@ -79,7 +79,7 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"cottage": _cottage(k)
 			"star_heart": _star_heart(k)
 			"chest": _chest(k)
-			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends", "pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map": _picture(k, parts[0])
+			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends", "pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map", "pic_heart", "pic_bow", "pic_staff": _picture(k, parts[0])
 			"boat": _boat(k)
 			"tree": _tree(k)
 			"bush": _bush(k)
@@ -238,6 +238,28 @@ static func _picture(k: MeshKit, what: String) -> void:
 				k.cone(0.12, 0.0, 0.11, Vector3(-0.03, 0.295, -0.03), Palette.EMBER, 4, Vector3(0, turn, 0))
 				k.cone(0.022, 0.022, 0.36, Vector3(0.12, 0.33, 0.12), Palette.WOOD, 6, Vector3(0.35, 0, -0.35))
 				k.ball(0.04, Vector3(0.055, 0.15, 0.055), Palette.GOLD, Vector3.ONE, 8)
+		"pic_heart":
+			var side := Vector3(0.7071, 0, -0.7071)
+			for way: float in [-1.0, 1.0]:
+				k.ball(0.125, side * 0.085 * way + Vector3(0, 0.34, 0), Palette.PLAYERS[0], Vector3(1, 1, 1), 14)
+			for i in 7:
+				var f := i / 6.0
+				k.ball(0.15 * (1.0 - f * 0.88), Vector3(0, 0.29 - f * 0.2, 0), Palette.PLAYERS[0], Vector3(1.25 - f * 0.25, 1, 1.25 - f * 0.25), 12)
+			k.ball(0.035, side * -0.09 + Vector3(0.09, 0.39, 0.09), Color.WHITE, Vector3.ONE, 8)
+		"pic_bow":
+			var side := Vector3(0.7071, 0, -0.7071)
+			for i in 13:
+				var a := -1.15 + i * 2.3 / 12.0
+				k.ball(0.026, side * (cos(a) * 0.24 - 0.12) + Vector3(0, 0.27 + sin(a) * 0.27, 0), Palette.WOOD, Vector3.ONE, 8)
+			k.box(Vector3(0.008, 0.48, 0.008), side * -0.022 + Vector3(0, 0.27, 0), Palette.PAPER)
+			k.box(Vector3(0.44, 0.02, 0.02), Vector3(0, 0.27, 0), Palette.WOOD_DARK, Vector3(0, turn, 0))
+			k.cone(0.045, 0.0, 0.1, side * 0.25 + Vector3(0, 0.27, 0), Palette.STEEL, 4, Basis(Quaternion(Vector3.UP, side)).get_euler())
+		"pic_staff":
+			k.cone(0.02, 0.02, 0.42, Vector3(0, 0.2, 0), Palette.WOOD_DARK, 8)
+			k.ball(0.1, Vector3(0, 0.45, 0), Palette.CRYSTAL, Vector3.ONE, 14)
+			for i in 6:
+				var a := i * TAU / 6.0
+				k.ball(0.022, Vector3(0.7071, 0, -0.7071) * cos(a) * 0.17 + Vector3(0, 0.45 + sin(a) * 0.17, 0), Palette.GOLD, Vector3.ONE, 6)
 		"pic_sword":
 			k.box(Vector3(0.055, 0.34, 0.02), Vector3(0, 0.31, 0), Palette.STEEL, Vector3(0, turn, 0.0))
 			k.cone(0.03, 0.0, 0.06, Vector3(0, 0.505, 0), Palette.STEEL, 4, Vector3(0, 0, 0))
