@@ -95,6 +95,8 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 - **No forge bonus** (2026-12-24): standing beside a forge no longer helps. It made people build forges everywhere.
 - **Bosses have thick skin** (`lasts`): a strong team deals thousands of damage a second, so health alone never saved them. Now each takes at least 13 to
   28 seconds to beat. Fire arrows also work for arrow and crossbow towers.
+- **Upgrades are read without reading** (2026-12-24: the kids skipped them, "just a wall of text"). Every building upgrade is a big card: the building, a green
+  arrow up, a bow, flame, staff or shield for what it does, and the price. The words are in the tooltip. Same card in battle and at home (`UiKit.upgrade_card`).
 - **The page tries again by itself** when loading fails or stalls (James needed four reloads on 2026-12-24), and says so in `problems/`.
 - **A decided battle goes quiet** (`GameSession.go_quiet`): the alliance can sail again while someone still looks at their reward, and the old battle
   must not be mistaken for the new one.

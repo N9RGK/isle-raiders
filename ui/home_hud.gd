@@ -355,37 +355,26 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 	head.add_child(title)
 	head.add_child(UiKit.button("Close", func() -> void: panel_closed.emit()))
 	stack.add_child(head)
-	var about := UiKit.label(str(spec.blurb), 19)
-	about.autowrap_mode = TextServer.AUTOWRAP_WORD
-	stack.add_child(about)
+	var ups := c.upgrades_at(tile)
+	if ups.is_empty():  # nothing to buy: say what it is. Otherwise the pictures do the talking
+		var about := UiKit.label(str(spec.blurb), 19)
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD
+		stack.add_child(about)
 	if str(c.at(tile).get("by", "")) != "":
 		stack.add_child(UiKit.label("Built by %s" % c.at(tile).by, 19, Palette.player(int(c.at(tile).get("color", 0))).darkened(0.25)))
-	if c.main_of(kind) == "":
-		for up: Dictionary in c.upgrades_at(tile):
-			var better := UiKit.button("%s\n%s" % [c.data.buildings[up.kind].name, _price(up.gold, up.hearts)], func() -> void: upgrade.emit(tile, str(up.kind)))
-			better.icon = _portrait(up.kind)
-			better.expand_icon = true
-			better.add_theme_constant_override("icon_max_width", 68)
-			better.custom_minimum_size.y = 80
-			better.add_theme_font_size_override("font_size", 20)
-			better.tooltip_text = UiKit.building_tip(up.kind)
-			better.disabled = int(c.home.gold) < int(up.gold) or int(c.home.hearts) < int(up.hearts)
-			stack.add_child(better)
-	var next := c.next_level(kind)
-	if not next.is_empty():
-		var up: Dictionary = c.data.buildings[next.kind]
-		var why := c.why_not_upgrade(tile)
-		var b := UiKit.button("%s\n%s" % [up.name, _price(next.gold, next.hearts)], func() -> void: upgrade.emit(tile, str(next.kind)))
-		b.icon = _portrait(next.kind)
-		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width", 60)
-		b.custom_minimum_size.y = 72
-		b.add_theme_font_size_override("font_size", 19)
-		b.disabled = why != ""
-		stack.add_child(b)
-		var more := UiKit.label(str(up.blurb) if c.main_of(kind) != "keep" else "Raiders will come for it, so get ready.", 18)
-		if why != "":
-			more.text = why.left(1).to_upper() + why.substr(1) + "."
+	var why := c.why_not_upgrade(tile) if c.main_of(kind) != "" else ""
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 6)
+	for up: Dictionary in ups:
+		var price := [["chest", int(up.gold)]]
+		if int(up.hearts) > 0:
+			price.append(["star_heart", int(up.hearts)])
+		var can: bool = why == "" and int(c.home.gold) >= int(up.gold) and int(c.home.hearts) >= int(up.hearts)
+		cards.add_child(UiKit.upgrade_card(str(up.kind), price, can, _portrait, func() -> void: upgrade.emit(tile, str(up.kind))))
+	if not ups.is_empty():
+		stack.add_child(cards)
+	if not ups.is_empty() and (why != "" or c.main_of(kind) == "keep"):
+		var more := UiKit.label("Raiders will come for it, so get ready." if why == "" else why.left(1).to_upper() + why.substr(1) + ".", 18)
 		more.autowrap_mode = TextServer.AUTOWRAP_WORD
 		stack.add_child(more)
 	var row := HBoxContainer.new()

@@ -81,7 +81,7 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"my_boat": _my_boat(k)
 			"star_heart": _star_heart(k)
 			"chest": _chest(k)
-			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends", "pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map", "pic_heart", "pic_bow", "pic_staff": _picture(k, parts[0])
+			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends", "pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map", "pic_heart", "pic_bow", "pic_staff", "pic_up": _picture(k, parts[0])
 			"boat": _boat(k)
 			"tree": _tree(k)
 			"bush": _bush(k)
@@ -241,6 +241,11 @@ static func _picture(k: MeshKit, what: String) -> void:
 				k.cone(0.12, 0.0, 0.11, Vector3(-0.03, 0.295, -0.03), Palette.EMBER, 4, Vector3(0, turn, 0))
 				k.cone(0.022, 0.022, 0.36, Vector3(0.12, 0.33, 0.12), Palette.WOOD, 6, Vector3(0.35, 0, -0.35))
 				k.ball(0.04, Vector3(0.055, 0.15, 0.055), Palette.GOLD, Vector3.ONE, 8)
+		"pic_up":  # better!
+			var green := Color("4fb548")
+			k.box(Vector3(0.17, 0.26, 0.06), Vector3(0, 0.15, 0), green, Vector3(0, turn, 0))
+			for i in 9:
+				k.box(Vector3(0.44 - i * 0.052, 0.028, 0.06), Vector3(0, 0.285 + i * 0.027, 0), green, Vector3(0, turn, 0))
 		"pic_heart":
 			var side := Vector3(0.7071, 0, -0.7071)
 			for way: float in [-1.0, 1.0]:
