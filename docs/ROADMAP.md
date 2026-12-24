@@ -18,7 +18,7 @@ nest and rider (placeholder), stronghold, repairs.
 
 1. *(done in 0.3)* Walls, gatehouses, growing squads.
 2. Smallest campaign: a home island that saves, mine, farm, expedition horn, one island (the village that teaches spearmen).
-3. Big builds that draw an attack, and the help horn.
+3. The main hall, whose upgrades draw an attack, and the help horn.
 4. Mage college, sheep island, siege smith; the unit picker grows with them.
 5. Boats: circling, landing, storming the raider camp.
 6. Dragon chain, then heroes and the other scary islands.

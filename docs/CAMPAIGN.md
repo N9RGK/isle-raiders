@@ -47,8 +47,10 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 - Middle zone for big buildings; defenses anywhere. The "everything stays reachable" rule and the lit-up tiles stay.
 - Gold mine on a gold vein: extra supplies in battles. Farm, upgradable: bigger squads. Mage tower: needed to field mages,
   unlocked at the mage college. Dragon nest: unlocked by an egg; sells dragon upgrades. Sheep farm: from sheep island.
-- **Peaceful until you start a big build** (mine, dragon nest, mage obelisk). That draws an attack aimed at the build.
-  A pop-up warns first; then choose help horn or alone. Win: finished. Lose: back to scaffolding *(suggested)*, try again.
+- **Only the main hall brings raiders** (decided 2026-12-23; it used to be every big build). Each base has one main building.
+  Upgrading it draws an attack aimed at it. Mines, farms, nests and the rest are built in peace.
+  A pop-up warns first; then choose help horn or alone. Win: finished. Lose: the hall keeps its old level *(suggested)*, try again.
+  What a bigger hall gives is open; suggested: more plots for big buildings.
 - Alone pays a small bonus. Helpers earn resources for their own islands.
 
 ### Choices and flavor
