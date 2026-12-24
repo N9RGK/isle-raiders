@@ -34,8 +34,8 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
   - "Three at a time" was suggested and not taken up. Do not cap a set. Instead, one path per playthrough *(suggested)*: bring
     everything you have in it. Overpowered at one thing, not at everything.
   - **Finding something you already have is a bonus, never a dud.** If you own dragons and the group finds dragons, you get
-    more, such as two dragons at once. Every reward needs a "you already have this" version. Two dragons still counts as
-    one squad slot each unless the family says otherwise *(open)*.
+    more, such as two dragons at once. Every reward needs a "you already have this" version. Neither
+    dragon uses a squad slot.
 - **You always get stronger.** The family's firmest rule. Upgrades must make the game feel easier and grander, never more tedious.
   Enemies scale with the **number of players and the trip chosen (normal or scary), never with how upgraded anyone is.** Someone
   who wants a challenge picks a scary trip. A maxed tower nearly winning alone (the Star Tower does) is right: leave it.
