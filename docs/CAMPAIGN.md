@@ -156,6 +156,12 @@ Four more, suggested by Claude and approved by the family (2026-12-23):
   around the island,** so building needs shallow-water spots (the archer platforms can use the same ones).
 - **Giant's drum** that knocks every raider down once a wave.
 
+**Shared building, private powers** (2026-12-23). Anyone may repair or upgrade a special building; certain features work only for
+the player who holds the unlock. Example *(suggested)*: all may strengthen a dragon nest, only its owner aims the dragon. The first
+half exists already (`_cmd_upgrade` and `_cmd_repair` take any player). Build the second half with the first building that needs
+it: an `owner_only` list of actions in `data/buildings.json`, checked in one place in `CoreSim.apply`, never per building. The
+panel shows friends what the owner can do, without a dead button. Decide then who holds the powers if the owner leaves.
+
 | Upgrade | Island | Quest *(suggested, except the crags)* |
 |---|---|---|
 | Super mage tower | Mage college | guard the mages while they mend the cracked great crystal; it blasts the last wave |
