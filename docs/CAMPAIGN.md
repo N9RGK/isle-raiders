@@ -126,10 +126,10 @@ Everyone starts with a rowboat. The family's idea is a chain of quest islands, l
 
 1. **Rescue the shipwright:** break in and bring him back to the beach. He moves to your island *(suggested reward: a sailing ship)*.
 2. **Defend the lumber camp** until the wood is loaded *(suggested: a bigger ship that carries a tower)*.
-3. **Guard the shipyard** while your ship is half built *(suggested: a warship whose weapons fire while circling)*.
+3. **Guard the shipyard:** someone asks you for help, and you sail to their island, where a ship stands half built *(suggested: a warship whose weapons fire while circling)*.
 
 Quest 1 needs a rescue goal (reach someone, then escort them), which battles do not have yet; 2 and 3 are defenses with something other
-than houses to protect, like the hall in an attack. Open: does everyone who came get the upgrade (suggested: yes)?
+than houses to protect, like the hall in an attack. Everyone who came gets the upgrade.
 
 ## Squads and walls
 
