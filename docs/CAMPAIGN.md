@@ -99,8 +99,8 @@ Everyone who joined gets a reward (see Rewards).
 ## Dragon chain
 
 Crags, skulls, bones, scorched rock > mother dragon circles and roars early as a warning > she attacks in the last wave, and
-only arrows and mage towers can hurt her; under-upgraded players are meant to lose > an egg each > build a nest at home and
-defend it > dragon rider replaces a squad. In battle it circles; the player picks where it FOOMS next.
+only arrows and mage towers can hurt her; under-upgraded players are meant to lose > an egg each > build a nest at home
+(in peace) > dragon rider replaces a squad. In battle it circles; the player picks where it FOOMS next.
 
 ## Boats
 
