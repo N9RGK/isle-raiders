@@ -26,6 +26,9 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
   they earned in the campaign (see Big upgrades) and picks one to keep forever; the rest stays behind with that campaign; the collection grows over time and becomes that player's personality. One source can offer several forms: a dragon
   egg (start with one), a dragon compass (the dragon island is on any future map), dragon lore (dragons stay unlocked). Each
   player chooses alone. A finished island may be saved as a trophy.
+  - **You start each campaign with everything you have kept** (2026-12-23; replaces bringing only one set). If collections get
+    too big the rewards can be reset, *maybe* as seasons. Suggested: the family decides together when a season ends, and old
+    collections stay viewable in a trophy room. Tag each keepsake with its season from the first save version.
   - Keepsakes are the only thing that outlives a campaign. Store them apart from the home island, with their own version.
   - They are long-lived and precious: never let an update or a failed save lose one. Include them in the backup code.
   - A compass changes the shared island mix, so the mix is rolled after everyone's keepsakes are known.
@@ -185,8 +188,8 @@ No limit on how many you use in one battle: you get all the rewards.
 
 ## Open: ask the family
 
-0. When does a campaign end (suggested: a big final battle after 10 to 15 expeditions)? Do you
-   bring one path or a mix, and what are the first sets? Is a campaign
+0. When does a campaign end (suggested: a big final battle after 10 to 15 expeditions)? Do we want
+   seasons, and what are the first sets? Is a campaign
    shared, so everyone gets the same mix (suggested: yes)?
 1. Is the limit at home plots, resources or both? Can you knock down a big building and swap it, and what do you get back?
 2. What does losing an expedition cost?
