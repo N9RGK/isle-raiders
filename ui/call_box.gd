@@ -76,7 +76,7 @@ func _refresh() -> void:
 		_shown = ""
 		return
 	# Rebuilt only when something changed, so a tap never lands on a button that is being replaced.
-	var now := str([battle, party.where, mine, party.go_in >= 0.0, party.members.values().map(func(m: Dictionary) -> Array: return [m.name, m.vote, m.get("in", false)])])
+	var now := str([battle, party.where, mine, party.go_in >= 0.0, party.leader, party.members.values().map(func(m: Dictionary) -> Array: return [m.name, m.vote, m.get("in", false), m.get("asked", false)])])
 	if now != _shown:
 		_shown = now
 		HomeHud._empty(_stack)
@@ -120,7 +120,10 @@ func _build_calls(mine: String) -> void:
 	var going := not mine in ["", Party.STAY]
 	if party.go_in >= 0.0:
 		_count = _line("", 24)
-		_stack.add_child(_small("Wait, more time!", party.more_time))
+		if party.may_go_now(party.my_id):
+			_stack.add_child(_small("Go now", party.go_now))
+		if party.may_ask_more(party.my_id):
+			_stack.add_child(_small("Wait, more time!", party.more_time))
 	elif going:
 		_line("Waiting for %s" % _names(party.waiting_for()), 17)
 		_stack.add_child(_small("Go now", party.go_now))

@@ -19,6 +19,7 @@ signal old_server  # the relay on the family computer is from before parties
 enum Msg { HI = 20, PARTY = 21, SAY = 22, MORE = 23, GO = 24, BYE = 8 }
 
 const LISTEN_EVERY := 3.0
+const HURRY := 3.0  # seconds left after "Go now"
 const ROOM_NAME := "'s alliance"
 const STAY := "stay"  # the answer "not now"
 
@@ -29,7 +30,8 @@ var my_id := 0
 var host_id := 0
 var code := ""
 var phase := "home"  # or "battle"
-var members := {}  # id -> {id, name, color, vote, in, trips, spear, hall, map}. vote: "" (no answer yet), STAY, or a choice. in: in the battle
+var members := {}  # id -> {id, name, color, vote, in, asked, trips, spear, hall, map}. asked: had their extra time. vote: "" (no answer yet), STAY, or a choice. in: in the battle
+var leader := -1  # who sounded the horn first; -1 when nobody is calling
 var choices: Array = []  # [{id, title, about, icon}]
 static var one_browser := false  # tests: both players share a browser, so their rooms have the same key
 var speed := 1.0  # tests use this to hurry
@@ -201,22 +203,44 @@ func step_out() -> void:
 	_say("")
 
 
-## Anyone may ask for more time before we sail.
+## Whoever is coming along may ask for more time, once for each trip. It sets the clock back to more_seconds and never adds up,
+## so nobody can hold the others up by tapping on and on.
 func more_time() -> void:
 	if not hosting:
 		_send(host_id, Msg.MORE, {})
-	elif go_in >= 0.0:
-		go_in += float(campaign.book.more_seconds)
+	else:
+		_more_for(my_id)
+
+
+func may_ask_more(id: int) -> bool:
+	var m: Dictionary = members.get(id, {})
+	return go_in >= 0.0 and not m.get("vote", "") in ["", STAY] and not m.get("asked", false)
+
+
+func _more_for(id: int) -> void:
+	if may_ask_more(id) and not _hurry:
+		members[id].asked = true
+		go_in = maxf(go_in, float(campaign.book.more_seconds))
 		_publish()
 		changed.emit()
 
 
-## Sail without waiting for more answers. Whoever has not answered stays home.
+func may_go_now(id: int) -> bool:
+	return not members.get(id, {}).get("vote", "") in ["", STAY] and (go_in < 0.0 or id == leader)
+
+
+## Sail without waiting: for answers (anyone who is going), or for the clock (only the leader, so nobody else rushes friends off). Whoever has not answered stays home.
 func go_now() -> void:
 	if not hosting:
 		_send(host_id, Msg.GO, {})
-	elif phase == "home" and not goers().is_empty():
+	else:
+		_go_now_for(my_id)
+
+
+func _go_now_for(id: int) -> void:
+	if phase == "home" and may_go_now(id):
 		_hurry = true
+		go_in = minf(go_in, HURRY)  # the clock may be running already
 		_refresh()
 
 
@@ -343,15 +367,19 @@ func _refresh() -> void:
 	for m: Dictionary in members.values():
 		if m.vote != "" and m.vote != STAY and not choices.any(func(c: Dictionary) -> bool: return c.id == m.vote):
 			m.vote = ""
-	if phase != "home" or goers().is_empty():
+	var going := goers().map(func(m: Dictionary) -> int: return m.id)
+	if not leader in going:
+		leader = -1 if going.is_empty() else going[0]
+	if phase != "home" or going.is_empty():
 		go_in = -1.0
 		_hurry = false
 		for m: Dictionary in members.values():
 			m.vote = ""  # nothing to say no to any more
+			m.asked = false
 	elif not waiting_for().is_empty() and not _hurry:
 		go_in = -1.0
 	elif go_in < 0.0:
-		go_in = 0.4 if members.size() == 1 else (3.0 if _hurry else float(campaign.book.sail_seconds))
+		go_in = 0.4 if members.size() == 1 else (HURRY if _hurry else float(campaign.book.sail_seconds))
 	_publish()
 	changed.emit()
 	_board()
@@ -374,8 +402,8 @@ func _publish() -> void:
 
 
 func _tell(who: int) -> void:
-	_send(who, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "in": m.in, "trips": m.trips, "quest": m.get("quest", {})}),
-		"choices": choices, "phase": phase, "round": _round, "go_in": go_in, "where": where})
+	_send(who, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "in": m.in, "asked": m.get("asked", false), "trips": m.trips, "quest": m.get("quest", {})}),
+		"choices": choices, "phase": phase, "round": _round, "go_in": go_in, "leader": leader, "where": where})
 
 
 func _facts() -> Dictionary:
@@ -420,6 +448,7 @@ func _go() -> void:
 	for m: Dictionary in members.values():
 		m.in = m.vote != "" and m.vote != STAY
 		m.vote = ""
+		m.asked = false
 	_in = me().in
 	_aboard = _in
 	if _in:
@@ -517,9 +546,9 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 		elif type == Msg.SAY and members.has(from):
 			_hear(from, d)
 		elif type == Msg.MORE and members.has(from):
-			more_time()
-		elif type == Msg.GO and members.has(from) and not members[from].vote in ["", STAY]:
-			go_now()
+			_more_for(from)
+		elif type == Msg.GO:
+			_go_now_for(from)
 	elif from == host_id:
 		if type == Msg.BYE:
 			_end(str(d.get("text", "")))
@@ -540,6 +569,7 @@ func _learn(d: Dictionary) -> void:
 	phase = str(d.phase)
 	go_in = float(d.go_in)
 	where = str(d.where)
+	leader = int(d.get("leader", -1))
 	_round = int(d.round)
 	if phase == "home":
 		_in = false

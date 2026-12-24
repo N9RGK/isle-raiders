@@ -64,6 +64,7 @@ func _init() -> void:
 	_test_ship()
 	_test_map_pieces()
 	_test_dare()
+	_test_horn_clock()
 	_test_crew_arrives()
 	_test_siege_ship()
 	_test_nets_and_eggs()
@@ -1468,6 +1469,47 @@ func _test_dare() -> void:
 	p.campaign = c
 	var asked := {"seed": c.home.seed, "buildings": c.home.buildings, "slopes": c.home.slopes, "quest": c.home.quest, "units": {}}
 	ok(p._good_hall(asked).is_empty() and p._good_hall(asked.merged({"dare": true})).dare, "even a finished castle can ask friends for a fight")
+	p.free()
+
+
+## Tapping "more time" on and on must not keep everyone at home.
+func _test_horn_clock() -> void:
+	var p := Party.new()
+	p.campaign = _campaign()
+	p.net = Meetpoint.new()
+	p.hosting = true
+	for n in 3:
+		p.members[n] = {"id": n, "name": "P%d" % n, "color": n, "trips": 1, "quest": {}, "vote": "", "in": false}
+	var most := float(p.campaign.book.more_seconds)
+	for trip: String in ["normal", "scary"]:
+		p._make_choices()
+		p.members[0].vote = trip
+		p.members[1].vote = trip
+		p.members[2].vote = Party.STAY
+		p._refresh()
+		ok(p.go_in == float(p.campaign.book.sail_seconds) and p.may_ask_more(1), "%s: the clock runs, and everyone has their extra time" % trip)
+		for n in 50:
+			p._more_for(1)
+			p._more_for(2)
+		ok(p.go_in == most, "fifty taps are worth one: %d seconds" % p.go_in)
+		p._process(10.0)
+		p._more_for(1)
+		p._more_for(2)
+		ok(p.go_in == most - 10.0 and not p.may_ask_more(1), "no second time, and nothing for someone who stays home")
+		p._more_for(0)
+		ok(p.go_in == most, "a friend may still ask once")
+		p.members[0].vote = "scary" if trip == "normal" else "normal"
+		p._refresh()
+		ok(p.go_in == most and not p.may_ask_more(1), "another trip doesn't bring the taps back")
+		p._go_now_for(1)
+		ok(p.leader == 0 and p.go_in == most, "only the leader may cut the clock short")
+		p.go_now()
+		ok(p.go_in == Party.HURRY, "go now ends the wait")
+		for m: Dictionary in p.members.values():
+			m.vote = Party.STAY
+		p._refresh()
+		ok(p.go_in < 0.0, "nobody going, no clock")
+	p.net.free()
 	p.free()
 
 

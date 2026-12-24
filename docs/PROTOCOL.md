@@ -1,4 +1,4 @@
-# Network protocol, version 19
+# Network protocol, version 20
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
@@ -51,10 +51,10 @@ One room for the whole evening; battles use the messages above inside it. All JS
 | Type | From | Body |
 |---|---|---|
 | 20 HI | guest | `{name, color, device, vote, in, trips, spear, hall, map}` on arrival |
-| 21 PARTY | host | `{members: [{id, name, color, vote, in, trips, quest: {dragon, siege, boat}}], choices: [{id, title, about, icon}], phase: "home" or "battle", round, go_in, where}` on every change |
+| 21 PARTY | host | `{members: [{id, name, color, vote, in, asked (had their extra time), trips, quest: {dragon, siege, boat}}], choices: [{id, title, about, icon}], phase: "home" or "battle", round, go_in, leader (who sounded the horn first, or -1), where}` on every change |
 | 22 SAY | guest | the same as HI without `device`, whenever something changes. `vote` is a choice's id, `stay` ("not now"), or empty for no answer yet. `in` asks to be in the running battle, or to leave it. `hall` is `{seed, buildings, slopes, quest, units, dares, dare}` (`dare`: raiders called for fun) when asking friends to defend it, and `map` is a `CoreMap.to_dict()` when asking them to play an island I made |
-| 23 MORE | guest | `{}` more time, please. Anyone may ask while the countdown runs |
-| 24 GO | guest | `{}` stop waiting for answers. Only from someone who is going |
+| 23 MORE | guest | `{}` more time, please. Counts once per trip for each player who is going; it sets the clock back to `more_seconds` and never adds up |
+| 24 GO | guest | `{}` stop waiting for answers, from anyone who is going; or cut a running countdown to 3 seconds, only from the `leader` |
 
 **Sailing:** once everyone has answered, `go_in` counts down (seconds; below 0 means it isn't running). Then `phase` becomes `battle`, and only members
 with `in: true` go: each sends HELLO to the battle, which is already running. The others stay at home. Anyone may set `in` later, or leave with `in: false`,

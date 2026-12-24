@@ -73,7 +73,7 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 
 - **Everyone is in the same campaign from the start.** All build at the same time, and nobody is hurried.
 - **The horn is a call, and everyone answers it** (reworked 2026-12-24 in 0.10). A small box in the corner, never a popup in the way, says "Maddie is
-  calling! Defend Maddie's hall" with "I'm in!" and "Not now". Once everyone has answered, a short countdown runs, and anyone can ask for more time.
+  calling! Defend Maddie's hall" with "I'm in!" and "Not now". Once everyone has answered, a short countdown runs. Whoever is coming can ask for more time once per trip, which never adds up, and the leader (who sounded the horn first) has "Go now" to end the wait (0.15.1: someone tapped it on and on and nobody could sail).
 - **Nobody is ever taken along without saying so.** Whoever stays home can jump in later. Anyone can sail home from a battle, the host too, and is
   still in the alliance. "The alliance just persists. You guys are all doing your own thing, but every now and then the call goes out."
 - **The game opens on your island** (2026-12-23), as you left it. There is no "campaign" to choose; quick games are behind Menu.

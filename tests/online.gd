@@ -213,6 +213,14 @@ func _expedition() -> void:
 	ann._party.vote("normal")
 	await create_timer(2.5).timeout
 	ok_or_quit(ann._screen is HomeScreen, "no clock: nobody sails while Ben is building")
+	ben._party.vote("normal")
+	await _until("the clock runs", func() -> bool: return ben._party.go_in > 0.0)
+	for n in 40:
+		ben._party.more_time()
+	await _until("Ben has had his extra time", func() -> bool: return ben._party.me().get("asked", false))
+	ok_or_quit(ann._party.go_in <= float(ann._campaign.book.more_seconds), "tapping on and on adds nothing")
+	ben._party.vote(Party.STAY)
+	await _until("Ben stays home after all", func() -> bool: return ann._party.members[ben._party.my_id].vote == Party.STAY)
 	ann._party.go_now()
 	await _until("Ann sails without waiting", func() -> bool: return ann._screen is MatchScreen and ann._party.phase == "battle")
 	await create_timer(1.5).timeout
