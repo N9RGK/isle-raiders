@@ -77,7 +77,10 @@ func _build_up(c: CoreCampaign, g: int) -> void:
 	for main: String in ["mine", "mine", "farm", "farm"]:
 		c._gift(main)
 	c._learn("spear")
-	c.home.picks[1] = "spear" if g % 2 else "archer"
+	c.home.squads[1].kind = "spear" if g % 2 else "archer"
+	for s: Dictionary in c.home.squads:
+		s.level = 5
+		s.deeds = 120
 	c.home.trips = 4
 	for i in 2:  # towers at home matter when the hall is attacked
 		var home := c.home_sim()

@@ -92,13 +92,24 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 - **A call for help reaches everyone nearby,** linked or not: "James is calling for help! I'm coming!" Built in 0.7.1.
 - **Your island is refreshed when you start over:** a new one with a new theme, and better each time. *Which things carry over is open.*
 
-### Squads that last (agreed 2026-12-24, not built)
+### Squads that last (built in 0.11)
 
-- Squads are persistent: each has a leader with a name and a face, levels up, and is still yours after the battle.
-- **Managed at home.** Some squads are on your boat, the rest stay on the island. Tap to swap or equip them. The squads that are coming are drawn
-  standing beside the boat. A bigger boat carries more squads: this is what the ship quests are for.
-- On an island where fewer squads are allowed (many players), the rest **stay on the ship**, which is really there on that map.
-- Suggested, not confirmed: a beaten leader is hurt and rests for one trip, never gone for good.
+- Every squad has a **leader with a name**, who stands a head taller. Levels are kept from battle to battle (`rank_deeds`, up to 10).
+- **The roster** lists everyone you lead, on the boat or at home. Tap to swap. The boat holds two (`boat_size`); bigger ships will carry more, and on a
+  crowded island the rest wait on the boat and come ashore for nothing when there is room.
+- They are drawn at home: whoever is coming stands beside your boat. Tap a squad, then a spot, to send them somewhere, just for fun.
+- **A beaten squad rests,** even if it was brought back during the battle: two trips, or one with a healer's hut (Dan, 2026-12-24). Never gone for good.
+  Someone else takes their place on the boat by themselves, so small kids need not think about it.
+- A new kind of soldier brings a squad of them along. More squads cost gold, eight at most.
+- Still to come: faces, renaming, bigger boats.
+
+### Unlock by unlock (agreed 2026-12-24, next)
+
+- **What you can build at home and on an expedition is the same.** Today an expedition offers more, and nothing says why.
+- You start with little (wooden stockades) and **unlock in many small steps** through quests, rewards and events. It unlocks at home, and then it is
+  yours on every trip. There is always a next thing, and a reason for one more trip.
+- What is not upgraded yet must not be too soft in the first few missions, and the people who can build better things should come early.
+- Always show clearly what is locked and what would open it.
 
 ### Three ways to get stronger (agreed 2026-12-24, not built)
 

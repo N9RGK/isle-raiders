@@ -77,6 +77,8 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"farm2": _farm(k, 2)
 			"farm3": _farm(k, 3)
 			"cottage": _cottage(k)
+			"healer": _healer(k)
+			"my_boat": _my_boat(k)
 			"star_heart": _star_heart(k)
 			"chest": _chest(k)
 			"pic_sword", "pic_axe", "pic_shield", "pic_boots", "pic_fire", "pic_horn", "pic_friends", "pic_sea", "pic_land", "pic_hill", "pic_peak", "pic_slope", "pic_map", "pic_heart", "pic_bow", "pic_staff": _picture(k, parts[0])
@@ -123,8 +125,9 @@ static func _archer(k: MeshKit) -> void:
 ## Tall crest and a very long spear, so nobody mistakes them for guards.
 static func _spear(k: MeshKit) -> void:
 	_person(k, MeshKit.TINT, Palette.SKIN, Palette.WOOD)
-	k.cone(0.072, 0.045, 0.06, Vector3(0, 0.385, 0), Palette.THATCH, 8)
-	k.box(Vector3(0.13, 0.07, 0.02), Vector3(-0.015, 0.45, 0), MeshKit.TINT)
+	k.cone(0.145, 0.115, 0.022, Vector3(0, 0.365, 0), Palette.STEEL, 12)  # a wide iron hat, nothing like an archer's pointed hood
+	k.cone(0.078, 0.05, 0.065, Vector3(0, 0.4, 0), Palette.STEEL.lightened(0.15), 10)
+	k.ball(0.022, Vector3(0, 0.44, 0), Palette.GOLD, Vector3.ONE, 6)
 	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.1), MeshKit.TINT)
 	k.box(Vector3(0.62, 0.02, 0.02), Vector3(0.16, 0.19, 0.1), Palette.WOOD_DARK)
 	k.cone(0.03, 0.0, 0.1, Vector3(0.52, 0.19, 0.1), Palette.STEEL, 4, Vector3(0, 0, -PI / 2))
@@ -316,6 +319,36 @@ static func _chest(k: MeshKit) -> void:
 		var a := i * 2.4
 		k.ball(0.045, Vector3(0.03 + cos(a) * 0.07, 0.19 + (i % 4) * 0.014, sin(a) * 0.03 * (i % 6)), Palette.GOLD, Vector3(1, 0.6, 1), 6)
 	k.box(Vector3(0.02, 0.07, 0.06), Vector3(0.135, 0.12, 0), Palette.INK)
+
+
+## A white hut with a big red heart over the door.
+static func _healer(k: MeshKit) -> void:
+	k.box(Vector3(0.46, 0.26, 0.4), Vector3(0, 0.13, 0), Color.WHITE.darkened(0.04))
+	k.roof(Vector3(0.52, 0.26, 0.58), Vector3(0, 0.39, 0), Palette.LEAF_LIGHT, Vector3(0, PI / 2, 0))
+	k.box(Vector3(0.12, 0.17, 0.02), Vector3(0, 0.085, 0.21), Palette.WOOD)
+	for x: float in [-0.035, 0.035]:
+		k.ball(0.052, Vector3(x, 0.31, 0.24), Palette.PLAYERS[0], Vector3(1, 1, 0.5), 10)
+	k.cone(0.0, 0.082, 0.1, Vector3(0, 0.245, 0.24), Palette.PLAYERS[0], 8)
+	for i in 4:
+		k.ball(0.035, Vector3(-0.28, 0.03, -0.15 + i * 0.1), Palette.LEAF_LIGHT if i % 2 else Palette.PLAYERS[4], Vector3.ONE, 6)
+
+
+## A plain rowing boat in your color, bow toward the sea.
+static func _my_boat(k: MeshKit) -> void:
+	k.box(Vector3(0.95, 0.05, 0.36), Vector3(0, 0.04, 0), Palette.WOOD_DARK)
+	for z: float in [0.19, -0.19]:
+		k.box(Vector3(0.98, 0.17, 0.04), Vector3(0, 0.13, z), Palette.WOOD, Vector3(signf(z) * 0.18, 0, 0))
+		k.box(Vector3(1.0, 0.045, 0.055), Vector3(0, 0.225, z * 1.09), MeshKit.TINT)
+		k.box(Vector3(0.28, 0.17, 0.04), Vector3(-0.58, 0.13, z * 0.5), Palette.WOOD, Vector3(0, signf(z) * 0.72, 0))
+	k.box(Vector3(0.04, 0.17, 0.36), Vector3(0.49, 0.13, 0), Palette.WOOD)
+	k.box(Vector3(0.05, 0.32, 0.05), Vector3(-0.7, 0.19, 0), Palette.WOOD_DARK)
+	k.ball(0.045, Vector3(-0.7, 0.37, 0), Palette.GOLD, Vector3.ONE, 8)
+	for x: float in [-0.22, 0.18]:
+		k.box(Vector3(0.1, 0.025, 0.36), Vector3(x, 0.17, 0), Palette.WOOD)
+	for z: float in [0.28, -0.28]:
+		k.cone(0.012, 0.012, 0.7, Vector3(0.05, 0.25, z), Palette.WOOD, 6, Vector3(signf(z) * 1.25, 0, 0.3))
+	k.cone(0.015, 0.012, 0.8, Vector3(0.36, 0.5, 0), Palette.WOOD_DARK, 6)
+	k.box(Vector3(0.3, 0.2, 0.014), Vector3(0.52, 0.78, 0), MeshKit.TINT)
 
 
 static func _cottage(k: MeshKit) -> void:

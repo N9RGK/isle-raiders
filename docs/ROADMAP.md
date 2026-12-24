@@ -31,10 +31,13 @@ joining works with an old home server, slopes where the walk was long, one islan
 **Done, 0.10:** calls you answer, staying home, jumping in and sailing home without leaving the alliance; what is built on a home island stays; towers, walls and
 slopes at home; gold and Star Hearts in plain sight; better rewards for helpers; pictures in the forge; bosses that last.
 
+**Done, 0.11:** squads that last with named leaders, the roster, resting and the healer, your boat on the beach, corner gaps at cliffs, a page that
+retries loading.
+
 **Next** (design in `CAMPAIGN.md`; order set by Dan 2026-12-24: new things to play before polish)
 
-1. **More islands** with their own rewards: mage college, sheep island, siege engineer.
-2. **Your own boat:** choose your squads beside it, squads that last with a named leader, circling and landing, the three shipwright quests.
+1. **Unlock by unlock,** the same at home and away, together with **more islands**: mage college, sheep island, siege engineer.
+2. **Bigger boats:** circling and landing, the three shipwright quests.
 3. Shoot at ships before they land. Choosing a trip's length.
 4. The three ways to get stronger, with many more cards. Data handed out by the server, so new units and tuning need no new version.
 5. The big upgrades with their quests, then the dragon chain, heroes and scary islands, each as a whole series.

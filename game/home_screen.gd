@@ -17,6 +17,9 @@ var sfx := Sfx.new()
 var _sim: CoreSim
 var _tool := ""
 var _moving := -1
+var _squad := -1  # the squad that is picked, to send somewhere
+var _posts := {}  # sid -> where it was told to stand
+var _clock := 0.0
 
 
 func _ready() -> void:
@@ -24,7 +27,18 @@ func _ready() -> void:
 	add_child(world)
 	add_child(hud)
 	world.tile_tapped.connect(_on_tile)
-	world.squad_tapped.connect(func(_id: int) -> void: hud.toast("Your squads. Tap their cards to bring a different kind"))
+	world.squad_tapped.connect(func(id: int) -> void:
+		sfx.play("tap", -8.0)
+		_close_panel()
+		_squad = id
+		world.select(id)
+		hud.hint("Tap where they should stand"))
+	hud.squad_hired.connect(func(kind: String) -> void:
+		var why := campaign.hire(kind)
+		if why != "":
+			hud.toast(why.left(1).to_upper() + why.substr(1))
+			return
+		_done("build"))
 	hud.quit.connect(func() -> void: quit.emit())
 	hud.tool_picked.connect(_pick_tool)
 	hud.color_picked.connect(func(i: int) -> void:
@@ -32,8 +46,12 @@ func _ready() -> void:
 		if party != null:
 			party.update_me()
 		_refresh())
-	hud.squad_changed.connect(func(slot: int) -> void:
-		campaign.next_pick(slot)
+	hud.squad_swapped.connect(func(sid: int) -> void:
+		var why := campaign.swap_squad(sid)
+		if why != "":
+			hud.toast(why)
+			return
+		_posts.erase(sid)
 		_done("tap"))
 	hud.upgrade.connect(_upgrade)
 	hud.take_down.connect(func(tile: int) -> void:
@@ -115,6 +133,8 @@ func _refresh() -> void:
 		_sim.dispose()
 	_sim = campaign.home_sim()
 	_sim.add_player(0, Menu.player_name(), Menu.saved_color(), campaign.perks())
+	var berth := campaign.muster(_sim, _posts)
+	world.show_my_boat(berth, maxi(0, Menu.saved_color()))
 	world.show_meta(_sim.meta())
 	world.show_gifts(campaign.home.buildings)
 	world.show_snapshot(CoreCodec.unpack(CoreCodec.pack(_sim)))
@@ -122,6 +142,19 @@ func _refresh() -> void:
 	if party != null:
 		hud.show_party(party)
 	_refresh_marks()
+
+
+## Time only passes for the squads: they walk where they are sent.
+func _process(delta: float) -> void:
+	if _sim == null:
+		return
+	_clock = minf(_clock + delta, 0.2)
+	while _clock >= _sim.dt:
+		_clock -= _sim.dt
+		_sim.step()
+		_sim.take_events()
+		if _sim.tick % 2 == 0:
+			world.show_snapshot(CoreCodec.unpack(CoreCodec.pack(_sim)))
 
 
 func _done(sound: String) -> void:
@@ -164,6 +197,17 @@ func _pick_tool(kind: String) -> void:
 
 
 func _on_tile(tile: int) -> void:
+	if _squad >= 0:
+		var s := _sim.squad_by_id(_squad)
+		_squad = -1
+		world.select(-1)
+		hud.hint("")
+		if s != null and _sim.can_stand(tile):
+			sfx.play("tap", -8.0)
+			_posts[s.sid] = tile
+			_sim.apply(0, {"c": "move", "squad": s.id, "tile": tile})
+			world.show_meta(_sim.meta())
+			return
 	if _moving >= 0:
 		var from := _moving
 		if tile < 0:

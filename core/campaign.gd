@@ -27,10 +27,13 @@ func begun() -> bool:
 ## A fresh island, with whatever your keepsakes give you.
 func start(seed_value: int) -> void:
 	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0,
-		"units": {}, "picks": book.start_units.duplicate(), "buildings": [], "won": false, "offer": [], "slopes": []}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": []}
 	home.slopes = _fresh_slopes(home)
 	for kind: String in book.start_units:
 		home.units[kind] = 1
+	for kind: String in book.start_squads:
+		_add_squad(kind)
+	fill_boat()
 	home.buildings.append({"kind": "keep1", "tile": _middle_spot()})
 	for k: Dictionary in forever.keepsakes:
 		match str(k.id):
@@ -81,6 +84,24 @@ func home_sim() -> CoreSim:
 	return CoreSim.new(data, int(home.seed), {"trip": {"kind": "home"}, "island": island(), "buildings": home.buildings})
 
 
+## Puts my squads on the home island: whoever is coming along waits beside the boat, the rest stay near the hall. posts: sid -> tile, for
+## those who were told to stand somewhere. Returns where the boat lies: [tile, direction out to sea].
+func muster(sim: CoreSim, posts := {}) -> Array:
+	sim.squads.clear()
+	sim.units.clear()
+	var hall := int(home.buildings[0].tile)
+	var berth: Array = []
+	for l: Array in sim.island.landings:
+		if sim.can_stand(l[0]) and (berth.is_empty() or _apart(l[0], hall) < _apart(berth[0], hall)):
+			berth = l
+	for s: Dictionary in home.squads:
+		var near: int = int(berth[0]) if s.aboard and not berth.is_empty() else hall
+		if posts.has(int(s.sid)) and sim.can_stand(posts[int(s.sid)]):
+			near = posts[int(s.sid)]
+		sim._add_squad(0, s.kind, near, s)
+	return berth
+
+
 ## The best open ground near the middle, so the hall has room around it.
 func _middle_spot() -> int:
 	var isle := island()
@@ -125,8 +146,139 @@ func _apart(a: int, b: int) -> int:
 	return absi(a % n - b % n) + absi(a / n - b / n)
 
 
-func _learn(unit: String) -> void:
+## A new kind of soldier to lead, and a squad of them to begin with.
+func _learn(unit: String) -> Dictionary:
 	home.units[unit] = int(home.units.get(unit, 0)) + 1
+	var s := _add_squad(unit)
+	if s.is_empty():
+		home.gold += int(book.squad_gold)  # no beds left: their thanks in gold
+	else:
+		var aboard := boat_squads()
+		if aboard.size() >= 2 and aboard[0].kind == aboard[1].kind:  # two alike on the boat: the new one is more use
+			aboard[1].aboard = false
+			s.aboard = true
+	return s
+
+
+# ---------------------------------------------------------------- squads that last
+
+## home.squads: [{sid, name, kind, level, deeds, rest, aboard}]. rest: trips until they are well again. Those aboard come along.
+func _add_squad(kind: String) -> Dictionary:
+	if home.squads.size() >= int(book.most_squads):
+		return {}
+	var taken: Array = home.squads.map(func(s: Dictionary) -> String: return s.name)
+	var free: Array = book.leaders.filter(func(n: String) -> bool: return not n in taken)
+	var s := {"sid": int(home.next_sid), "name": free[CoreRng.new(int(home.seed) + int(home.next_sid) * 7919).below(free.size())], "kind": kind, "level": 1, "deeds": 0, "rest": 0, "aboard": false}
+	home.next_sid = int(home.next_sid) + 1
+	home.squads.append(s)
+	return s
+
+
+func squad(sid: int) -> Dictionary:
+	for s: Dictionary in home.squads:
+		if int(s.sid) == sid:
+			return s
+	return {}
+
+
+func boat_squads() -> Array:
+	return home.squads.filter(func(s: Dictionary) -> bool: return s.aboard)
+
+
+## On the boat or off it. A full boat makes room: whoever has been aboard longest stays home.
+func swap_squad(sid: int) -> String:
+	var s := squad(sid)
+	if s.is_empty():
+		return "no such squad"
+	if s.aboard:
+		s.aboard = false
+		return ""
+	if int(s.rest) > 0:
+		return "%s is hurt and needs a rest" % s.name
+	if boat_squads().size() >= int(book.boat_size):
+		boat_squads()[0].aboard = false
+	s.aboard = true
+	home.squads.erase(s)  # the newest aboard goes last, so the next swap takes the other one
+	home.squads.append(s)
+	return ""
+
+
+## Nobody has to think about this: empty places are taken by the best squads that are well.
+func fill_boat() -> void:
+	while boat_squads().size() < int(book.boat_size):
+		var ready: Array = home.squads.filter(func(s: Dictionary) -> bool: return not s.aboard and int(s.rest) == 0)
+		if ready.is_empty():
+			return
+		var there: Array = boat_squads().map(func(s: Dictionary) -> String: return s.kind)
+		ready.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if (a.kind in there) != (b.kind in there):
+				return not a.kind in there  # a mix is better than two alike
+			return int(a.level) > int(b.level) or (int(a.level) == int(b.level) and int(a.sid) < int(b.sid)))
+		ready[0].aboard = true
+
+
+func hire(kind: String) -> String:
+	if not home.units.has(kind):
+		return "you can't lead those yet"
+	if home.squads.size() >= int(book.most_squads):
+		return "no room for more squads"
+	if home.gold < int(book.squad_gold):
+		return "not enough gold"
+	home.gold -= int(book.squad_gold)
+	_add_squad(kind)
+	fill_boat()
+	return ""
+
+
+func has_healer() -> bool:
+	return home.buildings.any(func(b: Dictionary) -> bool: return b.kind == "healer")
+
+
+## After a battle: levels are kept, and whoever was beaten goes home to rest. fought: [{sid, level, deeds, beaten}] from meta.squads.
+func _come_home(fought: Array) -> Array[Dictionary]:
+	var said: Array[Dictionary] = []
+	for s: Dictionary in home.squads:
+		s.rest = maxi(0, int(s.rest) - 1)
+	for f: Variant in fought:
+		var s := squad(_number(f.get("sid"), 0)) if f is Dictionary else {}
+		if s.is_empty():
+			continue
+		var level := clampi(_number(f.get("level"), 1), 1, data.rules.rank_deeds.size() + 1)
+		var people := str(data.units[s.kind].name)
+		if level > int(s.level):
+			s.level = level
+			said.append({"icon": s.kind, "text": "%s's %s are level %d!" % [s.name, people, level]})
+		s.deeds = maxi(int(s.deeds), clampi(_number(f.get("deeds"), 0), 0, 99999))
+		if f.get("beaten") == true:
+			s.rest = int(book.rest_trips.healer if has_healer() else book.rest_trips.alone)
+			s.aboard = false
+			said.append({"icon": "healer", "text": "%s is hurt and rests for %d trip%s" % [s.name, s.rest, "" if s.rest == 1 else "s"]})
+	fill_boat()
+	return said
+
+
+## Squads from a save, or from the days of picks, when they had no names.
+func _good_squads(h: Dictionary) -> void:
+	if not h.get("squads") is Array:
+		for kind: Variant in (h.picks if h.get("picks") is Array else []) + ["guard"]:
+			if home.units.has(kind):
+				_add_squad(kind)
+		for kind: String in home.units:
+			if not home.squads.any(func(s: Dictionary) -> bool: return s.kind == kind):
+				_add_squad(kind)
+		fill_boat()
+		return
+	for s: Variant in h.squads.slice(0, int(book.most_squads)):
+		if not s is Dictionary or not s.get("kind") is String or not home.units.has(s.kind) or not squad(_number(s.get("sid"), 0)).is_empty() or _number(s.get("sid"), 0) < 1:
+			continue
+		var one := {"sid": _number(s.sid, 1), "name": str(s.get("name", "Tilda")).left(14), "kind": s.kind, "level": clampi(_number(s.get("level"), 1), 1, data.rules.rank_deeds.size() + 1),
+			"deeds": clampi(_number(s.get("deeds"), 0), 0, 99999), "rest": clampi(_number(s.get("rest"), 0), 0, 5), "aboard": false}
+		one.aboard = s.get("aboard") == true and one.rest == 0 and boat_squads().size() < int(book.boat_size)
+		home.squads.append(one)
+		home.next_sid = maxi(int(home.next_sid), one.sid + 1)
+	if home.squads.is_empty():
+		_add_squad("guard")
+	fill_boat()
 
 
 # ---------------------------------------------------------------- building at home
@@ -358,24 +510,20 @@ func move(sim: CoreSim, from: int, to: int) -> String:
 	return ""
 
 
-## The two kinds of squad you lead. Tapping one goes on to the next kind you know.
-func next_pick(slot: int) -> void:
-	var known: Array = data.units.keys().filter(func(k: String) -> bool: return home.units.has(k))
-	home.picks[slot] = known[(known.find(home.picks[slot]) + 1) % known.size()]
-
-
 # ---------------------------------------------------------------- battles: how they start
 
 ## What you bring to any campaign battle, yours or a friend's.
 func perks() -> Dictionary:
-	var out := {"picks": home.picks.duplicate(), "supplies": 0, "soldiers": 0, "veterans": {}}
+	var aboard := boat_squads().map(func(s: Dictionary) -> Dictionary: return {"sid": s.sid, "name": s.name, "kind": s.kind, "level": s.level, "deeds": s.deeds})
+	var kinds: Array = []
+	for s: Dictionary in aboard + [{"kind": "guard"}, {"kind": "archer"}]:
+		if not s.kind in kinds and kinds.size() < 2:
+			kinds.append(s.kind)
+	var out := {"squads": aboard, "picks": kinds, "supplies": 0, "soldiers": 0}
 	if level_of("mine") > 0:
 		out.supplies = int(book.main.mine[level_of("mine") - 1].supplies)
 	if level_of("farm") > 0:
 		out.soldiers = int(book.main.farm[level_of("farm") - 1].soldiers)
-	for kind: String in home.units:
-		if int(home.units[kind]) > 1:  # learning the same unit twice makes veterans, never a wasted find
-			out.veterans[kind] = (int(home.units[kind]) - 1) * int(book.veterans)
 	return out
 
 
@@ -491,11 +639,10 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 			var unit := str(isle.get("unit", ""))
 			if unit != "":
 				var known: bool = home.units.has(unit)
-				_learn(unit)
+				var fresh := _learn(unit)
 				var people := str(data.units[unit].name).to_lower()
-				said.append({"icon": unit, "text": ("Your %s are veterans now: one more in each squad" if known else "You learned to lead %s!") % people})
-				if not known:
-					home.picks[1] = unit if home.picks[1] == home.picks[0] else home.picks[1]
+				said.append({"icon": unit, "text": ("%s and a squad of %s join you!" % [fresh.name, people] if not fresh.is_empty() else "The %s thank you with gold" % people) if known
+					else "You learned to lead %s!%s" % [people, " %s joins you" % fresh.name if not fresh.is_empty() else ""]})
 		else:
 			home.gold += int(book.gold.lost)
 		if last and last_trip_next():
@@ -507,6 +654,7 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 			home.trips = mini(int(home.trips) + 1, int(book.trips) - 1)
 		var cottages: int = home.buildings.filter(func(b: Dictionary) -> bool: return b.kind == "cottage").size()
 		home.gold += cottages * int(book.cottage_gold)
+	said.append_array(_come_home(facts.squads if facts.get("squads") is Array else []))
 	home.hearts += found
 	home.hearts_won += found
 	if home.gold > before:
@@ -584,14 +732,12 @@ func from_dict(d: Dictionary) -> bool:
 		return false
 	var fresh := {"version": int(book.save_version), "seed": _number(h.seed, 1), "trips": clampi(_number(h.get("trips"), 0), 0, int(book.trips)),
 		"gold": maxi(0, _number(h.get("gold"), 0)), "hearts": maxi(0, _number(h.get("hearts"), 0)), "hearts_won": maxi(0, _number(h.get("hearts_won"), 0)),
-		"units": {}, "picks": book.start_units.duplicate(), "buildings": [], "won": h.get("won") == true, "offer": []}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": []}
 	for kind: String in book.start_units:
 		fresh.units[kind] = 1
 	for kind: Variant in h.units:
 		if kind is String and data.units.get(kind, {}).has("name"):
 			fresh.units[kind] = maxi(1, _number(h.units[kind], 1))
-	if h.get("picks") is Array and h.picks.size() == 2 and h.picks.all(func(k: Variant) -> bool: return fresh.units.has(k)):
-		fresh.picks = h.picks.duplicate()
 	var used := {}
 	var mains := {}
 	for b: Variant in h.buildings:
@@ -616,6 +762,7 @@ func from_dict(d: Dictionary) -> bool:
 		return false
 	fresh.slopes = _good_slopes(h.get("slopes"), fresh)
 	home = fresh
+	_good_squads(h)
 	forever = {"version": 1, "keepsakes": keeps}
 	if h.get("offer") is Array:
 		home.offer = h.offer.filter(func(id: Variant) -> bool: return book.keepsakes.has(id))

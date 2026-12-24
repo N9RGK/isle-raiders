@@ -55,6 +55,8 @@ func _init() -> void:
 	_test_secret_upgrades()
 	_test_walled_in_house()
 	_test_campaign()
+	_test_lasting_squads()
+	_test_corner_steps()
 	_test_home_keeps()
 	_test_campaign_battles()
 	_test_saves()
@@ -1260,10 +1262,9 @@ func _test_campaign() -> void:
 	ok(c.next_island("normal") == "village", "the village comes first")
 	var said := c.finish(c.trip_setup("normal").trip, {"won": true, "mine": true})
 	ok(c.home.units.has("spear") and c.home.trips == 1 and c.home.gold == 234 and c.home.hearts == 2, "the village teaches spearmen: %s" % [said])
-	c.next_pick(1)
-	ok(c.home.picks[1] == "spear", "pick your squads")
+	ok(c.home.squads.size() == 4 and c.home.squads.any(func(s: Dictionary) -> bool: return s.kind == "spear"), "and some of them join")
 	c.finish({"kind": "trip", "island": "village", "danger": "scary"}, {"won": true, "mine": false})
-	ok(c.perks().veterans.get("spear", 0) == 1, "a second village makes veterans")
+	ok(c.home.squads.filter(func(s: Dictionary) -> bool: return s.kind == "spear").size() == 2, "a second village sends another squad")
 	c.finish({"kind": "trip", "island": "cove", "danger": "normal"}, {"won": false})
 	ok(c.home.trips == 3 and c.home.gold == 294, "losing counts, and pays a little")
 	for i in 9:
@@ -1287,6 +1288,99 @@ func _test_campaign() -> void:
 	ok(c.level_of("keep") == 2 and c.home.gold == 80 and c.home.hearts == 0, "a won one builds it")
 	c.finish(c.attack_setup().trip, {"won": true, "mine": false})
 	ok(c.level_of("keep") == 2 and c.home.gold == 80 + 45 and c.home.hearts == 1, "helpers go home with gold")
+
+
+func _test_lasting_squads() -> void:
+	var c := _campaign()
+	ok(c.home.squads.size() == 3 and c.boat_squads().size() == 2 and c.boat_squads()[0].kind != c.boat_squads()[1].kind, "three squads, two on the boat, not alike")
+	var names: Array = c.home.squads.map(func(s: Dictionary) -> String: return s.name)
+	ok(names[0] != names[1] and names[1] != names[2] and names[0] != names[2], "each has a leader: %s" % [names])
+	var spare: int = c.home.squads.filter(func(s: Dictionary) -> bool: return not s.aboard)[0].sid
+	ok(c.swap_squad(spare) == "" and c.squad(spare).aboard and c.boat_squads().size() == 2, "swap someone in")
+	ok(c.swap_squad(spare) == "" and c.boat_squads().size() == 1 and c.swap_squad(999) != "", "and out")
+	c.fill_boat()
+	var setup := c.trip_setup("normal")
+	var sim := CoreSim.new(GameData.all(), 3, setup)
+	sim.add_player(0, "Ann", -1, c.perks())
+	var mine := sim.squads_of(0)
+	ok(mine.size() == 2 and mine.all(func(s: CoreSquad) -> bool: return s.leader in names and s.sid > 0), "they come along by name")
+	var first: CoreSquad = mine[0]
+	for i in 20:
+		sim._did_well(first, 1)
+	ok(first.level == 2, "names take longer to level: %d" % first.level)
+	first.members.clear()
+	sim.units = sim.units.filter(func(u: CoreUnit) -> bool: return u.squad != first)
+	sim.step()
+	sim._add_member(first, 5.0, 5.0)
+	var fought: Array = sim.meta().squads.filter(func(s: Dictionary) -> bool: return s.sid > 0 and s.owner == 0)
+	c.finish(setup.trip, {"won": true, "squads": JSON.parse_string(JSON.stringify(fought))})
+	var hurt := c.squad(first.sid)
+	ok(hurt.level == 2 and hurt.deeds == 20, "levels last")
+	ok(hurt.rest == 2 and not hurt.aboard and c.swap_squad(first.sid) != "", "beaten, even if brought back: a rest")
+	ok(c.boat_squads().size() == 2, "someone else takes the place")
+	c.finish(c.trip_setup("normal").trip, {"won": true})
+	ok(c.squad(first.sid).rest == 1, "one trip later")
+	c.home.buildings.append({"kind": "healer", "tile": _home_spot(c, "healer")})
+	c.finish(c.trip_setup("normal").trip, {"won": true, "squads": [{"sid": spare, "level": 1, "beaten": true}, "junk", {"sid": 77}]})
+	ok(c.squad(first.sid).rest == 0 and c.squad(spare).rest == 1, "a healer makes it quicker")
+	# A bigger boat, and many friends: only two squads each. The others wait on the boat, and come ashore for nothing.
+	var full := c.perks()
+	full.squads = c.home.squads.map(func(s: Dictionary) -> Dictionary: return s.duplicate())
+	for p in range(1, 5):
+		sim.add_player(p, "P%d" % p, -1, full)
+	ok(sim.squads_of(4).size() == 2 and sim.players[4].reserve.size() == full.squads.size() - 2, "the rest wait on the boat")
+	for p in range(1, 4):
+		sim.remove_player(p)
+	var purse: int = sim.players[4].supplies
+	ok(sim.apply(4, {"c": "recruit"}) == "" and sim.squads_of(4).size() == 3 and sim.players[4].supplies == purse and sim.squads_of(4)[2].leader != "", "room again: it comes ashore for nothing")
+	sim.dispose()
+	c.home.gold = 100
+	while c.home.squads.size() < 8:
+		ok(c.hire("guard") == "", "hire")
+	ok(c.hire("guard") != "" and c.hire("mage") != "" and c.home.squads.size() == 8, "there is an end to it")
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and JSON.stringify(again.home.squads) == JSON.stringify(c.home.squads), "squads are saved")
+	var old: Dictionary = c.to_dict().duplicate(true)
+	old.home.erase("squads")
+	old.home.picks = ["spear", "archer"]
+	ok(again.from_dict(old) and again.home.squads.size() == 3 and again.boat_squads().map(func(s: Dictionary) -> String: return s.kind) == ["spear", "archer"], "a home from before gets names: %s" % [again.home.squads])
+	sim = c.home_sim()
+	var berth := c.muster(sim)
+	ok(not berth.is_empty() and sim.squads.size() == 8, "everyone is on the island")
+	sim.dispose()
+
+
+## Only walls shut a corner. Any other building beside a cliff or another building leaves a gap (2026-12-24).
+func _test_corner_steps() -> void:
+	var isle := CoreIsland.new()
+	isle.size = 9
+	for t in 81:
+		isle.level.append(1 if t % 9 > 0 and t % 9 < 8 and t / 9 > 0 and t / 9 < 8 else 0)
+		isle.ramp.append(-1)
+	for t: int in [30, 31, 32]:  # a cliff along the top of row 4
+		isle.level[t] = 2
+	isle._find_landings()
+	var sim := CoreSim.new(GameData.all(), 3, {"island": isle, "buildings": [{"kind": "house", "tile": 10}]})
+	sim.add_player(0, "Ann")
+	# 33 is right of the cliff and 41 is below it, to the left: they touch at a corner of the cliff (32) with 42 on the other side.
+	ok(sim.nav.field_to("a", [41], true)[33] in [41, 42], "round the foot of a cliff")
+	sim._add_building("tower", 42)
+	sim._buildings_changed()
+	ok(sim.nav.field_to("a", [41], true)[33] == 41 and sim.nav.field_to("b", [41], false)[33] == 41, "a tower against a cliff leaves a gap for everyone")
+	sim.buildings.erase(42)
+	sim._add_building("wall", 42)
+	sim._buildings_changed()
+	ok(sim.nav.field_to("a", [41], true)[33] == 41 and sim.nav.field_to("b", [41], false)[33] != 41, "a wall holds raiders, not friends")
+	sim.buildings.erase(42)
+	sim._add_building("tower", 42)
+	sim._buildings_changed()
+	var u := sim._add_unit("raider", 6.5, 3.5)
+	var ticks := 0
+	while sim.island.tile_at(u.x, u.y) != 41 and ticks < 200:
+		sim._follow(u, sim.nav.field_to("b", [41], false))
+		ticks += 1
+	ok(ticks < 200, "and he really gets through: %d ticks" % ticks)
+	sim.dispose()
 
 
 func _test_home_keeps() -> void:
@@ -1333,8 +1427,8 @@ func _test_campaign_battles() -> void:
 	ok(sim.players[0].supplies == 15 and sim.squads_of(0).size() == 2 and sim.squads_of(0)[0].members.size() == 6, "home helps out here")
 	ok(sim.squads[0].owner == -1, "villagers stay villagers")
 	ok(sim.apply(0, {"c": "move", "squad": sim.squads[0].id, "tile": sim._free_tile_near(sim.squads[0].tile)}) == "", "but anyone may lead them")
-	sim.add_player(1, "Cheat", -1, {"picks": ["dragon", "raider"], "supplies": 9999, "soldiers": 99, "veterans": {"guard": 50, 5: 5}})
-	ok(sim.players[1].supplies == 32 and sim.players[1].perks.picks == ["guard", "archer"] and sim.squads_of(1)[0].members.size() == 12, "nobody brings more than there is")
+	sim.add_player(1, "Cheat", -1, {"picks": ["dragon", "raider"], "supplies": 9999, "soldiers": 99, "squads": [{"sid": -4, "name": "A very long name indeed", "kind": "archer", "level": 900, "deeds": NAN}, {"kind": "dragon"}, 7]})
+	ok(sim.players[1].supplies == 32 and sim.players[1].perks.picks == ["guard", "archer"] and sim.squads_of(1)[0].members.size() == 9 and sim.squads_of(1).size() == 2 and sim.squads_of(1)[0].level == sim.rules.rank_deeds.size() + 1 and sim.squads_of(1)[0].leader.length() <= 14, "nobody brings more than there is")
 	sim.phase = CoreSim.WON
 	ok(sim.apply(0, {"c": "vote", "for": "stay"}) != "", "expeditions end by sailing home")
 	sim.dispose()

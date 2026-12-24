@@ -56,5 +56,7 @@
   "farm1": {"name": "Farm", "family": "farm", "tier": 1, "tiers": 3, "buildable": false, "home": true, "hp": 150, "rat_damage": 1.0, "spikes": 0, "blurb": "Well fed: one more soldier in each of your squads.", "upgrades": []},
   "farm2": {"name": "Big farm", "family": "farm", "tier": 2, "tiers": 3, "buildable": false, "home": true, "hp": 210, "rat_damage": 1.0, "spikes": 0, "blurb": "Two more soldiers in each of your squads.", "upgrades": []},
   "farm3": {"name": "Windmill farm", "family": "farm", "tier": 3, "tiers": 3, "buildable": false, "home": true, "hp": 270, "rat_damage": 1.0, "spikes": 0, "blurb": "Three more soldiers in each of your squads.", "upgrades": []},
-  "cottage": {"name": "Cottage", "family": "cottage", "tier": 1, "tiers": 1, "buildable": false, "home": true, "hp": 120, "rat_damage": 1.0, "spikes": 0, "blurb": "Friendly neighbors. Each cottage gives you 2 gold after every expedition.", "upgrades": []}
+  "cottage": {"name": "Cottage", "family": "cottage", "tier": 1, "tiers": 1, "buildable": false, "home": true, "hp": 120, "rat_damage": 1.0, "spikes": 0, "blurb": "Friendly neighbors. Each cottage gives you 2 gold after every expedition.", "upgrades": []},
+  "healer": {"name":"Healer's hut","family":"healer","tier":1,"tiers":1,"buildable":false,"home":true,"hp":160,"rat_damage":0.8,"spikes":0,
+            "blurb":"Hurt squads get better twice as fast.","upgrades":[]}
 }

@@ -108,11 +108,31 @@ const missing = Engine.getMissingFeatures({ threads: false }).filter(f => !f.sta
 if (missing.length) {
   say('This browser is missing something the game needs: ' + missing.join(', '));
 } else {
+  // On a weak connection a download can fail or simply stop. Try again by itself a few times before bothering anyone.
+  const tries = Number(sessionStorage.getItem('isle-tries') || 0);
+  let moved = Date.now(), got = -1, all = 0, up = false;
+  const again = why => {
+    if (up) return;
+    up = true;
+    if (location.protocol === 'http:') fetch('problem', { method: 'POST', body: JSON.stringify({ what: 'loading: ' + why + ', try ' + (tries + 1), at: new Date().toISOString(), browser: navigator.userAgent, lines: [got + ' bytes'] }) }).catch(() => {});
+    if (tries >= 4) { sessionStorage.removeItem('isle-tries'); return say('Could not load the game. Reload the page to try again.'); }
+    sessionStorage.setItem('isle-tries', tries + 1);
+    say('The sea is rough. Trying again...');
+    setTimeout(() => location.reload(), 1200 * (tries + 1));
+  };
+  const watch = setInterval(() => {
+    if (up) clearInterval(watch);
+    else if (Date.now() - moved > (all && got >= all ? 180000 : got > 0 ? 45000 : 25000)) again('nothing came for a while');
+  }, 2000);
   new Engine(config).startGame({
-    onProgress: (now, total) => { if (total) document.getElementById('fill').style.width = 100 * now / total + '%'; },
-  }).then(() => { document.getElementById('wait').remove(); Trouble.start(); }, err => {
+    onProgress: (now, total) => {
+      all = total;
+      if (now !== got) { got = now; moved = Date.now(); }
+      if (total) document.getElementById('fill').style.width = 100 * now / total + '%';
+    },
+  }).then(() => { up = true; sessionStorage.removeItem('isle-tries'); document.getElementById('wait').remove(); Trouble.start(); }, err => {
     console.error(err);
-    say('Could not load the game. Reload the page to try again.');
+    again(String(err).slice(0, 200));
   });
 }
 </script>

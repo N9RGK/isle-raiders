@@ -20,6 +20,7 @@ class Look:
 	var fighting := false
 	var dying := 0.0
 	var tilt := 0.0
+	var leads := false  # a squad's leader stands a head taller
 
 const ROOM := 400
 
@@ -52,6 +53,7 @@ func apply(units: Array) -> void:
 		look.want_facing = u.facing
 		look.moving = u.flags & 1
 		look.fighting = u.flags & 2
+		look.leads = u.flags & 4
 		if u.hp < look.hp - 0.001:
 			look.flash = 1.0
 		look.hp = u.hp
@@ -164,5 +166,5 @@ func _put(look: Look, used: Dictionary, turn: Basis, lift: float) -> void:
 	if i >= ROOM:
 		return
 	used[key] = i + 1
-	node.multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * _sizes[look.kind]), look.at + Vector3(0, lift, 0)))
+	node.multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * _sizes[look.kind] * (1.28 if look.leads else 1.0)), look.at + Vector3(0, lift, 0)))
 	node.multimesh.set_instance_custom_data(i, Color(fmod(look.phase, TAU * 2.0), look.walk, look.act, look.flash))

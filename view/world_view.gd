@@ -20,6 +20,7 @@ var _flags := {}
 var _relic: Node3D
 var _house_flags := {}
 var _gifts: Array[Node] = []
+var _my_boat: Node3D
 var _big_bars := {}
 var _chosen: MeshInstance3D
 var _reach: MeshInstance3D
@@ -405,6 +406,27 @@ static func _flag(color: int) -> MeshInstance3D:
 	flag.mesh = k.build()
 	flag.material_override = MeshKit.matte()
 	return flag
+
+
+## My own boat, pulled up at the beach of my island. berth: [tile, direction out to sea], or [] for none.
+func show_my_boat(berth: Array, color: int) -> void:
+	if _my_boat != null:
+		_my_boat.queue_free()
+		_my_boat = null
+	if berth.is_empty():
+		return
+	_my_boat = Node3D.new()
+	var hull := MeshInstance3D.new()
+	hull.mesh = Models.get_mesh("my_boat")
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://view/units.gdshader")
+	paint.set_shader_parameter("tint", Palette.player(color))
+	hull.material_override = paint
+	_my_boat.add_child(hull)
+	var out := Vector3(CoreIsland.DX[berth[1]], 0, CoreIsland.DY[berth[1]])
+	_my_boat.position = Vector3(island.center_x(berth[0]), 0.06, island.center_y(berth[0])) + out * 1.25
+	_my_boat.rotation.y = atan2(out.z, -out.x) + 0.18
+	add_child(_my_boat)
 
 
 ## On the home island: what friends built flies their color. list: CoreCampaign's buildings.

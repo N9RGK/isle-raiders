@@ -153,9 +153,15 @@ func add_player(id: int, player_name: String, wish := -1, perks := {}) -> void:
 			s.owner = id
 			given += 1
 	# With five or six players everyone leads one squad; take turns so both kinds turn up.
-	var start := mini(rules.start_squads.size(), squad_cap())
+	var start := mini(maxi(rules.start_squads.size(), brings.squads.size()), squad_cap())
 	var picks: Array = brings.picks
-	for i in range(given, start):  # in the campaign, a lone squad is the first one you picked
+	players[id].reserve = old.get("reserve", brings.squads.duplicate(true))  # on the boat: they come ashore as soon as there is room
+	for i in range(given, start):
+		if not players[id].reserve.is_empty():
+			var who: Dictionary = players[id].reserve.pop_front()
+			_add_squad(id, who.kind, -1, who)
+			continue
+		# in the campaign, a lone squad is the first one you picked
 		_add_squad(id, picks[(i + (players.size() - 1 if start == 1 and trip.is_empty() else 0)) % picks.size()])
 	if phase == PREP:
 		_trim_squads()
@@ -163,9 +169,10 @@ func add_player(id: int, player_name: String, wish := -1, perks := {}) -> void:
 
 
 ## Perks arrive from other computers, so only known things within bounds count, and only in the campaign:
-## picks (two unit kinds), supplies (extra to start with), soldiers (extra in each squad), veterans (extra in squads of one kind).
+## squads (what is on the boat: [{sid, name, kind, level, deeds}]), picks (two unit kinds to hire from), supplies (extra to start with),
+## soldiers (extra in each squad).
 func _fair_perks(perks: Dictionary) -> Dictionary:
-	var out := {"picks": rules.start_squads.duplicate(), "supplies": 0, "soldiers": 0, "veterans": {}}
+	var out := {"picks": rules.start_squads.duplicate(), "supplies": 0, "soldiers": 0, "squads": []}
 	if trip.is_empty():
 		return out
 	var picks: Array = perks.picks if perks.get("picks") is Array else []
@@ -174,10 +181,11 @@ func _fair_perks(perks: Dictionary) -> Dictionary:
 		out.picks = picks
 	out.supplies = clampi(_whole(perks.get("supplies")), 0, 20)
 	out.soldiers = clampi(_whole(perks.get("soldiers")), 0, 4)
-	if perks.get("veterans") is Dictionary:
-		for kind: Variant in perks.veterans:
-			if kind is String and unit_specs.has(kind):
-				out.veterans[kind] = clampi(_whole(perks.veterans[kind]), 0, 3)
+	if perks.get("squads") is Array:
+		for s: Variant in perks.squads.slice(0, int(rules.most_on_boat)):
+			if s is Dictionary and s.get("kind") is String and s.kind != "dragon" and unit_specs.get(s.kind, {}).has("name"):
+				out.squads.append({"sid": clampi(_whole(s.get("sid")), 1, 9999), "name": str(s.get("name", "")).left(14), "kind": s.kind,
+					"level": clampi(_whole(s.get("level")), 1, rules.rank_deeds.size() + 1), "deeds": clampi(_whole(s.get("deeds")), 0, 99999)})
 	return out
 
 
@@ -204,6 +212,8 @@ func _trim_squads() -> void:
 		var own := squads_of(id)
 		while own.size() > squad_cap():
 			var extra: CoreSquad = own.pop_back()
+			if extra.sid > 0:  # back on the boat, not gone
+				players[id].reserve.push_front({"sid": extra.sid, "name": extra.leader, "kind": extra.kind, "level": extra.level, "deeds": extra.deeds})
 			for u in extra.members:
 				u.squad = null
 			units = units.filter(func(u: CoreUnit) -> bool: return not extra.members.has(u))
@@ -220,6 +230,12 @@ func _cmd_recruit(player: int) -> String:
 		return "that's all the squads you can lead"
 	if phase != PREP and squads.size() >= island_cap():
 		return "the island is full of squads"
+	if not players[player].reserve.is_empty():  # your own squad, waiting on the boat, comes ashore for nothing
+		var who: Dictionary = players[player].reserve.pop_front()
+		_add_squad(player, who.kind, -1, who)
+		_events.append({"e": "recruit", "tile": squads[-1].tile})
+		meta_version += 1
+		return ""
 	if players[player].supplies < int(rules.recruit_cost):
 		return "not enough supplies"
 	players[player].supplies -= int(rules.recruit_cost)
@@ -753,7 +769,8 @@ func card_power(card: String) -> float:
 ## Beating raiders makes a squad better, so one that is led well can carry a battle.
 func _did_well(s: CoreSquad, deeds: int) -> void:
 	s.deeds += deeds
-	while s.level <= rules.squad_levels.size() and s.deeds >= int(rules.squad_levels[s.level - 1]):
+	var steps: Array = rules.squad_levels if s.sid == 0 else rules.rank_deeds  # a squad with a name keeps its level, so it takes longer
+	while s.level <= steps.size() and s.deeds >= int(steps[s.level - 1]):
 		s.level += 1
 		meta_version += 1
 		for m in s.members:
@@ -873,8 +890,12 @@ func _add_unit(kind: String, x: float, y: float) -> CoreUnit:
 	return u
 
 
-func _add_squad(owner: int, kind: String, near := -1) -> void:
+func _add_squad(owner: int, kind: String, near := -1, who := {}) -> void:
 	var s := CoreSquad.new()
+	s.leader = who.get("name", "")
+	s.sid = int(who.get("sid", 0))
+	s.level = int(who.get("level", 1))
+	s.deeds = int(who.get("deeds", 0))
 	s.id = _new_id()
 	s.owner = owner
 	s.kind = kind
@@ -903,9 +924,9 @@ func _add_member(s: CoreSquad, x: float, y: float) -> void:
 func squad_size(s: CoreSquad) -> int:
 	if s.kind == "dragon":
 		return 1
-	var perks: Dictionary = players[s.owner].perks if players.has(s.owner) else {"soldiers": 0, "veterans": {}}
+	var perks: Dictionary = players[s.owner].perks if players.has(s.owner) else {"soldiers": 0}
 	return mini(int(rules.most_in_squad), int(rules.squad_size) + gear_level("muster") * int(gear_specs.muster.soldiers)
-		+ trained("more") * int(cards.more.soldiers) + int(perks.soldiers) + int(perks.veterans.get(s.kind, 0)))
+		+ trained("more") * int(cards.more.soldiers) + int(perks.soldiers))
 
 
 ## A squad fills from the middle, then the corners, then the sides, so small ones still look right.
@@ -955,12 +976,15 @@ func _add_building(kind: String, tile: int) -> void:
 func _buildings_changed() -> void:
 	var blocked := {}
 	var gates := {}
+	var walls := {}
 	for t: int in buildings:
 		blocked[t] = true
 		if buildings[t].spec.get("gate", false):
 			gates[t] = true
+		if buildings[t].spec.family == "wall":
+			walls[t] = true
 		buildings[t].bonus = bonuses_for(buildings[t].kind, t)
-	nav.set_blocked(blocked, gates)
+	nav.set_blocked(blocked, gates, walls)
 	meta_version += 1
 
 
@@ -1208,6 +1232,8 @@ func step() -> void:
 	_step_heal()
 	_step_relic()
 	_sweep_dead()
+	for s in squads:
+		s.beaten = s.beaten or s.members.is_empty()
 
 
 ## For tests: only the enemies move.
@@ -1871,7 +1897,7 @@ func meta() -> Dictionary:
 			return out),
 		"squads": squads.map(func(s: CoreSquad) -> Dictionary: return {
 			"id": s.id, "owner": s.owner, "kind": s.kind, "tile": s.tile, "count": s.members.size(), "each": reinforce_cost(s), "wait": ceili(maxf(0.0, s.wait)),
-			"max": squad_size(s), "level": s.level, "villagers": s.villagers}),
+			"max": squad_size(s), "level": s.level, "villagers": s.villagers, "leader": s.leader, "sid": s.sid, "deeds": s.deeds, "beaten": s.beaten}),
 		"buildings": buildings.values().map(func(b: CoreBuilding) -> Dictionary: return {
 			"id": b.id, "kind": b.kind, "tile": b.tile, "hp": snappedf(maxf(0.0, b.hp / b.max_hp), 0.01), "repair": repair_cost(b), "owner": b.owner, "sell": sell_value(b),
 			"bonus": b.bonus.duplicate()}),

@@ -1,4 +1,4 @@
-# Network protocol, version 14
+# Network protocol, version 15
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
@@ -16,7 +16,7 @@ The first byte of each payload is its type. JSON is UTF-8. Numbers are little-en
 
 **Snapshot:** tick u32, unit count u16, then per unit (12 bytes): id u16, kind u8 (place in `data/units.json`), squad u8
 (place in `meta.squads`, 255 for none), x u16, y u16 (1/2048 tile), health u8 (255 is full), flags u8 (1 moving,
-2 fighting), facing u16 (65535 is a full turn). Then boat count u8, and per boat (10 bytes): id u16, kind u8, crew u8,
+2 fighting, 4 leads a named squad), facing u16 (65535 is a full turn). Then boat count u8, and per boat (10 bytes): id u16, kind u8, crew u8,
 x i16, y i16 (1/256 tile), facing u16.
 
 Events: `shot` (`k`: rock, arrow, bolt, fire or hex; aimed at a unit `to` or a building `tile`), `beam`
@@ -29,7 +29,7 @@ cleared won lost`.
 
 `meta.relic` is `none`, `shore` (waiting at `meta.relic_tile`), or `found`. Each player in `meta.players`
 has `gear` (levels by item name, the same for everyone since 0.5.2), `hearts` (Star Hearts to spend), `training` (upgrade cards by id, the same for everyone since 0.7.1), `offer` (up to three cards to
-pick from) and `perks` (what they brought from their campaign). A squad's `level` grows in battle; `villagers` marks locals
+pick from) `perks` (what they brought from their campaign: `squads`, `picks`, `supplies`, `soldiers`) and `reserve` (their own squads still on the boat, who come ashore with `recruit` for nothing). A squad's `level` grows in battle; one with a `leader` and `sid` belongs to a player's campaign and takes `level`, `deeds` and `beaten` home; `villagers` marks locals
 anyone may lead.
 
 `meta.trip` is `{}` in quickplay. In the campaign: `kind` (`trip`, `attack`, or `visit` for an island someone asked everyone to play), `island`, `title`, `story`, `danger`, `last`. Each player's

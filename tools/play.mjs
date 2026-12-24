@@ -215,6 +215,13 @@ server.on('error', err => {
 });
 wss.on('error', () => {});
 server.on('listening', () => {
+  // Compress the big files now, so the first players of the evening don't wait for it (or for each other).
+  const warm = names => {
+    if (!names.length) return;
+    try { load(path.join(ROOT, names[0])); } catch { /* being replaced this very moment */ }
+    setTimeout(warm, 50, names.slice(1));
+  };
+  setTimeout(warm, 200, fs.readdirSync(ROOT).filter(f => !f.endsWith('.zip')));
   const home = Object.values(os.networkInterfaces()).flat().filter(a => a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.'));
   console.log('\n  Isle Raiders is ready.\n');
   console.log(`  On this computer:   http://localhost:${port}`);

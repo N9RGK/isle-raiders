@@ -15,4 +15,8 @@ var goal_x := -1.0  # where a dragon is diving to, or -1
 var goal_y := -1.0
 var nudge := 0.0  # moves a squad over a little when two share a tile
 var members: Array[CoreUnit] = []
+## In the campaign: who leads it, and its number at home. "" and 0 for squads hired on the spot.
+var leader := ""
+var sid := 0
+var beaten := false  # it was wiped out at least once, even if it was brought back: it will need a rest
 var villagers := false  # locals who fight beside you on an expedition: anyone may lead them, they never join a player

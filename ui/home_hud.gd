@@ -5,7 +5,8 @@ extends CanvasLayer
 signal quit
 signal tool_picked(kind: String)
 signal color_picked(index: int)
-signal squad_changed(slot: int)
+signal squad_swapped(sid: int)
+signal squad_hired(kind: String)
 signal upgrade(tile: int, kind: String)
 signal take_down(tile: int)
 signal move(tile: int)
@@ -40,6 +41,7 @@ var _found_shown := ""
 var _voting := {}  # the open card's choices: id -> its vote label
 var _voting_shown := ""
 var _squads := HBoxContainer.new()
+var _roster_open := false
 var _bar := HBoxContainer.new()
 var _tools := {}
 var _panel := PanelContainer.new()
@@ -222,35 +224,28 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 			color_picked.emit(i)))
 		_colors.add_child(box)))
 	_empty(_squads)
-	for slot in home.picks.size():
-		var kind := str(home.picks[slot])
-		var spec: Dictionary = c.data.units[kind]
-		var b := UiKit.button(str(spec.name), func() -> void: squad_changed.emit(slot))
-		b.icon = _portrait(kind, color)
-		b.expand_icon = true
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size = Vector2(104, 112)
-		b.add_theme_font_size_override("font_size", 20)
-		b.add_theme_constant_override("icon_max_width", 72)
-		b.tooltip_text = "%s\n%s\nTap to bring a different kind of squad." % [spec.name, UiKit._wrap(spec.blurb)]
-		for state: String in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(state, UiKit.color_card(Palette.player(color), false))
-		_squads.add_child(b)
+	for one: Dictionary in c.boat_squads():
+		_squads.add_child(_squad_card(c, one, color))
+	for i in int(c.book.boat_size) - c.boat_squads().size():
+		var empty := UiKit.button("Empty\nplace", show_roster)
+		empty.custom_minimum_size = Vector2(104, 112)
+		_squads.add_child(empty)
+	if _roster_open:
+		show_roster()
 	_empty(_bar)
 	_tools.clear()
 	var shop := c.shop()
 	for kind: String in shop:
 		var price := int(shop[kind])
 		var spec: Dictionary = c.data.buildings.get(kind, {"name": "Slope", "blurb": "A way up a hill."})
-		var b := UiKit.button("%s  %d" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine"), price], func() -> void: pass)
+		var b := UiKit.button("%s  %d" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine").replace("Healer's hut", "Healer"), price], func() -> void: pass)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(kind == tool)
 		b.icon = _portrait(kind if kind != "slope" else "pic_slope")
 		b.expand_icon = true
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size = Vector2(84, 112)
+		b.custom_minimum_size = Vector2(76, 112)
 		b.add_theme_font_size_override("font_size", 20)
 		b.add_theme_constant_override("icon_max_width", 76)
 		b.tooltip_text = "%s\n%s\n%d gold" % [spec.name, UiKit._wrap(spec.blurb), price]
@@ -264,6 +259,82 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 		_tools[kind] = b
 
 
+func _squad_card(c: CoreCampaign, one: Dictionary, color: int) -> Button:
+	var spec: Dictionary = c.data.units[one.kind]
+	var b := UiKit.button("%s\nLevel %d" % [one.name, int(one.level)], show_roster)
+	b.icon = _portrait(one.kind, color)
+	b.expand_icon = true
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(104, 112)
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_constant_override("icon_max_width", 60)
+	b.add_theme_constant_override("line_spacing", -4)
+	b.tooltip_text = "%s leads the %s.\n%s\nTap to see all your squads." % [one.name, str(spec.name).to_lower(), UiKit._wrap(spec.blurb)]
+	for state: String in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, UiKit.color_card(Palette.player(color), false))
+	return b
+
+
+## Everyone you lead, on the boat or at home. Tap one to swap.
+func show_roster() -> void:
+	var c := _campaign
+	var color := maxi(0, Menu.saved_color())
+	_empty(_panel)
+	_roster_open = true
+	var stack := _stack()
+	stack.custom_minimum_size.x = 318
+	var head := HBoxContainer.new()
+	var title := UiKit.label("Your squads", 27)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(UiKit.button("Close", close_panel))
+	stack.add_child(head)
+	stack.add_child(UiKit.label("Tap to bring them along or leave them home", 17))
+	var list := _stack()
+	list.add_theme_constant_override("separation", 5)
+	var sorted: Array = c.home.squads.duplicate()
+	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a.aboard and not b.aboard) or (a.aboard == b.aboard and int(a.sid) < int(b.sid)))
+	for one: Dictionary in sorted:
+		var sid := int(one.sid)
+		var state := "On the boat" if one.aboard else ("Hurt: rests %d trip%s" % [one.rest, "" if int(one.rest) == 1 else "s"] if int(one.rest) > 0 else "At home")
+		var b := UiKit.button("%s   Level %d\n%s" % [one.name, int(one.level), state], func() -> void: squad_swapped.emit(sid))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.icon = _portrait(one.kind, color)
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 46)
+		b.add_theme_constant_override("line_spacing", -4)
+		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(300, 56)
+		b.modulate.a = 0.6 if int(one.rest) > 0 else 1.0
+		b.tooltip_text = str(c.data.units[one.kind].name)
+		if one.aboard:
+			for look: String in ["normal", "hover", "pressed"]:
+				b.add_theme_stylebox_override(look, UiKit._box(Palette.GOLD.lightened(0.45), 10, 10, 5))
+		list.add_child(b)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(318, minf(305, sorted.size() * 61.0))
+	scroll.add_child(list)
+	stack.add_child(scroll)
+	if c.home.squads.size() < int(c.book.most_squads):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		for kind: String in c.home.units:
+			var hire := UiKit.button("+ %d" % int(c.book.squad_gold), func() -> void: squad_hired.emit(kind))
+			hire.icon = _portrait(kind, color)
+			hire.expand_icon = true
+			hire.add_theme_constant_override("icon_max_width", 40)
+			hire.custom_minimum_size = Vector2(98, 50)
+			hire.tooltip_text = "A new squad of %s" % str(c.data.units[kind].name).to_lower()
+			hire.disabled = int(c.home.gold) < int(c.book.squad_gold)
+			row.add_child(hire)
+		stack.add_child(UiKit.label("A new squad, for gold:", 17))
+		stack.add_child(row)
+	_panel.add_child(stack)
+	_panel.visible = true
+
+
 func drop_tool() -> void:
 	for kind: String in _tools:
 		_tools[kind].set_pressed_no_signal(false)
@@ -272,6 +343,7 @@ func drop_tool() -> void:
 # ---------------------------------------------------------------- one building
 
 func show_panel(c: CoreCampaign, tile: int) -> void:
+	_roster_open = false
 	var kind := str(c.at(tile).kind)
 	var spec: Dictionary = c.data.buildings[kind]
 	_empty(_panel)
@@ -334,6 +406,7 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 
 
 func close_panel() -> void:
+	_roster_open = false
 	_panel.visible = false
 
 
@@ -561,7 +634,7 @@ func _show_treasures() -> void:
 	var stack := _open_card("Treasures")
 	var known: Array[String] = []
 	for kind: String in c.home.units:
-		known.append(str(c.data.units[kind].name) + (" (veterans)" if int(c.home.units[kind]) > 1 else ""))
+		known.append(str(c.data.units[kind].name))
 	var lines: Array[String] = ["You can lead: " + ", ".join(known), ""]
 	if c.forever.keepsakes.is_empty():
 		lines.append("Win a whole campaign to keep something forever.")

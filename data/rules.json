@@ -11,6 +11,8 @@
   "squad_size": 5,
   "most_in_squad": 12,
   "squad_levels": [6, 16, 32, 55, 85, 125, 175],
+  "rank_deeds": [12, 35, 70, 120, 190, 280, 390, 520, 680],
+  "most_on_boat": 8,
   "level_power": 0.15,
   "card_share": [1.0, 0.68, 0.54, 0.45, 0.4, 0.36],
   "level_for_wave": 4,

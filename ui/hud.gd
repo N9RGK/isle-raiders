@@ -378,7 +378,9 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			_my_color = color
 			_show_deal(p.offer, phase)
 			_relic.visible = int(p.hearts) > 0
-			_recruit.disabled = int(p.supplies) < int(GameData.all().rules.recruit_cost)
+			var waiting: Array = p.get("reserve", [])  # my own squads still on the boat come ashore for nothing
+			_recruit.text = "%s\ncome ashore" % waiting[0].name if not waiting.is_empty() else "New squad\n%d" % int(GameData.all().rules.recruit_cost)
+			_recruit.disabled = waiting.is_empty() and int(p.supplies) < int(GameData.all().rules.recruit_cost)
 			for kind: String in _tools:
 				var tool: Dictionary = _tools[kind]
 				tool.button.disabled = int(p.supplies) < tool.cost and not tool.button.button_pressed
@@ -555,7 +557,7 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 		if s.kind == "dragon":
 			card.text = "Fallen" if int(s.count) == 0 else ("Dragon  %d" % int(s.wait) if int(s.wait) > 0 else "FOOM ready")
 		else:
-			card.text = "%s  %d%s" % [GameData.all().units[s.kind].name, int(s.count), "\nLevel %d" % int(s.level) if int(s.level) > 1 else ""] if int(s.count) > 0 else "Fallen"
+			card.text = "%s  %d%s" % [str(s.leader) if str(s.leader) != "" else str(GameData.all().units[s.kind].name), int(s.count), "\nLevel %d" % int(s.level) if int(s.level) > 1 else ""] if int(s.count) > 0 else "Fallen"
 		var look := UiKit.color_card(Palette.player(tint), id == selected)
 		for state: String in ["normal", "hover", "pressed"]:
 			card.add_theme_stylebox_override(state, look)

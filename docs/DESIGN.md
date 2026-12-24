@@ -95,10 +95,11 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 - **No forge bonus** (2026-12-24): standing beside a forge no longer helps. It made people build forges everywhere.
 - **Bosses have thick skin** (`lasts`): a strong team deals thousands of damage a second, so health alone never saved them. Now each takes at least 13 to
   28 seconds to beat. Fire arrows also work for arrow and crossbow towers.
+- **The page tries again by itself** when loading fails or stalls (James needed four reloads on 2026-12-24), and says so in `problems/`.
 - **A decided battle goes quiet** (`GameSession.go_quiet`): the alliance can sail again while someone still looks at their reward, and the old battle
   must not be mistaken for the new one.
-- **Corner gaps:** where two buildings touch only at their corners, your own squads slip through (2026-12-23). Raiders do not, so a
-  diagonal wall still holds them.
+- **Only walls shut a corner** (2026-12-24: "it should be fairly hard to wall things off unless you use walls"). Two buildings that touch at a corner, or a
+  building against a cliff, leave a gap for raiders and squads alike. A diagonal wall still holds raiders; your own squads slip past it.
 - **Room above normal:** quickplay and normal trips are comfortable so that scary trips, the last battle and quests can be harder.
 - **Bigger islands:** 17 tiles, home 21, with a second hill, four houses, and a slight taste for houses on high ground.
 - **Pictures first:** anything a player picks shows a big picture (`UiKit.picture_card`).

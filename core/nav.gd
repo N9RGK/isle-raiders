@@ -6,6 +6,8 @@ extends RefCounted
 var island: CoreIsland
 var blocked := {}
 var gates := {}  # tiles that stop raiders and let your side through
+var walls := {}  # walls and gatehouses: the only buildings that shut the gap at a corner
+var _cliffs := {}  # a * 4096 + b: steps round a corner where one side is a cliff or the sea, so there is no walking straight across
 var _adjacent: Array = []  # per tile: flat [tile, cost, corner a, corner b, ...]
 var _near := {}
 var _cache := {}
@@ -25,13 +27,30 @@ func _init(p_island: CoreIsland) -> void:
 				var b := island.step_tile(t, turn)
 				if island.can_step(a, turn) and island.can_step(b, dir):
 					list.append_array([island.step_tile(a, turn), 14, a, b])
+					continue
+			_add_cliff_corner(t, dir, turn, list)
 		_adjacent.append(list)
 		_near[t * 4096 + t] = true
 		for i in range(0, list.size(), 4):
 			_near[t * 4096 + list[i]] = true
 
 
-func set_blocked(p_blocked: Dictionary, p_gates: Dictionary) -> void:
+## Two flat tiles of the same height that touch at a corner, where one way round is open ground and the other is a cliff or water.
+func _add_cliff_corner(t: int, dir: int, turn: int, list: PackedInt32Array) -> void:
+	var a := island.step_tile(t, dir)
+	var b := island.step_tile(t, turn)
+	if a < 0 or b < 0 or island.level[t] == 0 or island.ramp[t] >= 0:
+		return
+	var to := island.step_tile(a, turn)
+	if to < 0 or island.level[to] != island.level[t] or island.ramp[to] >= 0:
+		return
+	if (island.can_step(t, dir) and island.can_step(a, turn)) or (island.can_step(t, turn) and island.can_step(b, dir)):
+		list.append_array([to, 14, a, b])
+		_cliffs[t * 4096 + to] = true
+
+
+func set_blocked(p_blocked: Dictionary, p_gates: Dictionary, p_walls: Dictionary) -> void:
+	walls = p_walls
 	blocked = p_blocked
 	gates = p_gates
 	_cache.clear()
@@ -54,14 +73,14 @@ func may_enter(from: int, to: int, home: bool) -> bool:
 	return from == to or (to >= 0 and not shut(to, home) and _near.has(from * 4096 + to))
 
 
-## Your own side slips through the gap where two buildings only touch at their corners. Raiders do not fit: they must break in.
+## A step round a corner that can't be walked straight, because something stands on one side of it. It goes by the corner itself.
 func squeezes(a: int, b: int, home: bool) -> bool:
-	if not home or a % island.size == b % island.size or a / island.size == b / island.size:
+	if a % island.size == b % island.size or a / island.size == b / island.size:
 		return false
-	return shut(a / island.size * island.size + b % island.size, true) or shut(b / island.size * island.size + a % island.size, true)
+	return _cliffs.has(a * 4096 + b) or shut(a / island.size * island.size + b % island.size, home) or shut(b / island.size * island.size + a % island.size, home)
 
 
-## home: soldiers and sheep, who may use gatehouses and corner gaps. Give each key to only one side.
+## home: soldiers and sheep, who may use gatehouses, and slip past the corners of walls. Raiders slip past any building but a wall. Give each key to only one side.
 func field_to(key: String, goals: Array, home: bool) -> PackedInt32Array:
 	if _cache.has(key):
 		return _cache[key]
@@ -85,7 +104,7 @@ func field_to(key: String, goals: Array, home: bool) -> PackedInt32Array:
 		for i in range(0, list.size(), 4):
 			var b := list[i]
 			if list[i + 1] == 14 and not home:
-				if blocked.has(list[i + 2]) or blocked.has(list[i + 3]) or blocked.has(t) or blocked.has(b):
+				if walls.has(list[i + 2]) or walls.has(list[i + 3]) or blocked.has(t) or blocked.has(b):
 					continue
 			var d := dist[t] + list[i + 1]
 			if d < dist[b]:
