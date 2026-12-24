@@ -9,6 +9,7 @@
   "most_in_squad": 12,
   "squad_levels": [6, 16, 32, 55, 85, 125, 175],
   "level_power": 0.15,
+  "card_share": [1.0, 0.68, 0.54, 0.45, 0.4, 0.36],
   "level_for_wave": 4,
   "chase_reach": 3.2,
   "start_squads": ["guard", "archer"],

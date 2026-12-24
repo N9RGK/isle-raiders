@@ -12,6 +12,7 @@ signal events(list: Array)
 signal notice(text: String)
 signal ended(why: String)
 signal room_ready(code: String)
+signal is_alliance  # we came in as if to a quick game, but this room is an alliance
 
 enum Msg { HELLO = 1, FULL = 2, META = 3, SNAP = 4, EVENTS = 5, CMD = 6, NOTICE = 7, BYE = 8 }
 
@@ -88,6 +89,7 @@ func _room_facts() -> Dictionary:
 	var info := {"isPlaying": sim != null and sim.phase != CoreSim.PREP, "freeSeats": maxi(0, int(GameData.all().rules.max_players) - here), "canWatch": false}
 	if party:
 		info.party = true
+		info.help = sim != null and sim.trip.get("kind") == "attack"  # a hall is under attack: neighbors get called
 		info.who = ", ".join(sim.players.values().map(func(p: Dictionary) -> String: return str(p.name))).left(100) if sim != null else my_name
 	return info
 
@@ -269,7 +271,10 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 		return
 	var d: Dictionary = json.data
 	if hosting:
-		if type == Msg.HELLO and sim != null and not sim.players.has(from):
+		if type == Msg.HELLO and sim != null and sim.players.has(from):  # they lost the island somehow: tell them everything again
+			_send(from, Msg.FULL, {"island": sim.island.to_dict()})
+			_send(from, Msg.META, sim.meta())
+		elif type == Msg.HELLO and sim != null:
 			var device := str(d.get("device", "?")).validate_filename().left(40)
 			if minutes_out(device) > 0:
 				_turn_away(from, minutes_out(device))
@@ -288,13 +293,19 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 	if from == _host_id and type == Msg.BYE:
 		_end(str(d.text))
 		return
+	if from == _host_id and type == Party.Msg.PARTY and not party:
+		is_alliance.emit()
+		return
 	if from != _host_id or (type != Msg.FULL and not _has_island):
 		return
 	match type:
 		Msg.FULL:
 			_has_island = true
 			island_ready.emit(d.island, my_id)
-		Msg.META: meta_changed.emit(d)
+		Msg.META:
+			if not d.players.any(func(p: Dictionary) -> bool: return int(p.id) == my_id):
+				_say_hello()  # the host never heard us arrive, so nothing we press would count
+			meta_changed.emit(d)
 		Msg.EVENTS: events.emit(d.list)
 		Msg.NOTICE: notice.emit(str(d.text))
 

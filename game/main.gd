@@ -75,6 +75,12 @@ func _join(net: Meetpoint, code: String) -> void:
 			return
 		var m := _start()
 		net.reparent(m)
+		m.session.is_alliance.connect(func() -> void:  # an old home server didn't tell us
+			net.reparent(self)
+			_load_campaign()
+			_new_party()
+			_party.enter(net, _campaign, you, host, room)
+			_show_home(""), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 		m.session.enter(net, you, host, Menu.player_name())
 		m.hud.show_room(room), CONNECT_ONE_SHOT)
 	net.refused.connect(func(why: String) -> void: _join_failed({"no-room": "No game has that code.", "full": "That game is full."}.get(why, "The server said: " + why)))
@@ -109,7 +115,7 @@ func _new_party() -> void:
 	_party.ended.connect(_party_ended)
 	_party.old_server.connect(func() -> void:
 		if _screen is HomeScreen:
-			_screen.hud.toast("To play together: close the black Isle Raiders window on the main computer and open it again", 12.0))
+			_screen.hud.toast("The main computer is running an old version. Close its black Isle Raiders window and open it again", 30.0))
 	_party.found.connect(func(rooms: Array) -> void:
 		if _screen is HomeScreen:
 			_screen.hud.show_found(rooms, _not_now))

@@ -18,6 +18,7 @@ var waves: Array
 var gear_specs: Dictionary
 var cards: Dictionary  # data/training.json: what players may pick for their squads between waves
 var gear := {}  # what the forge has made so far, item -> level. The whole team shares it.
+var training := {}  # upgrade cards picked so far, card -> how often. The whole team shares these too.
 var kinds: Array  # unit kind names; a kind's place in this list is its number on the network
 
 var island: CoreIsland
@@ -131,7 +132,7 @@ func add_player(id: int, player_name: String, wish := -1, perks := {}) -> void:
 		_purses += 1
 	var brings := _fair_perks(perks)
 	players[id] = {"id": id, "perks": brings, "name": short_name, "color": color, "supplies": old.get("supplies", purse + int(brings.supplies) + _gift),
-		"gear": gear, "training": old.get("training", {}), "offer": old.get("offer", []), "hearts": old.get("hearts", 1 if relic == "found" else 0),
+		"gear": gear, "training": training, "offer": old.get("offer", []), "hearts": old.get("hearts", 1 if relic == "found" else 0),
 		"score": old.get("score", 0), "house": old.get("house", -1)}  # house: where their flag flies, just for fun
 	_left.erase(short_name)
 	# A squad left behind by someone who dropped out comes first.
@@ -678,7 +679,7 @@ func _cmd_gear(player: int, item: String) -> String:
 	return ""
 
 
-## Between waves every player picks one of three cards. It helps all their squads for the rest of the battle.
+## Between waves every player picks one of three cards. Every pick helps every squad on the team for the rest of the battle.
 func _cmd_card(player: int, card: String) -> String:
 	if phase == WON or phase == LOST:
 		return "game over"
@@ -690,9 +691,8 @@ func _cmd_card(player: int, card: String) -> String:
 
 
 func _train(player: int, card: String) -> void:
-	var mine: Dictionary = players[player].training
-	mine[card] = int(mine.get(card, 0)) + 1
-	for s in squads_of(player):
+	training[card] = trained(card) + 1
+	for s in squads:
 		for m in s.members:
 			_fit_armor(m)
 		if card == "more" and not s.members.is_empty():
@@ -704,24 +704,39 @@ func _train(player: int, card: String) -> void:
 	meta_version += 1
 
 
-## Three cards that would do this player some good. One left lying from last time is taken for them: small players
-## who never look at cards still get stronger.
+## Three cards each that would do the team some good. One left lying from last time is taken for them: small players who never
+## look at cards still help everyone.
 func _deal_cards() -> void:
 	for id: int in players:
-		var p: Dictionary = players[id]
-		if not p.offer.is_empty():
-			_train(id, p.offer[rng.below(p.offer.size())])
-		var mine := squads_of(id)
+		if not players[id].offer.is_empty():
+			_train(id, players[id].offer[rng.below(players[id].offer.size())])
+	var dealt := {}  # card -> how many hands it is in, so friends pick from different things and never past the limit
+	for id: int in players:
 		var useful: Array = cards.keys().filter(func(c: String) -> bool:
-			return trained(id, c) < int(cards[c].most) and (not cards[c].has("kinds") or mine.any(func(s: CoreSquad) -> bool: return s.kind in cards[c].kinds)))
+			return trained(c) + int(dealt.get(c, 0)) < most_of(c) and (not cards[c].has("kinds") or squads.any(func(s: CoreSquad) -> bool: return s.kind in cards[c].kinds)))
 		var hand: Array = []
 		while hand.size() < 3 and not useful.is_empty():
-			hand.append(useful.pop_at(rng.below(useful.size())))
-		p.offer = hand
+			var card: String = useful.pop_at(rng.below(useful.size()))
+			hand.append(card)
+			dealt[card] = int(dealt.get(card, 0)) + 1
+		players[id].offer = hand
 
 
-func trained(player: int, card: String) -> int:
-	return int(players[player].training.get(card, 0)) if players.has(player) else 0
+func trained(card: String) -> int:
+	return int(training.get(card, 0))
+
+
+## How often a card can be picked. More friends bring more picks, so the plain ones go on for longer.
+func most_of(card: String) -> int:
+	return int(cards[card].most) * (maxi(1, players.size()) if cards[card].get("shared", false) else 1)
+
+
+## What a card adds. With more players there are more picks, and each counts for a bit less; together they still add up to more.
+func card_power(card: String) -> float:
+	var share := 1.0
+	if cards[card].get("shared", false):
+		share = float(rules.card_share[clampi(players.size() - 1, 0, rules.card_share.size() - 1)])
+	return trained(card) * float(cards[card].power) * share
 
 
 ## Beating raiders makes a squad better, so one that is led well can carry a battle.
@@ -748,7 +763,7 @@ func _gear_factor(u: CoreUnit, item: String) -> float:
 	if item != "drums":
 		f *= 1.0 + (u.squad.level - 1) * float(rules.level_power)
 	var card: String = {"armor": "tough", "drums": "quick"}.get(item, "strong")
-	return f * (1.0 + trained(u.squad.owner, card) * float(cards[card].power))
+	return f * (1.0 + card_power(card))
 
 
 func _fit_armor(u: CoreUnit) -> void:
@@ -879,7 +894,7 @@ func squad_size(s: CoreSquad) -> int:
 		return 1
 	var perks: Dictionary = players[s.owner].perks if players.has(s.owner) else {"soldiers": 0, "veterans": {}}
 	return mini(int(rules.most_in_squad), int(rules.squad_size) + gear_level("muster") * int(gear_specs.muster.soldiers)
-		+ trained(s.owner, "more") * int(cards.more.soldiers) + int(perks.soldiers) + int(perks.veterans.get(s.kind, 0)))
+		+ trained("more") * int(cards.more.soldiers) + int(perks.soldiers) + int(perks.veterans.get(s.kind, 0)))
 
 
 ## A squad fills from the middle, then the corners, then the sides, so small ones still look right.
@@ -1380,7 +1395,7 @@ func _step_chase(u: CoreUnit, post: int) -> bool:
 func _shoot(u: CoreUnit) -> void:
 	u.wait = float(u.spec.cooldown) * (0.85 + rng.unit() * 0.3) / _gear_factor(u, "drums")
 	var flight := 0.18 + _distance(u, u.target) * (0.14 if u.home else 0.26)
-	var fiery := u.squad != null and trained(u.squad.owner, "fire") > 0
+	var fiery := u.squad != null and trained("fire") > 0
 	_hits.append({"t": flight, "unit": u.target, "damage": float(u.spec.damage) * _forge_boost(u) * _gear_factor(u, "bows"), "by": u.squad,
 		"splash": float(cards.fire.reach) if fiery else 0.0})
 	_events.append({"e": "shot", "k": ("fire" if fiery else "arrow") if u.home else "hex", "x": u.x, "y": u.y, "h": 0.3, "to": u.target.id, "t": flight})
@@ -1393,7 +1408,7 @@ func _swing(u: CoreUnit) -> void:
 		u.wait = float(u.spec.cooldown) * (0.85 + rng.unit() * 0.3) / _gear_factor(u, "drums")
 		var damage := float(u.spec.damage) * _forge_boost(u) * _gear_factor(u, "blades")
 		_hurt(u.target, damage, u.squad)
-		if u.squad != null and trained(u.squad.owner, "swing") > 0:
+		if u.squad != null and trained("swing") > 0:
 			for f: CoreUnit in _buckets[island.tile_at(u.target.x, u.target.y)]:
 				if not f.home and f != u.target and _distance(f, u.target) <= float(cards.swing.reach):
 					_hurt(f, damage * float(cards.swing.share), u.squad)
@@ -1410,7 +1425,7 @@ func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:
 	if u.dead:
 		return
 	if u.squad != null:
-		damage *= 1.0 - trained(u.squad.owner, "shield") * float(cards.shield.power)
+		damage *= 1.0 - card_power("shield")
 	u.hp -= damage
 	if u.hp <= 0.0:
 		u.dead = true
@@ -1748,7 +1763,7 @@ func _step_heal() -> void:
 		if phase == LULL or phase == PREP:
 			for m in s.members:
 				m.hp = minf(m.max_hp, m.hp + 6.0 * dt)
-		var songs := trained(s.owner, "song")
+		var songs := trained("song")
 		if songs > 0 and not full and s.tile >= 0:
 			s.song += dt * songs
 			if s.song >= float(cards.song.seconds):

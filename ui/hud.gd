@@ -270,7 +270,7 @@ func _make_paused() -> void:
 func _make_deal() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 8)
-	var title := UiKit.label("Pick one for your squads!", 30)
+	var title := UiKit.label("Pick one for the whole team!", 30)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(title)
 	_deal_row.add_theme_constant_override("separation", 12)

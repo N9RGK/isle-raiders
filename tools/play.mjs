@@ -179,7 +179,7 @@ server.on('listening', () => {
   console.log('\n  Isle Raiders is ready.\n');
   console.log(`  On this computer:   http://localhost:${port}`);
   for (const a of home) console.log(`  On the others:      http://${a.address}:${port}`);
-  console.log('\n  One person picks "Play with friends", then "Start a game for friends". The rest pick it from the list.');
+  console.log('\n  Everyone opens that address. Your islands find each other, and one tap links them.');
   console.log('  Leave this window open while you play. Press Control-C to stop.\n');
   if (process.platform === 'darwin') spawn('caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' }).on('error', () => {});
   if (process.argv.includes('--open') && process.platform === 'darwin') spawn('open', [`http://localhost:${port}`], { stdio: 'ignore' }).on('error', () => {});

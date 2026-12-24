@@ -1,6 +1,6 @@
 class_name Party
 extends Node
-## Friends playing the campaign together. One room for the whole evening: everyone builds at home at the same time, blows their
+## An alliance of islands: friends playing the campaign together. One room for the whole evening: everyone builds at home at the same time, blows their
 ## horn to say "ready" and to vote where to go, sails together, and comes home together. Lives longer than any one battle.
 ## The host keeps the clock, the list and the votes. Battles run in GameSession over the same connection.
 ## Everyone knows the whole (small) state, so when the host goes, the player the relay picks simply carries on. Whoever is alone
@@ -10,12 +10,13 @@ signal changed
 signal sail(setup: Dictionary)  # time to go. Empty for guests: the host's battle tells them everything
 signal said(text: String)
 signal ended(why: String)
-signal found(rooms: Array)  # friends playing without me: [{code, who, battle}]
+signal found(rooms: Array)  # islands nearby that are not linked with mine: [{code, who, battle, help, ask}]. ask: worth a popup
 signal old_server  # the relay on the family computer is from before parties
 
 enum Msg { HI = 20, PARTY = 21, SAY = 22, BYE = 8 }
 
 const LISTEN_EVERY := 3.0
+const ROOM_NAME := "'s alliance"
 const ALL_READY_PAUSE := 1.5  # so everyone sees the last horn before leaving
 
 var net: Meetpoint
@@ -50,7 +51,7 @@ func host_on(p_net: Meetpoint, p_campaign: CoreCampaign) -> void:
 	net.hosted.connect(func(room: String) -> void:
 		code = room
 		changed.emit())
-	net.host_room(Menu.player_name() + "'s campaign", _most(), _facts())
+	net.host_room(Menu.player_name() + ROOM_NAME, _most(), _facts())
 	_refresh()
 
 
@@ -127,10 +128,10 @@ func _on_rooms(rooms: Array) -> void:
 	var friends: Array = []
 	if members.size() == 1:
 		for r: Dictionary in rooms:
-			if r.get("info") is Dictionary and r.info.get("party") == true and r.has("code") and r.code != code and int(r.players) < int(r.max):
-				var older: bool = float(r.age) > float(mine[0].age) or (float(r.age) == float(mine[0].age) and str(r.code) < code)
-				if older or int(r.players) > 1:
-					friends.append({"code": str(r.code), "who": str(r.info.get("who", r.name)).left(60), "battle": r.info.get("isPlaying") == true})
+			var facts: Dictionary = r.info if r.get("info") is Dictionary else {}  # an old home server leaves these out; the name still tells
+			if (facts.get("party") == true or str(r.get("name")).ends_with(ROOM_NAME)) and r.has("code") and r.code != code and int(r.players) < int(r.max):
+				var older: bool = float(r.get("age", 0)) > float(mine[0].get("age", 0)) or (float(r.get("age", 0)) == float(mine[0].get("age", 0)) and str(r.code) < code)
+				friends.append({"code": str(r.code), "who": str(facts.get("who", str(r.name).trim_suffix(ROOM_NAME))).left(60), "battle": facts.get("isPlaying") == true or facts.get("help") == true, "help": facts.get("help") == true, "ask": older or int(r.players) > 1})
 	found.emit(friends)
 
 
@@ -188,7 +189,7 @@ func _hear(id: int, d: Dictionary) -> void:
 		if members.size() >= _most():
 			return
 		if id != my_id:
-			said.emit("%s is here!" % str(d.get("name", "A friend")).left(16))
+			said.emit("%s joined the alliance!" % str(d.get("name", "A friend")).left(16))
 		members[id] = {"id": id, "vote": ""}
 		if members.size() == 2:  # the clock starts when the first friend arrives
 			left = maxf(left, float(campaign.book.build_seconds))
@@ -259,11 +260,15 @@ func _refresh() -> void:
 func _publish() -> void:
 	if not hosting:
 		return
-	_send(Meetpoint.EVERYONE, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "trips": m.trips}),
-		"choices": choices, "phase": phase, "round": _round, "left": left, "ticking": ticking})
+	_tell(Meetpoint.EVERYONE)
 	if _facts() != _told and phase == "home":  # during a battle, GameSession keeps these up to date
 		_told = _facts()
 		net.describe(_told)
+
+
+func _tell(who: int) -> void:
+	_send(who, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "trips": m.trips}),
+		"choices": choices, "phase": phase, "round": _round, "left": left, "ticking": ticking})
 
 
 func _facts() -> Dictionary:
@@ -368,6 +373,8 @@ func _send(to: int, type: Msg, what: Dictionary) -> void:
 
 func _on_data(from: int, bytes: PackedByteArray) -> void:
 	var type := bytes[0]
+	if hosting and type == GameSession.Msg.HELLO and not members.has(from):
+		_tell(from)  # they think this is a quick game: now they know better
 	if not type in [Msg.HI, Msg.PARTY, Msg.SAY, Msg.BYE]:
 		return
 	var json := JSON.new()
@@ -399,7 +406,7 @@ func _learn(d: Dictionary) -> void:
 		m.color = int(m.color)
 		members[m.id] = m
 		if not before.is_empty() and not before.has(m.id) and m.id != my_id:
-			said.emit("%s is here!" % m.name)
+			said.emit("%s joined the alliance!" % m.name)
 	choices = d.choices
 	left = float(d.left)
 	ticking = d.ticking

@@ -77,9 +77,35 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 - **The game opens on your island** (2026-12-23), as you left it. There is no "campaign" to choose; quick games are behind Menu.
 - **Your island is always yours.** Anyone can leave or lose the connection and carry on alone; the others go on too, and someone takes over
   when the host goes.
-- **Friends find each other.** On the family network every campaign is open: whoever is alone gets a popup with a horn when a friend is
+- **Friends find each other.** On the family network every island can be seen: whoever is alone gets a popup with a horn when a friend is
   playing, and can drop in at any time, even into a battle. On the public site a player chooses to let friends in.
 - **You can sail alone.** *Maybe* NPC helpers later: from islands you saved, buffed by your upgrades, needing no orders.
+
+## The island alliance (2026-12-24; replaces the words "campaign", "host" and "join" on screen)
+
+- **Your island is the game.** You wake up, open it, and there it is. Nothing to click first. Like a quiet round of Islanders next to the
+  battles. It lives on in and out of any alliance, and gets livelier over time (birds flying by, and more).
+- **Linking islands is an alliance.** Behind the scenes it is a hosted room; nobody needs to know. The corner of the screen lists every island
+  in your alliance and any others in sight, each with one tap to link. Built in 0.7.1.
+- **A call for help reaches everyone nearby,** linked or not: "James is calling for help! I'm coming!" Built in 0.7.1.
+- **Your island is refreshed when you start over:** a new one with a new theme, and better each time. *Which things carry over is open.*
+
+### Squads that last (agreed 2026-12-24, not built)
+
+- Squads are persistent: each has a leader with a name and a face, levels up, and is still yours after the battle.
+- **Managed at home.** Some squads are on your boat, the rest stay on the island. Tap to swap or equip them. The squads that are coming are drawn
+  standing beside the boat. A bigger boat carries more squads: this is what the ship quests are for.
+- On an island where fewer squads are allowed (many players), the rest **stay on the ship**, which is really there on that map.
+- Suggested, not confirmed: a beaten leader is hurt and rests for one trip, never gone for good.
+- This should become **the** way soldiers get better. Today squad levels, upgrade cards and the forge do nearly the same thing, which the family
+  finds clunky: four of the forge's six items (blades, armor, drums, bigger squads) repeat a card. Suggested: the forge keeps only what helps
+  towers. *Ask before changing the forge.*
+
+### Helping a friend's hall (agreed 2026-12-24, not built)
+
+- Helpers build **rickety wooden towers**. They can become a mage tower, but not reach high levels.
+- When the battle is over they stay on the owner's island, a bit broken down, and the owner can sell them. So helpers really take part and never
+  mess up someone's island. (Until this is built, helpers build normal towers that vanish after the battle.)
 
 ## Expedition islands
 

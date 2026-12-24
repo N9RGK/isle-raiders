@@ -112,9 +112,32 @@ func _run() -> void:
 	root.add_child(back)
 	back.session.join_online(d, code, "Ben")
 	await _until("back in when the time is up", func() -> bool: return host.session.sim.players.size() == 2)
+	await _old_server()
 	await _expedition()
 	print("online test passed")
 	quit()
+
+
+## A home server from before campaigns doesn't say what kind of room it is. A guest used to end up on an empty sea.
+func _old_server() -> void:
+	var ann := _player(41)
+	var ben := _player(42)
+	var a := _net()
+	var b := _net()
+	await _until("a third pair on the relay", func() -> bool: return a.is_open() and b.is_open())
+	ann._screen.host.emit(a, true)
+	await _until("Ann's alliance is open", func() -> bool: return ann._party != null and ann._party.code != "")
+	b.welcomed.connect(func(_y: int, _h: int, _r: String) -> void: b.room_info = {})  # before the game looks at it
+	ben._screen.join.emit(b, ann._party.code)
+	await _until("Ben lands on his own island, linked with Ann's", func() -> bool: return ben._screen is HomeScreen and ben._party != null and ben._party.members.size() == 2 and ann._party.members.size() == 2)
+	ann._party.vote("normal")
+	ben._party.vote("normal")
+	await _until("and they sail", func() -> bool: return ben._screen is MatchScreen and not ben._screen._meta.is_empty() and ann._screen is MatchScreen and ann._screen.session.sim.players.size() == 2)
+	ann._screen.session.sim.remove_player(ben._party.my_id)
+	await _until("a guest the host never heard of speaks up again", func() -> bool: return ann._screen.session.sim.players.has(ben._party.my_id))
+	for n: Node in [ann, ben]:
+		n.queue_free()
+	await create_timer(0.5).timeout
 
 
 ## A shared campaign, with the whole game running twice: join, build, blow the horns, vote, sail, come home, defend a friend's hall.

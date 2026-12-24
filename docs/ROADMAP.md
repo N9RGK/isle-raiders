@@ -21,15 +21,20 @@ raiders, brutes and captains, self-FOOMing dragons, Join links for the site's lo
 
 **Done, 0.7:** shared campaigns (building together, horns as ready and vote, popups, drop in and out, a new host takes over), corner gaps.
 
+**Done, 0.7.1:** the island alliance (list in the corner, one tap to link, calls for help reach islands nearby), upgrade cards shared by the team,
+joining works with an old home server.
+
 **Next** (design in `CAMPAIGN.md`)
 
-1. Shoot at ships before they land.
-2. **Map editor** (one of the kids loves these; agreed 2026-12-23): paint land, heights, ramps, houses and a villager squad; check
+1. **Map editor** (one of the kids loves these; agreed 2026-12-23): paint land, heights, ramps, houses and a villager squad; check
    that it can be played; "Play it now"; a name and a code to share; saved islands join a family pool the horn can pick from, with
    the maker's name shown on landing. `CoreIsland.to_dict` already holds everything. Reshaping the home island comes later, for gold.
-3. The first big upgrades with their own islands and quests; then the rest of the list.
-4. Boats: circling, landing, storming the raider camp, and the shipwright, lumber camp and shipyard quests that upgrade your ship.
-5. Dragon chain, heroes, the other scary islands.
+2. **Squads that last,** managed at home beside the boat, and one way to level up (CAMPAIGN.md, "Squads that last").
+3. Rickety towers for helpers.
+4. Shoot at ships before they land.
+5. The first big upgrades with their own islands and quests; then the rest of the list.
+6. Boats: circling, landing, storming the raider camp, and the shipwright, lumber camp and shipyard quests that upgrade your ship.
+7. Dragon chain, heroes, the other scary islands.
 
 Alongside: the art upgrade, seasons, and **the site's networking library** (step 2 of `docs/porting.md` in julicher-games): games
 would survive the host leaving. It needs players keyed by a lasting id, a full saved state of `CoreSim` (today `CoreCodec` packs only

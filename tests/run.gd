@@ -38,6 +38,7 @@ func _init() -> void:
 	_test_lone_witch()
 	_test_lazy_dragon()
 	_test_cards_and_levels()
+	_test_shared_cards()
 	_test_sell()
 	_test_tower_gear()
 	_test_early()
@@ -669,16 +670,16 @@ func _test_cards_and_levels() -> void:
 	var hand: Array = sim.players[0].offer
 	ok(hand.size() == 3, "three cards after a wave")
 	ok(sim.apply(0, {"c": "card", "card": "free lunch"}) != "", "only your own cards")
-	ok(sim.apply(0, {"c": "card", "card": hand[0]}) == "" and sim.trained(0, hand[0]) == 1 and sim.players[0].offer.is_empty(), "pick one")
+	ok(sim.apply(0, {"c": "card", "card": hand[0]}) == "" and sim.trained(hand[0]) == 1 and sim.players[0].offer.is_empty(), "pick one")
 	sim._start_wave()
 	sim._end_wave()
 	sim._start_wave()
 	sim._end_wave()
 	var total := 0
-	for c: String in sim.players[0].training:
-		total += int(sim.players[0].training[c])
+	for c: String in sim.training:
+		total += int(sim.training[c])
 	ok(total == 2 and sim.players[0].offer.size() == 3, "a card left lying is taken for you")
-	sim.players[0].training = {}
+	sim.training.clear()
 	s.level = 1
 	s.deeds = 0
 	var foe := sim._add_unit("raider", 5.0, 5.0)
@@ -700,7 +701,24 @@ func _test_cards_and_levels() -> void:
 	for i in 60:
 		sim._deal_cards()
 	for c: String in sim.cards:
-		ok(sim.trained(0, c) <= int(sim.cards[c].most), "%s stops at its limit" % c)
+		ok(sim.trained(c) <= sim.most_of(c), "%s stops at its limit" % c)
+	sim.dispose()
+
+
+func _test_shared_cards() -> void:
+	var sim := _sim(5)
+	sim.add_player(1, "Ben")
+	var bens: CoreUnit = sim.squads_of(1)[0].members[0]
+	var before := bens.max_hp
+	sim._start_wave()
+	sim._end_wave()
+	sim.players[0].offer = ["tough"]
+	ok(sim.apply(0, {"c": "card", "card": "tough"}) == "" and bens.max_hp > before, "a friend's pick helps my squads too")
+	ok(sim.players[1].offer.size() == 3, "I still get my own pick")
+	ok(sim.meta().players[0].training == sim.meta().players[1].training, "one list for the whole team")
+	sim.add_player(2, "Cat")
+	ok(sim._gear_factor(sim.squads_of(2)[0].members[0], "armor") > 1.0, "someone who joins late has the team's upgrades")
+	ok(sim.most_of("tough") > int(sim.cards.tough.most) and sim.most_of("fire") == 1, "more friends, more picks")
 	sim.dispose()
 
 

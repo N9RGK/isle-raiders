@@ -34,7 +34,9 @@ var _more: Button
 var _blow: Button
 var _party: Party
 var _invite: Button
-var _found := VBoxContainer.new()
+var _found := VBoxContainer.new()  # islands nearby that are not linked with ours
+var _quiet_sea := UiKit.label("No other islands in sight", 17)
+var _allies: PanelContainer
 var _found_shown := ""
 var _voting := {}  # the open card's choices: id -> its vote label
 var _voting_shown := ""
@@ -67,8 +69,17 @@ func _ready() -> void:
 	left.add_child(top)
 	left.add_child(_me)
 	left.add_child(_colors)
-	left.add_child(_friends)
-	_invite = UiKit.button("Let friends join", func() -> void: invite.emit())
+	var allies := PanelContainer.new()
+	allies.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var list := _stack()
+	list.add_child(UiKit.label("Island alliance", 22))
+	list.add_child(_friends)
+	list.add_child(_quiet_sea)
+	list.add_child(_found)
+	allies.add_child(list)
+	_allies = allies
+	left.add_child(allies)
+	_invite = UiKit.button("Start an alliance", func() -> void: invite.emit())
 	_invite.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_invite.visible = false
 	left.add_child(_invite)
@@ -83,7 +94,6 @@ func _ready() -> void:
 	facts.add_child(words)
 	facts.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	middle.add_child(facts)
-	middle.add_child(_found)
 	_more = UiKit.button("+1 minute", func() -> void: more_time.emit())
 	_more.add_theme_font_size_override("font_size", 17)
 	_more.custom_minimum_size = Vector2(44, 34)
@@ -437,6 +447,7 @@ func show_alone(alone: bool) -> void:
 		_blow.disabled = false
 		show_found([], {})
 	_invite.visible = alone and not Meetpoint.among_friends()
+	_allies.visible = not _invite.visible
 
 
 ## Friends are playing without us: a big popup once, and a button that stays.
@@ -449,22 +460,25 @@ func show_found(rooms: Array, not_now: Dictionary) -> void:
 	for r: Dictionary in rooms.slice(0, 3):
 		var code := str(r.code)
 		var who := str(r.who)
-		var b := UiKit.button("Join %s%s" % [who, " in battle" if r.battle else ""], func() -> void:
+		var b := UiKit.button("%s: %s" % [who, "help them!" if r.help else ("jump in" if r.battle else "link up")], func() -> void:
 			close_card()
 			join_found.emit(code))
 		for state: String in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(state, UiKit._box(Palette.GOLD, 12, 18, 10))
-		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_found.add_child(b)
-		if not not_now.has(code) and not _card.visible:
-			not_now[code] = true
+		var key := code + (" help" if r.help else "")  # saying no to an alliance is not saying no to a cry for help
+		if r.ask and not not_now.has(key) and not _card.visible:
+			not_now[key] = true
 			friend_found.emit()
 			var many := "," in who
-			var stack := _open_card("%s %s playing!" % [who, "are" if many else "is"], "They're in a battle right now. You can jump in!" if r.battle else "Build your islands together, then sail out as a team. Your island comes with you.")
+			var whose := "%s %s" % [who, "are" if many else "is"]
+			var stack := _open_card(("%s calling for help!" if r.help else "%s in sight!") % whose, "Raiders are attacking the hall! Sail over and fight beside them." if r.help
+				else ("They're in a battle right now. You can jump in!" if r.battle else "Link your islands and form an alliance. Everyone keeps their own island, and you sail into battle together."))
 			var picture := UiKit.big_picture(_portrait("pic_friends", 0), 130)
 			picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			stack.add_child(picture)
-			_choice(stack, "Join %s!" % ("them" if many else who), func() -> void:
+			_choice(stack, "I'm coming!" if r.help else ("Jump in!" if r.battle else "Link our islands!"), func() -> void:
 				close_card()
 				join_found.emit(code), true)
 			_choice(stack, "Not now", close_card)
@@ -477,17 +491,15 @@ func _show_friends(p: Party) -> void:
 		return
 	_friends_shown = now
 	_empty(_friends)
-	var room := UiKit.label("Game code " + p.code, 18)
-	room.add_theme_stylebox_override("normal", UiKit._box(Color(Palette.PAPER, 0.94), 8, 10, 2))
-	room.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_friends.add_child(room)
+	if not Meetpoint.among_friends():  # at home, islands find each other without it
+		_friends.add_child(UiKit.label("Code for friends: " + p.code, 18))
 	for m: Dictionary in p.members.values():
 		var id := int(m.id)
 		var row := HBoxContainer.new()
 		var tag := UiKit.label(str(m.name), 20, Palette.on_player(int(m.color)))
 		tag.add_theme_stylebox_override("normal", UiKit._box(Palette.player(int(m.color)), 8, 10, 2))
 		row.add_child(tag)
-		var state := UiKit.label("ready!" if m.vote != "" else "building", 18, Palette.INK)
+		var state := UiKit.label("ready!" if m.vote != "" else ("you" if id == p.my_id and p.members.size() == 1 else "building"), 18, Palette.INK)
 		state.add_theme_stylebox_override("normal", UiKit._box(Palette.GOLD if m.vote != "" else Color(Palette.PAPER, 0.8), 8, 8, 3))
 		row.add_child(state)
 		if p.hosting and id != p.my_id:
@@ -610,6 +622,7 @@ func banner(text: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	_quiet_sea.visible = _found.get_child_count() == 0 and (_party == null or _party.members.size() < 2)
 	if Time.get_ticks_msec() / 1000.0 >= _hint_until:
 		_hint.text = _standing_hint
 	_hint_box.visible = _hint.text != "" and not _card.visible

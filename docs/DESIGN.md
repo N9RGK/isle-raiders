@@ -78,6 +78,12 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
   surviving waves; after every wave each player picks one of three cards. A few fully upgraded towers do very well. The measure is
   `tools/check.sh balance`: squads led well win without buildings, three full towers win, a casual player wins more often than not, doing
   nothing usually loses, and scary and last battles are clearly harder than normal ones. The eager bot always winning is fine.
+- **Upgrade cards belong to the team** (2026-12-24: "a stronger sense of teamwork"). Everyone still picks one of three after each wave, and every
+  pick helps every squad on the island. Friends are dealt different cards. With more players each card counts for a bit less (`card_share`),
+  but together they add up to more. Late joiners have all of it.
+- **Nobody may ever look at an empty sea** (2026-12-24, James on 0.7.0: an old home server left out what kind of room it was, so he sat in an empty
+  quick game with buttons that did nothing). The two games now tell each other directly; a guest the host never heard says hello again; and
+  whoever still has no island after 12 seconds is sent home with a reason.
 - **Corner gaps:** where two buildings touch only at their corners, your own squads slip through (2026-12-23). Raiders do not, so a
   diagonal wall still holds them.
 - **Room above normal:** quickplay and normal trips are comfortable so that scary trips, the last battle and quests can be harder.

@@ -1,4 +1,4 @@
-# Network protocol, version 10
+# Network protocol, version 11
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
@@ -26,7 +26,7 @@ cleared won lost`.
 `meta.paused` stops the clock for everyone; orders still work. While paused the host only sends when something changed.
 
 `meta.relic` is `none`, `shore` (waiting at `meta.relic_tile`), or `found`. Each player in `meta.players`
-has `gear` (levels by item name, the same for everyone since 0.5.2), `hearts` (Star Hearts to spend), `training` (upgrade cards by id), `offer` (up to three cards to
+has `gear` (levels by item name, the same for everyone since 0.5.2), `hearts` (Star Hearts to spend), `training` (upgrade cards by id, the same for everyone since 0.7.1), `offer` (up to three cards to
 pick from) and `perks` (what they brought from their campaign). A squad's `level` grows in battle; `villagers` marks locals
 anyone may lead.
 
@@ -34,7 +34,8 @@ anyone may lead.
 own game works out their reward from it when `phase` becomes `won` or `lost` (`CoreCampaign.finish`); nothing about homes is sent.
 
 **Room info** (relay `info`, 512 bytes): `isPlaying`, `freeSeats` and `canWatch` for the site's lobby of all games; `party: true` and `who` (names)
-when it is a shared campaign. A page opened with `#CODE` joins that room.
+when it is an alliance (shared campaign), and `help: true` while a hall is being attacked. Old home servers drop these facts, so the room's name also ends in
+"'s alliance". A page opened with `#CODE` joins that room.
 
 A squad of kind `dragon` has one flying unit and tile -1. A `move` command to it means "FOOM there"; `wait` in its
 `meta.squads` entry counts down until it may go again.
@@ -52,3 +53,6 @@ One room for the whole evening; battles use the messages above inside it. All JS
 `round` going up in phase `battle` means "sail": the host's battle is already running, so each guest sends HELLO. When the host goes, the
 relay names a new one (`owner`); that player already has the list and carries on. A battle that was running is over and counts for nobody.
 A host who loses the relay finishes the battle alone.
+
+**Making sure a guest is heard:** a host at home answers HELLO with PARTY, so a guest who took the room for a quick game switches over. A guest who
+is missing from `meta.players` sends HELLO again. A HELLO from someone already in the battle gets FULL and META again.

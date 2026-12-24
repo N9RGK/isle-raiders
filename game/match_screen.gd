@@ -167,8 +167,10 @@ func _on_events(list: Array) -> void:
 						if int(p.id) == int(e.by):
 							hud.toast("%s sold your %s. You got %d supplies" % [str(p.name), str(GameData.all().buildings[e.kind].name).to_lower(), int(e.pay)])
 			"trained":
-				if int(e.by) == session.my_id:
-					hud.toast("%s! %s" % [GameData.all().training[e.card].name, GameData.all().training[e.card].blurb])
+				var what: Dictionary = GameData.all().training[e.card]
+				for p: Dictionary in _meta.players:
+					if int(p.id) == int(e.by):
+						hud.toast(("%s! %s" % [what.name, what.blurb]) if _meta.players.size() == 1 else "%s picked %s for the whole team!" % ["You" if int(p.id) == session.my_id else str(p.name), str(what.name).to_lower()], 3.5)
 			"hatched": hud.banner("A dragon rider joins the fight!")
 			"cleared": hud.banner("%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
 
@@ -225,6 +227,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_quiet += delta
+	if not session.hosting and world.island == null:  # never leave anyone looking at an empty sea
+		hud.hint("Rowing over to the others...")
+		if _quiet > 12.0:
+			_quiet = 0.0
+			finished.emit("We couldn't reach the others. Try again.")
+		return
 	if _quiet > 2.5 and not _reported and not session.hosting and not _meta.is_empty() and not _meta.paused:
 		hud.toast("Waiting for the host. Is the game still showing on their screen?")
 	if _hover_wait <= 0.0:

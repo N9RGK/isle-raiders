@@ -63,7 +63,7 @@ func _ready() -> void:
 	stack.add_child(UiKit.button("My island", func() -> void:
 		_save_name()
 		campaign.emit(_player_name()), true))
-	stack.add_child(UiKit.button("Play with friends", _open_online))
+	stack.add_child(UiKit.button("Quick game with friends", _open_online))
 	stack.add_child(UiKit.button("Quick game alone", func() -> void:
 		_save_name()
 		alone.emit(_player_name())))
@@ -73,7 +73,6 @@ func _ready() -> void:
 	_online.add_child(_list)
 	var start := HBoxContainer.new()
 	start.add_theme_constant_override("separation", 8)
-	start.add_child(_wide(UiKit.button("Start a campaign", func() -> void: _host(true), true)))
 	start.add_child(_wide(UiKit.button("Start a quick game", func() -> void: _host(false), true)))
 	_online.add_child(start)
 	var by_code := HBoxContainer.new()
@@ -217,7 +216,7 @@ func _show_rooms(rooms: Array) -> void:
 	_shown = now
 	for c in _list.get_children():
 		c.queue_free()
-	_status.text = "Pick a game to join:" if not rooms.is_empty() else "No games open yet. Start one, and your friends will see it here."
+	_status.text = "Pick a game to join:" if not rooms.is_empty() else "No games open yet. Start one, and your friends will see it here. Your own island finds your friends' islands by itself."
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	for r: Dictionary in rooms.slice(0, 5):
 		if not r.has("code"):

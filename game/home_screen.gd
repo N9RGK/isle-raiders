@@ -226,7 +226,7 @@ func take_party(p: Party) -> void:
 	p.changed.connect(_on_party)
 	p.said.connect(func(text: String) -> void:
 		hud.toast(text, 3.5)
-		if text.ends_with("is here!"):
+		if text.ends_with("joined the alliance!"):
 			hud.banner(text)
 			sfx.play("horn", -8.0))
 	p.update_me()  # the last trip may have changed what we know
