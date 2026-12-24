@@ -100,7 +100,7 @@ Everyone who joined gets a reward (see Rewards).
 
 Crags, skulls, bones, scorched rock > mother dragon circles and roars early as a warning > she attacks in the last wave, and
 only arrows and mage towers can hurt her; under-upgraded players are meant to lose > an egg each > build a nest at home
-(in peace) > dragon rider replaces a squad. In battle it circles; the player picks where it FOOMS next.
+(in peace) > the dragon comes to every battle and **uses no squad slot** (changed 2026-12-23). In battle it circles; the player picks where it FOOMS next.
 
 ## Boats
 
@@ -110,7 +110,7 @@ only arrows and mage towers can hurt her; under-upgraded players are meant to lo
 ## Squads and walls
 
 - Squads start smaller than nine and grow with upgrades and the farm. Pick units before a trip from what you have unlocked:
-  swordsmen, spearmen, archers, mages, catapults, drakes and so on. A hero or dragon takes a squad's place. Caps unchanged.
+  swordsmen, spearmen, archers, mages, catapults, drakes and so on. A hero takes a squad's place; a dragon from your own nest does not. Caps unchanged.
 - Upgradable walls; an upgraded wall holds one archer per segment. Gatehouses pass friends and close during an attack.
 
 ### Heroes
@@ -125,6 +125,20 @@ only arrows and mage towers can hurt her; under-upgraded players are meant to lo
   trenches, pits, and **sea spikes** in the shallows that hole and sink raider boats, denying a stretch of beach. (Rule to
   keep: raiders must always have somewhere to land.)
 - **Heroes are drawn by quest items.** The Grail brings King Arthur; a magic hammer brings the Builder, who wants to use it.
+
+### Big upgrades
+
+The family's list of grand prizes (2026-12-23). Each belongs to the player who earned it.
+
+- **Super mage tower**, and **super walls**.
+- **Dragon nest**, for its owner only: a permanent dragon that does not take away a unit.
+- **Sheep farm** that keeps producing exploding sheep all battle long.
+- **Ogre** that walks around the island smashing raiders.
+- **Floating archer platforms** out on the water, for shooting boats on their way in.
+
+Claude's ideas, not decided: a friendly kraken that pulls a boat under now and then (kraken graveyard), a ghost guard where
+fallen soldiers fight on until the wave ends (undead island), a storm lighthouse that slows and strikes boats, and a giant's drum
+that knocks every raider down once a wave. Open: how many may one player bring to a battle? Suggested: one, to keep some risk.
 
 ### Quests
 
