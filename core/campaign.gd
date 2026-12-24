@@ -48,11 +48,13 @@ func island() -> CoreIsland:
 	return _island_of(home)
 
 
-## slopes: [[tile, direction]] added to shorten the walk. Saved with the home, so what is built there never ends up on a slope.
+## slopes: [[tile, direction]] added to shorten the walk, and [tile, direction, CoreIsland.WOOD or STONE] for ramps you built. Saved with the home, so what is built there never ends up on a slope.
 func _island_of(h: Dictionary) -> CoreIsland:
 	var isle := CoreIsland.generate(int(book.home_size), int(h.seed), false)
 	for s: Array in h.slopes:
 		isle.ramp[int(s[0])] = int(s[1])
+		if s.size() > 2:
+			isle.made[int(s[0])] = int(s[2])
 	isle._find_landings()
 	return isle
 
@@ -71,11 +73,11 @@ func _good_slopes(list: Variant, h: Dictionary) -> Array:
 	var isle := CoreIsland.generate(int(book.home_size), int(h.seed), false)
 	var good: Array = []
 	for s: Variant in list.slice(0, int(book.most_slopes)):
-		if s is Array and s.size() == 2:
+		if s is Array and s.size() in [2, 3]:
 			var spot := [_number(s[0], -1), _number(s[1], -1)]
 			if spot in isle._ramp_spots() and not h.buildings.any(func(b: Dictionary) -> bool: return b.tile == spot[0]):
 				isle.ramp[spot[0]] = spot[1]
-				good.append(spot)
+				good.append(spot + ([clampi(_number(s[2], 1), CoreIsland.WOOD, CoreIsland.STONE)] if s.size() > 2 else []))
 	return good
 
 
@@ -303,11 +305,43 @@ func at(tile: int) -> Dictionary:
 	return {}
 
 
+## A ramp you built: its entry in home.slopes, or [].
+func ramp_at(tile: int) -> Array:
+	for s: Array in home.slopes:
+		if int(s[0]) == tile and s.size() > 2:
+			return s
+	return []
+
+
+func stone_ramp(tile: int) -> String:
+	var s := ramp_at(tile)
+	if s.is_empty() or s[2] == CoreIsland.STONE:
+		return "it can't become that"
+	if home.gold < int(book.stone_ramp_gold):
+		return "not enough gold"
+	home.gold -= int(book.stone_ramp_gold)
+	s[2] = CoreIsland.STONE
+	return ""
+
+
+## Taking down a ramp you built never cuts anything off: every hill has a way up of its own.
+func ramp_worth(tile: int) -> int:
+	return int((int(book.slope_gold) + (int(book.stone_ramp_gold) if ramp_at(tile)[2] == CoreIsland.STONE else 0)) * float(book.give_back))
+
+
+func take_down_ramp(tile: int) -> String:
+	if ramp_at(tile).is_empty():
+		return "nothing there"
+	home.gold += ramp_worth(tile)
+	home.slopes.erase(ramp_at(tile))
+	return ""
+
+
 ## Slopes you build yourself at the foot of a hill. Returns "" when one fits here, else why not.
 func why_not_slope(sim: CoreSim, tile: int) -> String:
 	if home.slopes.size() >= int(book.most_slopes):
-		return "that's enough slopes"
-	return "" if not _slope_for(sim, tile).is_empty() else "a slope goes at the foot of a hill, with nothing in the way"
+		return "that's enough ramps"
+	return "" if not _slope_for(sim, tile).is_empty() else "a ramp goes at the foot of a hill, with nothing in the way"
 
 
 func _slope_for(sim: CoreSim, tile: int) -> Array:
@@ -348,7 +382,7 @@ func build(sim: CoreSim, kind: String, tile: int) -> String:
 		return "not enough gold"
 	home.gold -= price
 	if kind == "slope":
-		home.slopes.append(_slope_for(sim, tile))
+		home.slopes.append(_slope_for(sim, tile) + [CoreIsland.WOOD])
 		return ""
 	home.buildings.append({"kind": kind, "tile": tile})
 	return ""

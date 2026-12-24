@@ -87,6 +87,8 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 - **Short ways up** (2026-12-24: "things are taking the long way around"). Bigger islands had as few slopes as small ones. Now a slope is added
   wherever the top of a cliff is more than 7 steps' walk away (`CoreIsland.add_shortcuts`). Home islands keep theirs in the save (`slopes`),
   never under a building.
+- **Ramps you build look built** (2026-12-24): rickety wood for 4 gold, stone for 8 more, taken down for most of it back. The hillside slopes that came with the
+  island stay as they are.
 - **Every campaign battle pays everyone in it,** however they got there, and Leave after a battle goes to your island, not the menu.
 - **Ten waves with bosses** (2026-12-24: "four is still too short"). Quick games and trips have ten waves; defending a hall has six, then eight. Every
   battle ends with a boss, most have a mini boss before it, and each island has its own shape (`bosses` in `data/campaign.json`). Harder within

@@ -1,4 +1,4 @@
-# Network protocol, version 15
+# Network protocol, version 16
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
@@ -6,7 +6,7 @@ The first byte of each payload is its type. JSON is UTF-8. Numbers are little-en
 | Type | From | Body |
 |---|---|---|
 | 1 HELLO | guest | `{name, color, device, perks}` right after joining; color is a wish, -1 for any; device is a random id kept by the browser, so a kicked player is known again; perks are checked by `CoreSim._fair_perks` |
-| 2 FULL | host | `{island: {size, seed, level[], ramp[]}}` to a newcomer, or to all for a new island |
+| 2 FULL | host | `{island: {size, seed, level[], ramp[], made?}}` (`made`: ramps somebody built, `[[tile, 1 wood or 2 stone]]`) to a newcomer, or to all for a new island |
 | 3 META | host | `CoreSim.meta()`, whenever it changes |
 | 4 SNAP | host | snapshot, 10 a second |
 | 5 EVENTS | host | `{list: [{e, ...}]}` after the snapshot of the same tick |

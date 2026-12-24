@@ -9,6 +9,7 @@ signal squad_swapped(sid: int)
 signal squad_hired(kind: String)
 signal upgrade(tile: int, kind: String)
 signal take_down(tile: int)
+signal ramp_changed(tile: int, stone: bool)  # false: take it down
 signal move(tile: int)
 signal panel_closed
 signal horn(choice: String)  # "" takes it back
@@ -237,11 +238,11 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 	var shop := c.shop()
 	for kind: String in shop:
 		var price := int(shop[kind])
-		var spec: Dictionary = c.data.buildings.get(kind, {"name": "Slope", "blurb": "A way up a hill."})
+		var spec: Dictionary = c.data.buildings.get(kind, {"name": "Ramp", "blurb": "A rickety wooden way up a hill."})
 		var b := UiKit.button("%s  %d" % [str(spec.name).replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Gold mine", "Mine").replace("Healer's hut", "Healer"), price], func() -> void: pass)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(kind == tool)
-		b.icon = _portrait(kind if kind != "slope" else "pic_slope")
+		b.icon = _portrait(kind if kind != "slope" else "pic_ramp")
 		b.expand_icon = true
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -390,6 +391,32 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 	stack.add_child(row)
+	_panel.add_child(stack)
+	_panel.visible = true
+
+
+## A ramp you built: make it stone, or take it down.
+func show_ramp(c: CoreCampaign, tile: int) -> void:
+	_roster_open = false
+	_empty(_panel)
+	var stone: bool = c.ramp_at(tile)[2] == CoreIsland.STONE
+	var stack := _stack()
+	stack.custom_minimum_size.x = 250
+	var head := HBoxContainer.new()
+	var title := UiKit.label("Stone ramp" if stone else "Wooden ramp", 27)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(UiKit.button("Close", func() -> void: panel_closed.emit()))
+	stack.add_child(head)
+	if not stone:
+		var better := UiKit.button("Stone ramp\n%d gold" % int(c.book.stone_ramp_gold), func() -> void: ramp_changed.emit(tile, true))
+		better.icon = _portrait("pic_ramp_stone")
+		better.expand_icon = true
+		better.add_theme_constant_override("icon_max_width", 96)
+		better.custom_minimum_size.y = 110
+		better.disabled = int(c.home.gold) < int(c.book.stone_ramp_gold)
+		stack.add_child(better)
+	stack.add_child(UiKit.button("Take down   +%d gold" % c.ramp_worth(tile), func() -> void: ramp_changed.emit(tile, false)))
 	_panel.add_child(stack)
 	_panel.visible = true
 
