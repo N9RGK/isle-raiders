@@ -86,6 +86,10 @@ var _only_row := -1  # while set, _nearest looks at this row only
 var giant: CoreUnit = null
 var _giant_visits := {}  # wave -> {leaves, stays}, or {} when he fights to the end
 var _volleys := {}  # wave -> how many times boulders come over the hill
+var hunt := {}  # the atoll: how far the kraken has been driven, see core/kraken.gd
+var kraken: CoreUnit = null
+var grabs := 0  # boats the team's own krakens will still take this round
+var held := false
 var works: Array = []  # the old keep: what can be rebuilt, see core/oldkeep.gd
 var burrows := {}  # bunny squad -> [tile, tile]
 var doors: Array = []  # magic doors that stand here: [[tile, tile]]
@@ -132,6 +136,8 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	_brambles = setup.get("brambles", {})
 	if setup.has("lawn"):
 		setup = setup.merged({"island": CoreLawn.make_island(int(rules.island_size), seed_value, setup.lawn.clutter)})
+	if setup.has("kraken"):
+		setup = setup.merged({"island": CoreKraken.make_island(int(setup.size), seed_value)})
 	if setup.get("oldkeep", false):
 		setup = setup.merged({"island": CoreOldKeep.make_island(int(rules.island_size), seed_value)})
 	island = setup.island if setup.has("island") else CoreIsland.generate(int(setup.get("size", rules.island_size)), seed_value)
@@ -150,6 +156,8 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 			_add_building(str(b.kind), int(b.tile))
 	else:
 		_place_houses()
+	if setup.has("kraken"):
+		CoreKraken.begin(self, setup.kraken)
 	for kind: String in setup.get("extras", []):
 		_place_extra(kind)
 	_place_doors(int(setup.get("doors", 0)))
@@ -193,6 +201,7 @@ func dispose() -> void:
 	_fires.clear()
 	_mother = null
 	giant = null
+	kraken = null
 	units.clear()
 
 
@@ -299,7 +308,7 @@ func _far(a: int, b: int) -> int:
 ## soldiers (extra in each squad), sky and cloaks (gear from the dragon quest). A squad with a dragon {name, grown} rides it, and one with
 ## crew: true brings catapults. siege: the engineer is theirs, so everyone may build trebuchets. ship: {name}.
 func _fair_perks(perks: Dictionary) -> Dictionary:
-	var out := {"picks": rules.start_squads.duplicate(), "supplies": 0, "soldiers": 0, "squads": [], "sky": false, "cloaks": false, "boots": false, "paw": false, "lantern": false, "siege": false, "ship": {}}
+	var out := {"picks": rules.start_squads.duplicate(), "supplies": 0, "soldiers": 0, "squads": [], "sky": false, "cloaks": false, "boots": false, "paw": false, "lantern": false, "kraken": {}, "siege": false, "ship": {}}
 	if trip.is_empty():
 		return out
 	var picks: Array = perks.picks if perks.get("picks") is Array else []
@@ -323,6 +332,8 @@ func _fair_perks(perks: Dictionary) -> Dictionary:
 	if perks.get("ship") is Dictionary and not perks.ship.is_empty():
 		out.ship = {"name": str(perks.ship.get("name", "")).left(16)}
 	out.sky = perks.get("sky") == true
+	if perks.get("kraken") is Dictionary and not perks.kraken.is_empty():
+		out.kraken = {"name": str(perks.kraken.get("name", "")).left(14), "grown": clampi(_whole(perks.kraken.get("grown")), 0, 4)}
 	out.boots = perks.get("boots") == true
 	out.paw = perks.get("paw") == true
 	out.lantern = perks.get("lantern") == true
@@ -772,7 +783,7 @@ func _cmd_build(player: int, kind: String, tile: int) -> String:
 	if phase == WON or phase == LOST:
 		return "game over"
 	var spec: Dictionary = building_specs.get(kind, {})
-	if not spec.get("buildable", false) and not (spec.get("family", "") == "garden" and not island.lawn.is_empty()):
+	if not spec.get("buildable", false) and not (spec.get("family", "") == "garden" and not island.lawn.is_empty()) and not (spec.get("family", "") == "horn" and not island.pools.is_empty()):
 		return "unknown building"
 	if players[player].supplies < int(spec.cost):
 		return "not enough supplies"
@@ -1396,7 +1407,10 @@ func _start_wave() -> void:
 	volley_wait = 3.0
 	if _visits.has(str(wave)) and beyond == 0:
 		_call_mother(_visits[str(wave)], pow(scale, float(rules.boss_growth)) * _boss_power)
-	for group: Dictionary in waves[wave - 1 if beyond == 0 else waves.size() - 4 + (beyond - 1) % 4]:
+	CoreKraken.hungry(self)
+	if not hunt.is_empty():
+		scale /= 1.0 + beyond * float(rules.endless_growth)  # it takes as long as it takes
+	for group: Dictionary in CoreKraken.next_wave(self) if not hunt.is_empty() else waves[wave - 1 if beyond == 0 else waves.size() - 4 + (beyond - 1) % 4]:
 		var spec: Dictionary = unit_specs[group.kind]
 		var room := int(spec.get("boat_room", 12)) if lawn.is_empty() else 1
 		var boss: bool = spec.has("boss")  # there is one of each, and more players make it tougher instead
@@ -1413,6 +1427,8 @@ func _start_wave() -> void:
 
 ## The name of the boss in a wave, or "".
 func _boss_of(n: int) -> String:
+	if not hunt.is_empty():
+		return str(unit_specs.wreck_queen.boss) if hunt.caged else (str(unit_specs[hunt.boss].boss) if hunt.boss != "" else "")
 	if n < 1 or n > waves.size():
 		return ""
 	if int(_visits.get(str(n), {}).get("burns", 0)) < 0:
@@ -1424,6 +1440,17 @@ func _boss_of(n: int) -> String:
 
 
 func _launch_boat(kind: String, count: int, tough := 1.0) -> void:
+	if unit_specs[kind].get("dives", false):  # along the bottom of the sea: only bubbles give them away
+		var beach: Array = island.landings[rng.below(island.landings.size())]
+		for i in count:
+			var foe := _add_unit(kind, island.center_x(beach[0]) + rng.unit() * 0.7 - 0.35, island.center_y(beach[0]) + rng.unit() * 0.7 - 0.35)
+			foe.hp *= tough
+			foe.max_hp = foe.hp
+			foe.stun = 1.2
+		_events.append({"e": "bubbles", "x": island.center_x(beach[0]) + CoreIsland.DX[beach[1]] * 0.6, "y": island.center_y(beach[0]) + CoreIsland.DY[beach[1]] * 0.6})
+		if unit_specs[kind].has("boss"):
+			_events.append({"e": "boss", "kind": kind})
+		return
 	var spots: Array = island.landings.filter(func(l: Array) -> bool:
 		if buildings.has(l[0]):
 			return false
@@ -1442,6 +1469,7 @@ func _launch_boat(kind: String, count: int, tough := 1.0) -> void:
 	boats.append({"id": _new_id(), "kind": kind, "count": count, "tough": tough, "tile": spot[0], "t": 0.0, "landed": false,
 		"x0": shore_x + dx * 9.0 + dy * bend, "y0": shore_y + dy * 9.0 + dx * bend,
 		"x1": shore_x, "y1": shore_y, "x": 0.0, "y": 0.0, "facing": atan2(-dy, -dx)})
+	CoreKraken.choose(self, boats[-1])
 	_events.append({"e": "boat", "x": shore_x, "y": shore_y})
 	if unit_specs[kind].has("boss"):
 		_events.append({"e": "boss", "kind": kind})
@@ -1475,6 +1503,9 @@ func _step_waves() -> void:
 		var ease_out := 1.0 - (1.0 - s) * (1.0 - s)
 		b.x = lerpf(b.x0, b.x1, ease_out)
 		b.y = lerpf(b.y0, b.y1, ease_out)
+		if b.get("grabbed", false) and b.t >= 0.62:
+			CoreKraken.pull_under(self, b)
+			continue
 		if b.t >= 1.0 and not b.landed:
 			b.landed = true
 			for i: int in b.count:
@@ -1503,7 +1534,9 @@ func _end_wave() -> void:
 	CoreAnimals.end_treats(self)
 	if not works.is_empty():
 		CoreOldKeep.pay(self)
-	if wave >= waves.size() and not endless:
+	if not hunt.is_empty() and not hunt.final:
+		CoreKraken.end_wave(self)
+	elif (wave >= waves.size() or not hunt.is_empty()) and not endless:
 		phase = WON
 		_events.append({"e": "won"})
 		return
@@ -1595,6 +1628,8 @@ func step() -> void:
 				u.stun -= dt * (2.0 if u.squad != null and players.has(u.squad.owner) and players[u.squad.owner].perks.get("boots", false) else 1.0)
 				u.moving = false
 				u.fighting = false
+			elif u == kraken:
+				continue  # see CoreKraken.step
 			elif u.kind == "crenellator":
 				CoreOldKeep.step_builder(self, u)
 			elif u.kind == "fairy_fox":
@@ -1633,6 +1668,8 @@ func step() -> void:
 			_step_foe(u)
 	if captive == "caged" and phase == FIGHT:
 		_step_cage()
+	if kraken != null:
+		CoreKraken.step(self)
 	if phase == FIGHT:
 		CoreGiant.throw_from_afar(self)
 		CoreLawn.step_graves(self)
@@ -1885,6 +1922,14 @@ func _step_chase(u: CoreUnit, post: int) -> bool:
 
 
 func _shoot(u: CoreUnit) -> void:
+	if u.spec.has("yanks") and u.target.squad != null and u.target.kind != "my_giant":  # a hook on a chain
+		var x := lerpf(u.target.x, u.x, float(u.spec.yanks))
+		var y := lerpf(u.target.y, u.y, float(u.spec.yanks))
+		var t := island.tile_at(x, y)
+		if can_stand(t):
+			u.target.x = x
+			u.target.y = y
+			u.target.stun = maxf(u.target.stun, 0.8)
 	u.wait = float(u.spec.cooldown) * (0.85 + rng.unit() * 0.3) / _gear_factor(u, "drums")
 	var flight := 0.18 + _distance(u, u.target) * (0.14 if u.home else 0.26)
 	var fiery := u.squad != null and trained("fire") > 0
@@ -2030,6 +2075,19 @@ func _step_foe(u: CoreUnit) -> void:
 		return
 	var goals: Array = []
 	var any: bool = u.spec.goal == "any"
+	if u.spec.goal == "horn":  # foghorns first, and houses once there are none
+		goals = buildings.keys().filter(func(t: int) -> bool: return buildings[t].spec.has("scares"))
+		if not goals.is_empty():
+			var to := _follow(u, nav.field_to("horn", goals, false))
+			if to >= 0 and buildings.has(to) and (island.center_x(to) - u.x) ** 2 + (island.center_y(to) - u.y) ** 2 < 0.95 * 0.95:
+				u.moving = false
+				u.fighting = true
+				if u.wait <= 0.0:
+					u.wait = float(u.spec.cooldown)
+					_bite(u, buildings[to])
+			if to >= 0:
+				return
+			goals = []
 	for t: int in buildings:
 		if any or (buildings[t].spec.family == "house" and (not buildings[t].spec.has("eggs") or buildings[t].hp > 0.5)):
 			goals.append(t)
@@ -2791,6 +2849,10 @@ func _call_ship(kind: String, tough: float) -> void:
 ## The more it is hurt, the faster it throws. It never lands: arrows, magic, dragons and boulders are what reach it.
 func _step_ship(u: CoreUnit) -> void:
 	var spec := u.spec
+	if not held and players.values().any(func(p: Dictionary) -> bool: return not p.perks.kraken.is_empty()) and u.wait < 2.0:
+		held = true  # too big to pull under, but a tame kraken holds her still for a moment
+		u.stun = 5.0
+		_events.append({"e": "kraken_grab", "x": u.x, "y": u.y, "queen": false, "holds": true})
 	u.wait -= dt
 	u.moving = true
 	var a_second := u.max_hp / float(spec.lasts)
@@ -2869,7 +2931,7 @@ func _explode(u: CoreUnit) -> void:
 func _push_apart() -> void:
 	for i in units.size():
 		var u := units[i]
-		if (i + tick) % 2 == 0 or u.under or u.spec.get("flying", false) or u.spec.get("afloat", false):
+		if (i + tick) % 2 == 0 or u.under or u == kraken or u.spec.get("flying", false) or u.spec.get("afloat", false):
 			continue
 		if (u.kind == "catapult" and u.moving) or (u == giant and u.beach):  # a rolling machine is not shoved: at a corner that held one back for ever. Others step aside
 			continue
@@ -2880,7 +2942,7 @@ func _push_apart() -> void:
 		for ty in range(maxi(0, floori(u.y - 0.25)), mini(island.size - 1, floori(u.y + 0.25)) + 1):
 			for tx in range(maxi(0, floori(u.x - 0.25)), mini(island.size - 1, floori(u.x + 0.25)) + 1):
 				for v: CoreUnit in _buckets[ty * island.size + tx]:
-					if v == u or v.spec.get("flying", false) or v.spec.get("afloat", false):
+					if v == u or v == kraken or v.spec.get("flying", false) or v.spec.get("afloat", false):
 						continue
 					var dx := u.x - v.x
 					var dy := u.y - v.y
@@ -3064,8 +3126,8 @@ func _sweep_dead() -> void:
 
 func meta() -> Dictionary:
 	return {
-		"phase": phase, "trip": trip, "place": place, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "boss_next": _boss_of(wave + 1), "next_in": ceili(lull_left),
-		"works": works.filter(func(w: Dictionary) -> bool: return w.state != "done").map(func(w: Dictionary) -> Dictionary: return {"tile": w.tile, "kind": w.kind, "asked": w.state == "asked"}), "burrows": burrows.values(), "doors": doors, "lawn": lawn.get("boulders", {}).keys(), "mother": _mother != null and _mother.angry, "siege": knows_siege(), "captive": captive, "cage": cage, "eggs_lost": eggs_lost, "squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
+		"phase": phase, "trip": trip, "place": place, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless or not hunt.is_empty() else waves.size(), "boss_next": _boss_of(wave + 1), "next_in": ceili(lull_left),
+		"hunt": {} if hunt.is_empty() else {"pool": hunt.pool, "fear": snappedf(float(hunt.fear) / CoreKraken.needs(self), 0.05), "caged": hunt.caged, "boss": hunt.boss}, "works": works.filter(func(w: Dictionary) -> bool: return w.state != "done").map(func(w: Dictionary) -> Dictionary: return {"tile": w.tile, "kind": w.kind, "asked": w.state == "asked"}), "burrows": burrows.values(), "doors": doors, "lawn": lawn.get("boulders", {}).keys(), "mother": _mother != null and _mother.angry, "siege": knows_siege(), "captive": captive, "cage": cage, "eggs_lost": eggs_lost, "squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
 		"early": early_bonus(), "endless": endless, "stay": votes_for("stay"), "sail": votes_for("sail"), "enough": players.size() / 2 + 1,
 		"players": players.values().map(func(p: Dictionary) -> Dictionary:
 			var out := p.duplicate(true)

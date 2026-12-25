@@ -50,6 +50,7 @@
   "quest_chance": 0.3,
   "quest_sooner": 0.25,
   "animals": ["cow", "dog", "bear", "owl", "bunny"],
+  "kraken_names": ["Inky", "Squish", "Bubbles", "Gulp", "Wiggles", "Captain Eight", "Pearl", "Slosh", "Noodle", "Tangle"],
   "giant_names": ["Boulder", "Gus", "Bramble", "Tiny", "Hugo", "Mossy", "Thud", "Barnaby", "Clover", "Humphrey"],
   "quests": {
     "giant": {"from_trip": 1, "trip": "normal", "name": "Giant quest", "icon": "my_giant", "islands": [
@@ -207,6 +208,27 @@
          ]}
       ]
     },
+    "kraken": {"from_trip": 2, "trip": "scary", "name": "Kraken quest", "icon": "wild_kraken", "islands": [
+        {"island": "atoll", "look": "atoll", "title": "The ship graveyard", "story": "Something in this lagoon pulls ships under. Scare it into the cage with foghorns, pool by pool!", "about": "What sank all those ships?", "gold": 120, "hearts": 4, "gives": "kraken",
+         "scale": 0.85, "fierce": 1.2, "boss_power": 1.0, "bosses": {}, "supplies": 8, "size": 27, "kraken": {}, "villagers": "guard",
+         "homes": {"kind": "house", "count": 5},
+         "waves": [
+          [{"kind": "wrecker", "count": 7, "delay": 0}],
+          [{"kind": "wrecker", "count": 9, "delay": 0}, {"kind": "horn_breaker", "count": 1, "delay": 6}],
+          [{"kind": "wrecker", "count": 8, "delay": 0}, {"kind": "diver", "count": 3, "delay": 6}],
+          [{"kind": "wrecker", "count": 10, "delay": 0}, {"kind": "horn_breaker", "count": 2, "delay": 5}],
+          [{"kind": "crab_rider", "count": 3, "delay": 0}, {"kind": "wrecker", "count": 9, "delay": 5}],
+          [{"kind": "diver", "count": 5, "delay": 0}, {"kind": "hooker", "count": 3, "delay": 5}, {"kind": "wrecker", "count": 7, "delay": 8}],
+          [{"kind": "diver", "count": 7, "delay": 0}, {"kind": "horn_breaker", "count": 3, "delay": 5}, {"kind": "wrecker", "count": 8, "delay": 8}],
+          [{"kind": "hooker", "count": 5, "delay": 0}, {"kind": "crab_rider", "count": 4, "delay": 5}, {"kind": "wrecker", "count": 9, "delay": 8}],
+          [{"kind": "wrecker", "count": 15, "delay": 0}, {"kind": "diver", "count": 5, "delay": 6}, {"kind": "horn_breaker", "count": 2, "delay": 10}],
+          [{"kind": "crab_rider", "count": 6, "delay": 0}, {"kind": "horn_breaker", "count": 4, "delay": 5}, {"kind": "wrecker", "count": 10, "delay": 8}],
+          [{"kind": "diver", "count": 8, "delay": 0}, {"kind": "hooker", "count": 5, "delay": 5}, {"kind": "wrecker", "count": 11, "delay": 9}],
+          [{"kind": "wrecker", "count": 16, "delay": 0}, {"kind": "crab_rider", "count": 5, "delay": 6}, {"kind": "horn_breaker", "count": 4, "delay": 10}],
+          [{"kind": "wrecker", "count": 12, "delay": 0}, {"kind": "wreck_queen", "count": 1, "delay": 6}, {"kind": "crab_rider", "count": 4, "delay": 14}, {"kind": "diver", "count": 6, "delay": 24}]
+         ]}
+      ]
+    },
     "siege": {"from_trip": 2, "trip": "normal", "name": "Siege quest", "icon": "trebuchet", "islands": [
         {"island": "quarry", "look": "quarry", "title": "The siege engineer", "story": "Raiders want her machines! Keep the workshop standing. You can build trebuchets here.",
          "about": "Somebody is throwing rocks. Big ones.", "gold": 60, "hearts": 2, "gives": "siege", "scale": 1.1, "fierce": 1.35, "boss_power": 0.75, "supplies": 8,
@@ -249,6 +271,7 @@
     "giant_flower": {"name": "Giant's flower", "blurb": "A giant is waiting for you on your next island.", "needs": "quest:giant", "icon": "my_giant"},
     "fox_bell": {"name": "Fox's bell", "blurb": "The fairy fox comes along, and one animal of your choice.", "needs": "quest:fox", "icon": "fairy_fox"},
     "golden_trowel": {"name": "Golden trowel", "blurb": "The Crenellator is waiting on your next island.", "needs": "quest:keep", "icon": "crenellator"},
+    "kraken_whistle": {"name": "Kraken's whistle", "blurb": "A tame kraken comes along to your next island.", "needs": "quest:kraken", "icon": "wild_kraken"},
     "dragon_egg": {"name": "Dragon egg", "blurb": "Your next island starts with a dragon egg.", "needs": "quest:dragon", "icon": "egg"},
     "siege_plans": {"name": "Siege plans", "blurb": "The engineer is waiting on your next island.", "needs": "quest:siege", "icon": "trebuchet"},
     "ship_wheel": {"name": "Ship's wheel", "blurb": "Your next island starts with a ship of your own.", "needs": "quest:boat", "icon": "landed_ship"},

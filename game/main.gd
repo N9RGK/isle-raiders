@@ -343,6 +343,10 @@ func _start(after := _show_menu, running: GameSession = null) -> MatchScreen:
 		if _party != null:
 			_party.battle_over()
 			m.session.go_quiet.call_deferred())  # the others hear the end of it first
+	m.pool_reached.connect(func(pool: int) -> void:
+		_load_campaign()
+		_campaign.reached_pool(pool)
+		Save.store(_campaign))
 	m.finished.connect(func(why: String) -> void:
 		if m == _screen:  # one that is already on its way out has nothing more to say
 			after.call(why))

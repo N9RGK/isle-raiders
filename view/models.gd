@@ -93,6 +93,21 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"wall_breaker": _wall_breaker(k)
 			"warlord": _warlord(k)
 			"crenellator": _crenellator(k)
+			"wild_kraken": _kraken(k, Color("f2b8a6"))
+			"tame_kraken": _kraken(k, MeshKit.TINT)
+			"tentacle": _tentacle(k, Color("e88f7c"))
+			"wrecker": _wrecker(k)
+			"diver": _diver(k)
+			"hooker": _hooker(k)
+			"crab_rider": _crab_rider(k)
+			"horn_breaker": _horn_breaker(k)
+			"old_pincher": _crab(k, 3.4, Color("e07a5a"))
+			"chain_captain": _chain_captain(k)
+			"wreck_queen": _queen_ship(k)
+			"foghorn": _foghorn(k)
+			"mast": _old_mast(k)
+			"wreck_plank": _wreck_plank(k)
+			"kraken_cage": _kraken_cage(k)
 			"hill_giant": _giant(k, Color("a9c178"))
 			"my_giant": _giant(k, MeshKit.TINT)
 			"zombie": _zombie(k, Color("93a8cc"))
@@ -2950,4 +2965,190 @@ static func _crenellator(k: MeshKit) -> void:
 	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.12), Color("6a8ac8"))
 	k.box(Vector3(0.2, 0.022, 0.022), Vector3(0.12, 0.17, 0.12), Palette.WOOD_DARK)
 	k.cone(0.045, 0.045, 0.11, Vector3(0.22, 0.17, 0.12), Palette.WOOD, 8)
+
+
+# ---------------------------------------------------------------- the ship graveyard
+
+## A big round head and eight curling arms. Its middle is at the water line.
+static func _kraken(k: MeshKit, skin: Color) -> void:
+	var belly := Color("ffd8c4")
+	k.part(0).ball(0.55, Vector3(-0.12, 0.62, 0), skin, Vector3(1, 1.15, 1), 14)
+	k.ball(0.42, Vector3(0.06, 0.28, 0), skin, Vector3(1.1, 0.8, 1.15), 12)
+	for i in 5:
+		k.ball(0.07, Vector3(-0.35 + (i % 3) * 0.12, 1.02 - (i % 2) * 0.12, -0.28 + i * 0.14), belly, Vector3(1, 0.5, 1), 6)
+	for z: float in [0.23, -0.23]:
+		k.ball(0.17, Vector3(0.34, 0.5, z), Color.WHITE, Vector3(0.8, 1.05, 1), 10)
+		k.ball(0.09, Vector3(0.45, 0.51, z * 0.92), Palette.INK, Vector3(0.6, 1.15, 1), 8)
+		k.ball(0.03, Vector3(0.5, 0.56, z * 0.85), Color.WHITE, Vector3.ONE, 5)
+	k.box(Vector3(0.03, 0.03, 0.16), Vector3(0.49, 0.27, 0), Palette.INK)
+	for i in 8:
+		var a := i * TAU / 8 + 0.2
+		k.part(1 if i % 2 else 2, 0.3)
+		for n in 13:
+			var f := n / 12.0
+			var out := 0.42 + f * 1.0
+			var up := 0.1 - sin(f * 2.6) * 0.14 + f * f * 0.42
+			var at := Vector3(cos(a + f * 0.6) * out, up, sin(a + f * 0.6) * out)
+			k.ball(0.15 - f * 0.105, at, skin, Vector3.ONE, 7)
+			if n > 5 and n % 2:
+				k.ball(0.05 - f * 0.025, at + Vector3(-cos(a) * 0.07, 0.03, -sin(a) * 0.07), belly, Vector3.ONE, 5)
+
+
+## One arm out of the water, reaching up and over.
+static func _tentacle(k: MeshKit, skin: Color) -> void:
+	k.part(0)
+	for n in 11:
+		var f := n / 10.0
+		var at := Vector3(sin(f * 2.6) * 0.6 * f, sin(f * 1.9) * 1.6, 0)
+		k.ball(0.2 - f * 0.14, at, skin, Vector3(1, 1.15, 1), 9)
+		if n > 1:
+			k.ball(0.075 - f * 0.045, at + Vector3(cos(f * 2.6) * (0.17 - f * 0.1), -0.03, 0), Color("ffd8c4"), Vector3.ONE, 6)
+
+
+static func _wrecker_body(k: MeshKit, coat: Color) -> void:
+	_person(k, coat, Palette.SKIN, Palette.WOOD_DARK)
+	k.box(Vector3(0.045, 0.06, 0.05), Vector3(0.075, 0.17, -0.03), coat.lightened(0.35), Vector3(0.3, 0, 0.3))
+	k.ball(0.066, Vector3(-0.005, 0.365, 0), Color("f0dcb4"), Vector3(1.02, 0.7, 1.02), 7)
+	k.box(Vector3(0.015, 0.024, 0.03), Vector3(0.062, 0.348, 0.024), Palette.INK)  # an eye patch
+	k.ball(0.009, Vector3(0.066, 0.348, -0.024), Palette.INK, Vector3.ONE, 4)
+	k.box(Vector3(0.05, 0.012, 0.05), Vector3(-0.08, 0.35, 0.02), Color("f0dcb4"), Vector3(0, 0.4, 0.6))
+
+
+static func _wrecker(k: MeshKit) -> void:
+	_wrecker_body(k, Color("7fa0a8"))
+	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.1), Color("7fa0a8"))
+	k.cone(0.012, 0.012, 0.16, Vector3(0.1, 0.17, 0.1), Palette.WOOD, 5, Vector3(0, 0, PI / 2))
+	k.cone(0.012, 0.012, 0.07, Vector3(0.19, 0.2, 0.1), Palette.STEEL, 5)
+	k.cone(0.012, 0.0, 0.06, Vector3(0.165, 0.235, 0.1), Palette.STEEL, 5, Vector3(0, 0, 1.1))
+
+
+static func _diver(k: MeshKit) -> void:
+	for z: float in [0.045, -0.045]:
+		k.part(1 if z > 0 else 2, 0.12).box(Vector3(0.08, 0.12, 0.065), Vector3(0.01, 0.06, z), Color("c89a5c"))
+	k.part(0).ball(0.115, Vector3(0, 0.2, 0), Color("d8b070"), Vector3(1, 1.15, 1.05), 9)
+	k.cone(0.09, 0.09, 0.035, Vector3(0, 0.305, 0), Color("e8a060"), 11)
+	k.ball(0.1, Vector3(0, 0.39, 0), Color("f0b070"), Vector3.ONE, 10)
+	k.cone(0.055, 0.055, 0.03, Vector3(0.088, 0.39, 0), Palette.GOLD, 10, Vector3(0, 0, -PI / 2))
+	k.cone(0.042, 0.042, 0.034, Vector3(0.09, 0.39, 0), Color("8fe0e8"), 10, Vector3(0, 0, -PI / 2))
+	k.cone(0.012, 0.012, 0.12, Vector3(-0.03, 0.53, 0), Palette.STEEL, 5)
+	k.part(3, 0.25).box(Vector3(0.04, 0.1, 0.04), Vector3(0.02, 0.21, 0.12), Color("d8b070"))
+	k.box(Vector3(0.18, 0.016, 0.03), Vector3(0.12, 0.17, 0.12), Palette.STEEL)
+
+
+static func _hooker(k: MeshKit) -> void:
+	_wrecker_body(k, Color("a88ac0"))
+	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.1), Color("a88ac0"))
+	for i in 6:
+		var a := i * TAU / 6
+		k.ball(0.016, Vector3(0.09, 0.17 + cos(a) * 0.055, 0.1 + sin(a) * 0.055), Palette.STEEL, Vector3.ONE, 4)
+	k.cone(0.016, 0.0, 0.1, Vector3(0.14, 0.24, 0.1), Palette.STEEL, 5, Vector3(0, 0, -0.9))
+
+
+static func _crab(k: MeshKit, s: float, shell: Color) -> void:
+	for i in 6:
+		var side := 1.0 if i % 2 else -1.0
+		var x := -0.07 + (i / 2) * 0.07
+		k.part(1 if (i / 2 + i) % 2 else 2, 0.09 * s).cone(0.016 * s, 0.01 * s, 0.13 * s, Vector3(x, 0.055, 0.15 * side) * s, shell.darkened(0.15), 5, Vector3(0.75 * side, 0, 0))
+	k.part(0).ball(0.135 * s, Vector3(0, 0.12, 0) * s, shell, Vector3(0.95, 0.62, 1.2), 11)
+	k.ball(0.11 * s, Vector3(0.02, 0.09, 0) * s, Color("ffd8b0"), Vector3(1, 0.5, 1.15), 9)
+	for z: float in [0.05, -0.05]:
+		k.cone(0.01 * s, 0.01 * s, 0.07 * s, Vector3(0.09, 0.2, z) * s, shell, 5)
+		k.ball(0.024 * s, Vector3(0.09, 0.24, z) * s, Color.WHITE, Vector3.ONE, 7)
+		k.ball(0.011 * s, Vector3(0.11, 0.242, z) * s, Palette.INK, Vector3.ONE, 5)
+	for side: float in [1.0, -1.0]:
+		k.part(3 if side > 0 else 4, 0.12 * s).cone(0.025 * s, 0.03 * s, 0.12 * s, Vector3(0.12, 0.12, 0.15 * side) * s, shell, 6, Vector3(0, 0, -PI / 2))
+		k.ball(0.06 * s, Vector3(0.21, 0.13, 0.15 * side) * s, shell.lightened(0.12), Vector3(1.3, 0.8, 0.9), 8)
+		k.cone(0.025 * s, 0.0, 0.09 * s, Vector3(0.29, 0.155, 0.13 * side) * s, shell.lightened(0.12), 5, Vector3(0, 0, -1.3))
+		k.cone(0.025 * s, 0.0, 0.09 * s, Vector3(0.29, 0.1, 0.17 * side) * s, shell.lightened(0.12), 5, Vector3(0, 0, -1.8))
+
+
+static func _crab_rider(k: MeshKit) -> void:
+	_crab(k, 1.5, Color("f09a70"))
+	k.part(0).from(Vector3(-0.04, 0.17, 0))
+	_wrecker_body(k, Color("7fa0a8"))
+	k.part(0).box(Vector3(0.4, 0.018, 0.018), Vector3(0.12, 0.24, 0.11), Palette.WOOD)
+	k.cone(0.022, 0.0, 0.08, Vector3(0.35, 0.24, 0.11), Palette.STEEL, 4, Vector3(0, 0, -PI / 2))
+	k.from(Vector3.ZERO)
+
+
+static func _horn_breaker(k: MeshKit) -> void:
+	_wrecker_body(k, Color("d08a70"))
+	k.box(Vector3(0.05, 0.05, 0.17), Vector3(0, 0.345, 0), Palette.PAPER)  # wool over his ears
+	k.part(3, 0.25).box(Vector3(0.04, 0.11, 0.04), Vector3(0.02, 0.21, 0.1), Color("d08a70"))
+	k.box(Vector3(0.28, 0.024, 0.024), Vector3(0.15, 0.17, 0.1), Palette.WOOD_DARK)
+	k.box(Vector3(0.09, 0.15, 0.1), Vector3(0.29, 0.17, 0.1), Palette.STEEL)
+
+
+static func _chain_captain(k: MeshKit) -> void:
+	_brute(k, 1.55)
+	k.part(0).cone(0.36, 0.3, 0.035, Vector3(0.06, 1.33, 0), Color("4a6a80"), 12)
+	k.box(Vector3(0.12, 0.2, 0.52), Vector3(0.06, 1.42, 0), Color("4a6a80"))
+	k.ball(0.06, Vector3(0.14, 1.42, 0), Palette.GOLD, Vector3.ONE, 7)
+	for i in 9:  # chains round his chest
+		k.ball(0.05, Vector3(0.36, 0.45 + i * 0.06, -0.24 + i * 0.06), Palette.STEEL, Vector3.ONE, 5)
+	k.part(3, 0.8).cone(0.05, 0.05, 0.3, Vector3(0.78, 0.55, 0.42), Palette.STEEL, 6)
+	k.cone(0.06, 0.0, 0.24, Vector3(0.9, 0.5, 0.42), Palette.STEEL, 5, Vector3(0, 0, 0.6))
+	k.cone(0.06, 0.0, 0.24, Vector3(0.66, 0.5, 0.42), Palette.STEEL, 5, Vector3(0, 0, -0.6))
+
+
+## Built from a hundred wrecks: three hulls, crooked masts, patched sails, and her own face at the front.
+static func _queen_ship(k: MeshKit) -> void:
+	k.part(0)
+	for h: Array in [[0.0, 0.0, 1.0], [-0.35, 0.42, 0.72], [-0.3, -0.44, 0.76]]:
+		var s: float = h[2]
+		var wood: Color = Color("c89a68") if s == 1.0 else Color("dcb488")
+		k.box(Vector3(1.7, 0.42, 0.62) * s, Vector3(h[0], 0.24, h[1]), wood)
+		k.box(Vector3(1.8, 0.07, 0.7) * s, Vector3(h[0], 0.24 + 0.21 * s, h[1]), Color("a87c58"))
+		k.cone(0.31 * s, 0.05, 0.6 * s, Vector3(h[0] + 1.1 * s, 0.26, h[1]), wood, 4, Vector3(PI / 4, 0, -PI / 2))
+	k.box(Vector3(0.5, 0.4, 0.62), Vector3(-0.68, 0.68, 0), Color("d8ac78"))
+	for z: float in [-0.18, 0.0, 0.18]:
+		k.box(Vector3(0.02, 0.14, 0.11), Vector3(-0.94, 0.72, z), Palette.GOLD)
+	for m: Array in [[0.35, 0.0, 1.9, 0.08, "e8c8b0"], [-0.25, 0.1, 2.3, -0.06, "c8a0b8"], [-0.45, -0.46, 1.4, 0.12, "a8c0c8"]]:
+		k.cone(0.05, 0.03, m[2], Vector3(m[0], 0.4 + m[2] / 2, m[1]), Color("a87c58"), 6, Vector3(m[3], 0, m[3]))
+		k.box(Vector3(0.05, m[2] * 0.45, m[2] * 0.5), Vector3(m[0] + 0.05, 0.55 + m[2] * 0.55, m[1]), Color(m[4]), Vector3(m[3], 0.1, 0))
+		k.box(Vector3(0.055, m[2] * 0.14, m[2] * 0.16), Vector3(m[0] + 0.055, 0.6 + m[2] * 0.6, m[1] + 0.1), Color(m[4]).darkened(0.25), Vector3(0.4, 0.1, 0))
+	k.ball(0.15, Vector3(-0.55, 1.12, 0), Palette.SKIN, Vector3.ONE, 9)  # the Queen herself
+	k.cone(0.24, 0.1, 0.34, Vector3(-0.55, 0.95, 0), Palette.PLAYERS[4], 10)
+	k.ball(0.2, Vector3(-0.6, 1.2, 0), Color("f08a5a"), Vector3(1, 0.85, 1.25), 9)
+	for i in 5:
+		k.cone(0.035, 0.0, 0.15, Vector3(-0.55, 1.4, -0.12 + i * 0.06), Palette.GOLD, 4)
+	k.cone(0.06, 0.12, 0.4, Vector3(0.7, 0.58, 0.18), Palette.INK.lightened(0.2), 9, Vector3(0, 0, -1.2))
+	k.cone(0.06, 0.12, 0.4, Vector3(0.7, 0.58, -0.18), Palette.INK.lightened(0.2), 9, Vector3(0, 0, -1.2))
+
+
+static func _foghorn(k: MeshKit) -> void:
+	k.cone(0.3, 0.26, 0.12, Vector3(0, 0.06, 0), Palette.STONE_DARK, 10)
+	k.cone(0.2, 0.15, 0.62, Vector3(0, 0.42, 0), Palette.PAPER, 10)
+	for y: float in [0.28, 0.52]:
+		k.cone(0.195 - y * 0.07, 0.185 - y * 0.07, 0.1, Vector3(0, y, 0), Palette.PLAYERS[0], 10)
+	k.cone(0.2, 0.2, 0.05, Vector3(0, 0.75, 0), Palette.WOOD_DARK, 10)
+	k.ball(0.1, Vector3(-0.06, 0.88, 0), Palette.GOLD, Vector3.ONE, 8)
+	k.cone(0.24, 0.05, 0.42, Vector3(0.2, 0.95, 0), Palette.GOLD, 12, Vector3(0, 0, PI / 2 + 0.2))
+	k.cone(0.19, 0.19, 0.02, Vector3(0.405, 0.99, 0), Palette.WOOD_DARK, 12, Vector3(0, 0, PI / 2 + 0.2))
+
+
+static func _old_mast(k: MeshKit) -> void:
+	k.cone(0.06, 0.035, 1.8, Vector3(0, 0.85, 0), Palette.WOOD_DARK, 6, Vector3(0.12, 0, 0.16))
+	k.box(Vector3(0.05, 0.05, 1.0), Vector3(-0.17, 1.25, 0.14), Palette.WOOD, Vector3(0.2, 0, 0))
+	k.box(Vector3(0.025, 0.5, 0.62), Vector3(-0.14, 0.98, 0.1), Palette.PAPER.darkened(0.08), Vector3(0.2, 0, 0.1))
+	k.box(Vector3(0.028, 0.2, 0.16), Vector3(-0.09, 0.68, 0.28), Palette.PAPER.darkened(0.08), Vector3(0.6, 0, 0.1))
+	for i in 3:
+		k.box(Vector3(0.5, 0.05, 0.11), Vector3(0.1, 0.03, -0.2 + i * 0.18), Palette.WOOD, Vector3(0, 0.3 * (i - 1), 0.05))
+
+
+static func _wreck_plank(k: MeshKit) -> void:
+	for i in 3:
+		k.box(Vector3(0.44 - i * 0.07, 0.035, 0.09), Vector3(0.03 * i, 0.03 + i * 0.02, -0.11 + i * 0.11), Palette.WOOD.lightened(0.1 * i), Vector3(0, 0.35 * (i - 1), 0.08))
+	k.ball(0.04, Vector3(0.12, 0.05, 0.14), Color("f0a08a"), Vector3(1, 0.6, 1), 6)
+
+
+static func _kraken_cage(k: MeshKit) -> void:
+	for i in 14:
+		var a := i * TAU / 14
+		k.cone(0.05, 0.05, 1.5, Vector3(cos(a) * 1.35, 0.5, sin(a) * 1.35), Palette.WOOD_DARK, 6)
+		k.cone(0.06, 0.0, 0.16, Vector3(cos(a) * 1.35, 1.32, sin(a) * 1.35), Palette.WOOD_DARK, 6)
+	for y: float in [0.3, 1.0]:
+		for i in 14:
+			var a := (i + 0.5) * TAU / 14
+			k.box(Vector3(0.05, 0.07, 0.62), Vector3(cos(a) * 1.33, y, sin(a) * 1.33), Palette.STEEL, Vector3(0, -a, 0))
 

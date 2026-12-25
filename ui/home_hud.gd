@@ -25,6 +25,7 @@ signal dragon_named(called: String)
 signal rider_picked(sid: int)
 signal ship_named(called: String)
 signal giant_named(called: String)
+signal kraken_named(called: String)
 signal animal_unlocked(kind: String)
 signal animal_picked(sid: int, kind: String)
 signal crew_picked(sid: int, on: bool)
@@ -720,6 +721,24 @@ func ask_ship(c: CoreCampaign, fresh := false) -> void:
 	_choice(stack, "That's the one!", done, true)
 
 
+## A kraken of your own has followed you home.
+func ask_kraken(c: CoreCampaign, fresh := false) -> void:
+	var stack := _open_card("Your own kraken!" if fresh else "A new name", "It comes along to every battle and pulls raider boats under, all by itself. What is it called?" if fresh else "")
+	stack.add_child(UiKit.big_picture(_portrait("tame_kraken", maxi(0, Menu.saved_color())), 190))
+	var line := LineEdit.new()
+	line.text = str(c.home.kraken.name)
+	line.max_length = 14
+	line.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.custom_minimum_size.y = 50
+	stack.add_child(line)
+	_choice(stack, "Another idea", func() -> void: line.text = str(c.book.kraken_names.pick_random()))
+	var done := func() -> void:
+		close_card()
+		kraken_named.emit(line.text)
+	line.text_submitted.connect(func(_text: String) -> void: done.call())
+	_choice(stack, "That's the one!", done, true)
+
+
 ## The fox gives you one animal each time you help her.
 func ask_unlock(c: CoreCampaign) -> void:
 	var stack := _open_card("The fox gives you her magic!", "Pick one animal. Meet the fox again to unlock another.")
@@ -819,6 +838,9 @@ func _show_treasures() -> void:
 		lines.append("")
 	if not c.my_giant().is_empty():
 		lines.append("Giant quest: heavy boots, and %s the giant" % c.my_giant().name)
+		lines.append("")
+	if not c.home.kraken.is_empty():
+		lines.append("Kraken quest: %s, who sinks raider boats in every battle" % c.home.kraken.name)
 		lines.append("")
 	if c.quest_done("keep"):
 		lines.append("Old keep: a License to Crenellate, and the Crenellator himself")

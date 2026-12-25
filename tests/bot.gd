@@ -31,6 +31,8 @@ func think() -> void:
 	if not sim.lawn.is_empty():
 		_garden()
 		return
+	if not sim.hunt.is_empty() and not sim.hunt.caged and rng.below(3) == 0:
+		_horn()
 	var ruins: Array = sim.works.filter(func(w: Dictionary) -> bool: return w.state == "ruin")
 	if not ruins.is_empty():
 		sim.apply(id, {"c": "rebuild", "tile": int(ruins[rng.below(ruins.size())].tile)})
@@ -62,6 +64,34 @@ func think() -> void:
 				if sim.buildings[t].spec.family == "house":
 					for dir in 4:
 						sim.apply(id, {"c": "move", "squad": s.id, "tile": sim.island.step_tile(t, dir)})
+
+
+## A foghorn on the shore of the kraken's pool, away from the gap it should go through. Three or four for each pool.
+func _horn() -> void:
+	var n := sim.island.size
+	var pool: Array = sim.hunt.by_pool[int(sim.hunt.pool)]
+	var way: Array = sim.island.pools.gaps[int(sim.hunt.pool)] if int(sim.hunt.pool) < 3 else [sim.island.pools.cage]
+	var here := 0
+	for b: CoreBuilding in sim.buildings.values():
+		here += 1 if b.spec.has("scares") and pool.any(func(t: int) -> bool: return Vector2(t % n - b.tile % n, t / n - b.tile / n).length() < 2.5) else 0
+	if here >= 4:
+		return
+	var best := -1
+	var most := -99.0
+	for i in 60:
+		var t := rng.below(n * n)
+		if sim.why_not_build(t, "foghorn") != "":
+			continue
+		var near := 99.0
+		for p: int in pool:
+			near = minf(near, Vector2(p % n - t % n, p / n - t / n).length())
+		var off := Vector2(int(way[0]) % n - t % n, int(way[0]) / n - t / n).length()
+		var score := off * 0.5 - near * 2.0 + rng.unit() * 2.0
+		if near < 3.0 and score > most:
+			most = score
+			best = t
+	if best >= 0:
+		sim.apply(id, {"c": "build", "kind": "foghorn", "tile": best})
 
 
 ## On the giant's lawn: helpers in the emptiest rows, squads where most zombies are. Slow to notice, like a young player.

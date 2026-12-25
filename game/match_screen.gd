@@ -3,6 +3,7 @@ extends Node
 ## Wires one match together: session <-> world view and HUD. Holds what the player has picked.
 
 signal finished(why: String)
+signal pool_reached(pool: int)  # the atoll: next time it starts from here
 signal left  # the player pressed Leave
 ## A campaign battle is over. Whoever listens fills said with what the player wins, one line each.
 signal trip_over(trip: Dictionary, facts: Dictionary, said: Array[Dictionary])
@@ -94,7 +95,7 @@ func _on_island(d: Dictionary, my_id: int) -> void:
 	hud.setup(my_id, session.hosting)
 	hud.hint("Tap a squad, then tap where it should stand")
 	world.show_island(island, my_id)
-	hud.show_garden(not island.lawn.is_empty())
+	hud.show_garden(not island.lawn.is_empty(), not island.pools.is_empty())
 
 
 func _on_meta(meta: Dictionary) -> void:
@@ -103,6 +104,8 @@ func _on_meta(meta: Dictionary) -> void:
 	hud.show_meta(meta, _selected)
 	if hud.panel.visible:
 		_open_panel(hud.panel.tile)
+	if not meta.get("hunt", {}).is_empty() and _phase == "":
+		hud.hint("Build foghorns by the water. The kraken swims away from the noise")
 	if str(meta.get("captive", "")) == "caged" and _phase == "":  # the cage and the beach are far apart: show both
 		world.rig.distance = maxf(world.rig.distance, 32.0)
 	if _at_sea() != _was_at_sea:
@@ -221,6 +224,29 @@ func _on_events(list: Array) -> void:
 			"fox_caught":
 				hud.banner("Got her!  +%d supplies" % int(e.pay))
 				hud.toast("She giggles, and turns one of your squads into animals for this round", 5.0)
+			"pool":
+				if e.back:
+					hud.banner("It slipped back a pool!")
+					hud.toast("Keep foghorns behind it, so it has nowhere quiet to go", 6.0)
+				else:
+					pool_reached.emit(int(e.pool))
+					hud.banner("On to pool %d of 4!" % (int(e.pool) + 1))
+					hud.toast("If you stop now, you can start from here next time. +%d supplies" % int(GameData.all().rules.pool_supplies), 7.0)
+			"kraken_ready":
+				hud.banner("It's nearly out of here!")
+				hud.toast("But something big is coming to stop you. Beat it, and the kraken swims on", 7.0)
+			"kraken_caged":
+				hud.hint("")
+				hud.banner("It's in the cage!")
+				hud.toast("You throw it some fish. It looks at you... and here comes the Wreck Queen to steal it!", 9.0)
+			"kraken_grab":
+				if e.queen:
+					hud.banner("The kraken pulls her ship under!")
+					hud.toast("It trusts you now. She paddles off in a barrel, shaking her fist", 8.0)
+				elif e.get("holds", false):
+					hud.toast("Your kraken is holding her still!", 3.0)
+				else:
+					hud.toast("Glug! Your kraken took that boat", 2.5)
 			"mended":
 				hud.toast("%s is mended!" % str(GameData.all().buildings[e.kind].name).replace("Mended ", "The ").replace("Great", "The great"), 3.0)
 			"climbed":

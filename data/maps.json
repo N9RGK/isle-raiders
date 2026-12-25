@@ -5,7 +5,7 @@
   "most_houses": 6,
   "houses": 4,
   "villagers": ["spear", "guard", "archer", "catapult"],
-  "looks": {"": "Green island", "burned": "Burned village", "camp": "Hunters' woods", "crags": "Dragon graveyard", "quarry": "Stone quarry", "cove": "Palm cove", "smashed": "Smashed village", "lawn": "Old graveyard", "fairy": "Fairy forest", "harvest": "Harvest valley", "ruins": "Windy hills"},
+  "looks": {"": "Green island", "burned": "Burned village", "camp": "Hunters' woods", "crags": "Dragon graveyard", "quarry": "Stone quarry", "cove": "Palm cove", "smashed": "Smashed village", "lawn": "Old graveyard", "fairy": "Fairy forest", "harvest": "Harvest valley", "ruins": "Windy hills", "atoll": "Ship graveyard"},
   "buildings": ["tower", "arrow_tower", "crossbow_tower", "crossbow_castle", "mage_tower", "crystal_tower", "star_tower", "trebuchet", "great_trebuchet", "comet_trebuchet", "wall", "stone_wall", "gatehouse", "great_gatehouse", "forge"],
   "most_buildings": 40,
   "fair_cost": 36,

@@ -46,6 +46,7 @@ var _groups := {}
 var _flies: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("flying", false))
 var _sizes: Array = GameData.all().units.values().map(func(s: Dictionary) -> float: return float(s.get("size", 1.0)))
 var _afloat: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("afloat", false))
+var _swims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("swims", false))
 var _toad: int = GameData.all().units.keys().find("toad_baron")
 var _my_giant: int = GameData.all().units.keys().find("my_giant")
 var _mother: int = GameData.all().units.keys().find("mother")
@@ -180,6 +181,8 @@ func _process(delta: float) -> void:
 		var z := lerpf(look.at.z, look.goal.y, smooth)
 		if _afloat[look.kind]:
 			look.at = Vector3(x, sin(Time.get_ticks_msec() * 0.0017) * 0.04 - 0.02, z)
+		elif _swims[look.kind]:
+			look.at = Vector3(x, sin(Time.get_ticks_msec() * 0.0014) * 0.07 - 0.12, z)
 		elif _flies[look.kind]:  # high up while circling, low for a swoop
 			look.at = Vector3(x, lerpf(look.at.y, terrain.ground(x, z) + 0.55 if look.down else (2.1 if look.fighting else _height(look.kind)), 1.0 - exp(-delta * 2.6)), z)
 		else:

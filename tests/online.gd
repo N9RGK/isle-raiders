@@ -117,10 +117,50 @@ func _run() -> void:
 	root.add_child(back)
 	back.session.join_online(d, code, "Ben")
 	await _until("back in when the time is up", func() -> bool: return host.session.sim.players.size() == 2)
+	await _quests()
 	await _old_server()
 	await _expedition()
 	print("online test passed")
 	quit()
+
+
+## Every new quest island, seen by a guest.
+func _quests() -> void:
+	var c := CoreCampaign.new(GameData.all())
+	c.start(11)
+	c.home["kraken"] = {"name": "Inky", "grown": 2}
+	for place: String in ["giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "keep:1", "kraken:1"]:
+		var a := _net()
+		var b := _net()
+		await _until("on the relay for " + place, func() -> bool: return a.is_open() and b.is_open())
+		var h := MatchScreen.new()
+		root.add_child(h)
+		var there := [""]
+		h.session.trip = c.trip_setup(place)
+		h.session.perks = c.perks()
+		h.session.room_ready.connect(func(found: String) -> void: there[0] = found)
+		h.session.host_online(a, "Ann")
+		await _until("room open", func() -> bool: return there[0] != "" and h.session.sim != null)
+		var g := MatchScreen.new()
+		root.add_child(g)
+		var heard := {}
+		g.session.events.connect(func(list: Array) -> void:
+			for e: Dictionary in list:
+				heard[e.e] = true)
+		g.session.perks = c.perks()
+		g.session.join_online(b, there[0], "Ben")
+		await _until("the guest sees it", func() -> bool: return g.world.island != null and not g._meta.is_empty() and h.session.sim.players.has(g.session.my_id))
+		var sim := h.session.sim
+		ok_or_quit(JSON.stringify(g.world.island.to_dict()) == JSON.stringify(sim.island.to_dict()), "the very same island")
+		g.session.command({"c": "next_wave"})
+		await _until("raiders come", func() -> bool: return sim.phase == CoreSim.FIGHT and sim.units.any(func(u: CoreUnit) -> bool: return not u.home), 40.0)
+		await create_timer(2.0).timeout
+		if place == "kraken:1":
+			CoreKraken._go_to(sim, 1, false)
+			await _until("the guest sees it swim on", func() -> bool: return heard.has("pool") and int(g._meta.hunt.pool) == 1)
+		g.queue_free()
+		h.queue_free()
+		await create_timer(0.3).timeout
 
 
 ## A home server from before campaigns doesn't say what kind of room it is. A guest used to end up on an empty sea.
@@ -240,10 +280,10 @@ func _expedition() -> void:
 	await _until("the host comes back too", func() -> bool: return ann._screen is MatchScreen and ann._battle == null and ann._screen.session.sim.players.size() == 2 and not ann._screen._meta.is_empty())
 	ann._screen.hud.leave.emit()
 	await _until("and leaves again", func() -> bool: return ann._screen is HomeScreen and ann._battle != null)
-	var bens_trips := int(ben._campaign.home.trips)
+	var bens_gold := int(ben._campaign.home.gold)  # it may have turned into a quest, which is not one of the ten trips
 	ann._battle.sim.phase = CoreSim.WON
 	ann._battle.sim.meta_version += 1
-	await _until("Ben wins it and is paid, everyone is at peace", func() -> bool: return ben._screen.reported() and int(ben._campaign.home.trips) == bens_trips + 1 and ann._party.phase == "home")
+	await _until("Ben wins it and is paid, everyone is at peace", func() -> bool: return ben._screen.reported() and int(ben._campaign.home.gold) > bens_gold and ann._party.phase == "home")
 	ben._screen.hud.sail_home.emit()
 	await _until("home", func() -> bool: return ben._screen is HomeScreen)
 	ann._party.vote("normal")

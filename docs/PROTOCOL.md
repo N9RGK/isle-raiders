@@ -71,4 +71,4 @@ is missing from `meta.players` sends HELLO again. A HELLO from someone already i
 `owner` is the browser's own random id: only the maker's browser may change a map, and the id is never given out. Files are in `maps/`, which git
 ignores because they hold children's names. On the public site none of this exists, and maps travel as `ISLEMAP1-` codes.
 
-`meta` also has `works` (ruins: [{tile, kind, asked}]; a player's `builds` is how many they may still ask for), `burrows` and `doors` ([[tile, tile]]), `lawn` (rows whose boulder has been rolled, "row:side"), and for each squad `animal`, `shifted` and `hp` (a giant's).
+`meta` also has `works` (ruins: [{tile, kind, asked}]; a player's `builds` is how many they may still ask for), `burrows` and `doors` ([[tile, tile]]), `lawn` (rows whose boulder has been rolled, "row:side"), and for each squad `animal`, `shifted` and `hp` (a giant's). On the atoll `hunt` ({pool, fear 0 to 1, caged, boss}; `waves` is 0, since it takes as long as it takes) and the island itself has `pools` ({tiles: [[tile, pool]], gaps, cage}).

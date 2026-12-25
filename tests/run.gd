@@ -61,6 +61,7 @@ func _init() -> void:
 	_test_fox_quest()
 	_test_farm_quest()
 	_test_old_keep()
+	_test_kraken()
 	_test_surprises()
 	_test_siege()
 	_test_cards()
@@ -1749,6 +1750,89 @@ func _test_old_keep() -> void:
 	var next := sim.nav.field_to("house", [sim._some_house()], false)
 	ok(sim.nav.field_to("any", sim.buildings.keys(), false).size() == next.size(), "and raiders still find their way")
 	sim.dispose()
+
+
+func _test_kraken() -> void:
+	for seed_value in range(1, 25):
+		var isle := CoreKraken.make_island(27, seed_value)
+		var land := range(isle.level.size()).filter(func(t: int) -> bool: return isle.level[t] > 0)
+		ok(isle.reachable_from(27 * 13 + 13).size() == land.size() and isle.landings.size() > 40, "atoll %d: every part can be reached, and boats can land" % seed_value)
+		ok(isle.landings.all(func(l: Array) -> bool: return not isle.pools.tiles.any(func(p: Array) -> bool: return int(p[0]) == isle.step_tile(int(l[0]), int(l[1])))), "atoll %d: no boats in the lagoon" % seed_value)
+	var c := _campaign()
+	ok(not c.perks().has("kraken") or c.perks().kraken.is_empty(), "no kraken to begin with")
+	var setup := c.trip_setup("kraken:1")
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, {})
+	var plain := CoreSim.new(GameData.all(), 5)
+	plain.add_player(0, "Ann")
+	plain.players[0].supplies = 50
+	ok(range(plain.island.level.size()).all(func(t: int) -> bool: return plain.apply(0, {"c": "build", "kind": "foghorn", "tile": t}) != ""), "foghorns are only for the atoll")
+	plain.dispose()
+	sim.players[0].supplies = 90
+	var bot := TestBot.new(sim, 0)
+	for i in 8:
+		bot._horn()
+	ok(sim.buildings.values().filter(func(b: CoreBuilding) -> bool: return b.kind == "foghorn").size() == 4, "foghorns by the water")
+	sim.wave = 0
+	sim._start_wave()
+	var ran := false
+	for i in 20 * 240:
+		for s in sim.squads:
+			for m in s.members:
+				m.hp = m.max_hp
+		for b: CoreBuilding in sim.buildings.values():
+			b.hp = b.max_hp
+		sim.boats.clear()
+		sim.kraken.stun = 0.0
+		CoreKraken.step(sim)
+		if int(sim.hunt.pool) == 1:
+			ran = true
+			break
+	ok(ran and sim.take_events().any(func(e: Dictionary) -> bool: return e.e == "pool" and not e.back), "the noise drives it on to the next pool")
+	for t: int in sim.buildings.keys():
+		if sim.buildings[t].kind == "foghorn":
+			sim.buildings.erase(t)
+	for i in 20 * 90:
+		CoreKraken.step(sim)
+		if int(sim.hunt.pool) == 0:
+			break
+	ok(int(sim.hunt.pool) == 0, "with every horn smashed it slips back")
+	sim.hunt.pool = 1
+	sim.hunt.boss = "old_pincher"
+	ok(CoreKraken.next_wave(sim).any(func(g: Dictionary) -> bool: return g.kind == "old_pincher"), "a boss in the way")
+	CoreKraken.end_wave(sim)
+	ok(int(sim.hunt.pool) == 2, "and once he is beaten it swims on")
+	CoreKraken._go_to(sim, 4, false)
+	ok(sim.hunt.caged and CoreKraken.next_wave(sim).any(func(g: Dictionary) -> bool: return g.kind == "wreck_queen"), "in the cage, here comes the Queen")
+	var queen := sim._add_unit("wreck_queen", 2.0, 2.0)
+	CoreKraken.step(sim)
+	ok(not queen.dead, "she is strong")
+	queen.hp = queen.max_hp * 0.2
+	CoreKraken.step(sim)
+	ok(queen.dead, "the kraken pulls her under")
+	sim.dispose()
+	c.reached_pool(2)
+	ok(int(c.trip_setup("kraken:1").kraken.pool) == 2, "next time it starts from there")
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and int(again.home.pool) == 2, "even tomorrow")
+	c.finish(c.trip_setup("kraken:1").trip, {"won": true})
+	c.name_kraken("  Squiggles ")
+	ok(c.quest_done("kraken") and c.home.kraken.name == "Squiggles" and c.perks().kraken.name == "Squiggles", "a kraken of your own")
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.home.kraken.name == "Squiggles", "is saved")
+	var trip := c.trip_setup("normal")
+	var fight := CoreSim.new(GameData.all(), int(trip.seed), trip)
+	fight.add_player(0, "Ann", -1, {"kraken": {"name": "Squiggles", "grown": 4}})
+	var took := 0
+	for w in 6:
+		fight._start_wave()
+		fight.phase = CoreSim.FIGHT
+		for i in 20 * 40:
+			for b: CoreBuilding in fight.buildings.values():
+				b.hp = b.max_hp
+			fight.step()
+			took += fight.take_events().filter(func(e: Dictionary) -> bool: return e.e == "kraken_grab").size()
+	ok(took >= 2 and took <= 14, "it takes a boat now and then, by itself (%d)" % took)
+	fight.dispose()
 
 
 func _test_surprises() -> void:

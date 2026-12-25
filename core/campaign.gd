@@ -27,7 +27,7 @@ func begun() -> bool:
 ## A fresh island, with whatever your keepsakes give you.
 func start(seed_value: int) -> void:
 	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0, "dares": 0,
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "egg": false, "dragon": {}, "ship": {}}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "kraken": {}, "pool": 0, "egg": false, "dragon": {}, "ship": {}}
 	home.slopes = _fresh_slopes(home)
 	for kind: String in book.start_units:
 		home.units[kind] = 1
@@ -43,6 +43,9 @@ func start(seed_value: int) -> void:
 				home.quest.farm = book.quests.farm.islands.size()
 				home.farm_size = mini(3, int(home.farm_size) + 1)
 				_gift("farm")
+			"kraken_whistle":
+				home.quest.kraken = book.quests.kraken.islands.size()
+				_kraken_joins()
 			"golden_trowel": home.quest.keep = book.quests.keep.islands.size()
 			"lucky_heart": home.hearts += 1
 			"treasure_chest": home.gold += int(book.chest_gold)
@@ -123,6 +126,24 @@ func set_animal(sid: int, kind: String) -> String:
 		return "you haven't unlocked that one"
 	s.animal = kind
 	return ""
+
+
+func _kraken_joins() -> void:
+	if home.kraken.is_empty():
+		home.kraken = {"name": book.kraken_names[_roll(61) % book.kraken_names.size()], "grown": 0}
+
+
+func name_kraken(called: String) -> void:
+	if not home.kraken.is_empty() and called.strip_edges() != "":
+		home.kraken.name = called.strip_edges().left(14)
+
+
+## The atoll is a long battle: whoever is there when the kraken reaches a new pool can start from that pool next time.
+func reached_pool(pool: int) -> void:
+	if not quest_done("kraken"):
+		home.pool = clampi(maxi(int(home.pool), pool), 0, 3)
+		if not "kraken" in home.met:
+			home.met.append("kraken")
 
 
 func _giant_joins() -> void:
@@ -436,6 +457,9 @@ func _come_home(fought: Array, for_fun := false) -> Array[Dictionary]:
 			s.rest = int(book.rest_trips.healer if has_healer() else book.rest_trips.alone)
 			s.aboard = false
 			said.append({"icon": "healer", "text": "%s is hurt and rests for %d trip%s" % [s.name, s.rest, "" if s.rest == 1 else "s"]})
+	if not home.kraken.is_empty() and not for_fun and int(home.kraken.grown) < 4:
+		home.kraken.grown = int(home.kraken.grown) + 1
+		said.append({"icon": "wild_kraken", "text": "%s grew bigger!" % home.kraken.name})
 	fill_boat()
 	return said
 
@@ -725,6 +749,8 @@ func perks() -> Dictionary:
 		if not s.kind in kinds and kinds.size() < 2 and not data.units[s.kind].get("special", false):
 			kinds.append(s.kind)
 	var out := {"squads": aboard, "picks": kinds, "supplies": 0, "soldiers": 0, "sky": int(home.quest.dragon) >= 1, "cloaks": int(home.quest.dragon) >= 2, "boots": int(home.quest.giant) >= 1, "paw": int(home.quest.fox) >= 1, "lantern": int(home.quest.fox) >= 2, "siege": knows_siege(), "ship": home.ship.duplicate()}
+	if not home.kraken.is_empty():
+		out.kraken = home.kraken.duplicate()
 	if level_of("mine") > 0:
 		out.supplies = int(book.main.mine[level_of("mine") - 1].supplies)
 	if level_of("farm") > 0:
@@ -826,9 +852,11 @@ func quest_setup(quest: String, stage: int) -> Dictionary:
 	var isle: Dictionary = book.quests[quest].islands[clampi(stage, 1, book.quests[quest].islands.size()) - 1]
 	var out := {"seed": _roll(31 + stage) % 900000 + 1, "waves": isle.waves, "scale": isle.scale, "fierce": isle.get("fierce", 1.0), "bosses": isle.bosses, "boss_power": isle.boss_power, "visits": isle.get("visits", {}), "look": isle.look,
 		"trip": {"kind": "quest", "quest": quest, "stage": stage, "island": isle.island, "title": isle.title, "story": isle.story, "danger": "normal", "last": false}}
-	for more: String in ["homes", "supplies", "siege", "extras", "captive", "lawn", "giant", "volleys", "fox", "doors", "brambles", "oldkeep"]:
+	for more: String in ["homes", "supplies", "siege", "extras", "captive", "lawn", "giant", "volleys", "fox", "doors", "brambles", "oldkeep", "size", "kraken", "villagers"]:
 		if isle.has(more):
 			out[more] = isle[more]
+	if quest == "kraken":
+		out.kraken = {"pool": int(home.pool) if not quest_done("kraken") else 0}
 	return out
 
 
@@ -984,6 +1012,11 @@ func _finish_quest(quest: String, stage: int, won: bool, said: Array[Dictionary]
 						b.kind = "farm%d" % maxi(size, level_of("farm"))
 				home.farm_was = 0
 				said.append({"icon": "farm%d" % size, "text": "A farm family comes home with you! Their farm is on your island, and your squads are bigger"})
+			"kraken":
+				_kraken_joins()
+				home.pool = 0
+				home["kraken_new"] = true
+				said.append({"icon": "wild_kraken", "text": "The kraken likes you! It comes along to every battle and pulls raider boats under"})
 			"keep":
 				home["keep_new"] = true
 				said.append({"icon": "crenellator", "text": "A License to Crenellate! The Crenellator can make a castle of your keep"})
@@ -1026,7 +1059,7 @@ func _make_offer() -> Array:
 			pile[i] = pile[j]
 			pile[j] = swap
 	var all: Array = fresh + again
-	for id: String in ["golden_trowel", "fox_bell", "giant_flower", "ship_wheel", "siege_plans", "dragon_egg"]:  # the hardest ones to earn are always on offer
+	for id: String in ["kraken_whistle", "golden_trowel", "fox_bell", "giant_flower", "ship_wheel", "siege_plans", "dragon_egg"]:  # the hardest ones to earn are always on offer
 		if id in all:
 			all.erase(id)
 			all.push_front(id)
@@ -1073,7 +1106,7 @@ func from_dict(d: Dictionary) -> bool:
 		return false
 	var fresh := {"version": int(book.save_version), "seed": _number(h.seed, 1), "trips": clampi(_number(h.get("trips"), 0), 0, int(book.trips)),
 		"gold": maxi(0, _number(h.get("gold"), 0)), "hearts": maxi(0, _number(h.get("hearts"), 0)), "hearts_won": maxi(0, _number(h.get("hearts_won"), 0)), "dares": clampi(_number(h.get("dares"), 0), 0, 99999),
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "egg": h.get("egg") == true, "dragon": {}, "ship": {}}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "kraken": {}, "pool": 0, "egg": h.get("egg") == true, "dragon": {}, "ship": {}}
 	if h.get("quest") is Dictionary:
 		for q: String in fresh.quest:
 			fresh.quest[q] = clampi(_number(h.quest.get(q), 0), 0, book.quests[q].islands.size())
@@ -1086,6 +1119,10 @@ func from_dict(d: Dictionary) -> bool:
 		fresh.quest.farm = book.quests.farm.islands.size()
 	fresh.farm_size = clampi(_number(h.get("farm_size"), 0), mini(seeds, 3), 3) if int(fresh.quest.farm) > 0 else 0
 	fresh.farm_was = clampi(_number(h.get("farm_was"), 0), 0, 3) if int(fresh.quest.farm) == 0 else 0
+	if int(fresh.quest.kraken) > 0:
+		var k: Dictionary = h.kraken if h.get("kraken") is Dictionary else {}
+		fresh.kraken = {"name": str(k.get("name", "Inky")).left(14), "grown": clampi(_number(k.get("grown"), 0), 0, 4)}
+	fresh.pool = clampi(_number(h.get("pool"), 0), 0, 3)
 	fresh.dry = clampi(_number(h.get("dry"), 0), 0, 99)
 	if h.get("met") is Array:
 		fresh.met = h.met.filter(func(q: Variant) -> bool: return book.quests.has(q))

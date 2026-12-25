@@ -291,6 +291,20 @@ round 5, the Raider Warlord in round 10.
   The mine and the farm get a fourth level with it. The stone keep stays open to everyone, and nobody loses a castle they have (Dan). Until then the hall shows no next level.
 - Keepsake: the golden trowel. This replaces the broken fortress island; super walls could come from him later.
 
+## Kraken quest (built in 0.19; Dan, 2026-12-24)
+
+One giant island made by `core/kraken.gd`: a ship graveyard atoll, a ring of land round a lagoon of four pools with a gap between each. Only on scary trips. A wild young kraken swims in the lagoon.
+**Herd it into the cage in the last pool with foghorns** (3 supplies each, only on this island): it swims to the quietest water it can reach, so put them behind it and leave the way ahead quiet.
+
+- **It goes by pools, not by rounds** (Dan). Raiders keep coming, three kinds of round for each pool, until the kraken has had enough of a pool. Its bar shows how close it is. Good places are three to
+  five times faster than bad ones, but any horn helps, so nobody gets stuck. Old Pincher guards the second gap and the Chain Captain the third. With every horn smashed it slips back a pool.
+- Every new pool is saved (`home.pool`): lose or leave, and next time you start there. About 17 rounds in all, 10 to 20 minutes.
+- Noise on every side makes it panic and smash a horn. It splashes squads that stand by the water; they fall over and get up again.
+- **The Wreckers:** wreckers, divers (come up on any beach, only bubbles give them away), chain hookers (pull a soldier out of line), crab riders, horn breakers (go for the foghorns).
+- Once it is caged, the Wreck Queen comes to steal it, in a ship made of a hundred wrecks. When she is down to a third, the kraken pulls her under by itself: now it trusts you.
+- **The prize** (Dan): a kraken of your own, with a name. It never takes a place on the boat and takes no orders: in every battle it pulls a raider boat under now and then (every other round; every round once it has
+  grown twice; sometimes two when it is full grown), and holds a boss's ship still for a moment. It lives in the water by your boat at home. Keepsake: the kraken whistle.
+
 ## Siege quest (built in 0.13)
 
 One island, ten rounds, open from the third trip on. An old quarry: raiders want the engineer's machines. **Keep her workshop standing.** A trebuchet already stands there and everyone

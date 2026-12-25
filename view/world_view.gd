@@ -22,6 +22,7 @@ var _house_flags := {}
 var _gifts: Array[Node] = []
 var _holes := {}  # "tile kind" -> a burrow or a magic door
 var _my_boat: Node3D
+var _my_kraken: MeshInstance3D
 var _big_bars := {}
 var _chosen: MeshInstance3D
 var _reach: MeshInstance3D
@@ -208,6 +209,8 @@ func _show_holes() -> void:
 	for pair: Array in meta.get("doors", []):
 		for t: Variant in pair:
 			there["%d magic_door" % int(t)] = true
+	if not island.pools.is_empty():
+		there["%d kraken_cage" % int(island.pools.cage)] = true
 	for w: Dictionary in meta.get("works", []):
 		there["%d keep_ruin" % int(w.tile)] = true
 	for key: String in _holes.keys():
@@ -222,9 +225,54 @@ func _show_holes() -> void:
 			node.mesh = Models.get_mesh(key.get_slice(" ", 1))
 			node.material_override = MeshKit.matte()
 			node.position = terrain.tile_top(t)
+			if key.ends_with("kraken_cage"):
+				node.position.y = -0.1
 			node.rotation.y = t * 0.9
 			add_child(node)
 			_holes[key] = node
+
+
+## A tentacle shoots up out of the water, bends over, and goes back down.
+func reach_up(at: Vector3, big: float) -> void:
+	for i in 3 if big > 1.1 else 1:
+		var a := i * TAU / 3 + randf()
+		var arm := MeshInstance3D.new()
+		arm.mesh = Models.get_mesh("tentacle")
+		arm.material_override = MeshKit.matte()
+		arm.scale = Vector3.ONE * big
+		arm.position = at + Vector3(cos(a), 0, sin(a)) * (0.7 * big if big > 1.1 else 0.0) - Vector3(0, 2.2 * big, 0)
+		arm.rotation.y = -a + PI
+		add_child(arm)
+		var t := create_tween()
+		t.tween_property(arm, "position:y", at.y, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(arm, "rotation:z", -0.6, 0.35)
+		t.tween_property(arm, "position:y", at.y - 2.4 * big, 0.6).set_ease(Tween.EASE_IN)
+		t.tween_callback(arm.queue_free)
+	effects.puff(Vector3(at.x, maxf(0.1, at.y), at.z), Palette.FOAM, 20, 0.26)
+	rig.shake(0.14)
+
+
+## At home, in the water beside the boat.
+func show_my_kraken(berth: Array, color: int, grown: int) -> void:
+	if _my_kraken != null:
+		_my_kraken.queue_free()
+		_my_kraken = null
+	if grown < 0 or berth.is_empty():
+		return
+	_my_kraken = MeshInstance3D.new()
+	_my_kraken.mesh = Models.get_mesh("tame_kraken")
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://view/units.gdshader")
+	paint.set_shader_parameter("tint", Palette.player(color))
+	_my_kraken.material_override = paint
+	var out := Vector3(CoreIsland.DX[berth[1]], 0, CoreIsland.DY[berth[1]])
+	var side := Vector3(-out.z, 0, out.x)
+	if side.x + side.z > 0:
+		side = -side  # behind the boat, not under the buttons
+	_my_kraken.position = Vector3(island.center_x(berth[0]), -0.12, island.center_y(berth[0])) + out * 3.1 + side * 3.0
+	_my_kraken.rotation.y = atan2(out.z, -out.x)
+	_my_kraken.scale = Vector3.ONE * (0.5 + grown * 0.13)
+	add_child(_my_kraken)
 
 
 func show_snapshot(state: Dictionary) -> void:
@@ -300,6 +348,17 @@ func show_events(list: Array) -> void:
 			"bump":
 				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.15, e.y), Palette.CHALK, 10, 0.14)
 				rig.shake(0.06)
+			"kraken_grab":
+				reach_up(Vector3(e.x, -0.2, e.y), 2.2 if e.get("queen", false) else 1.25)
+			"slam":
+				reach_up(Vector3(e.x, terrain.ground(e.x, e.y) - 0.5, e.y), 1.0)
+				rig.shake(0.12)
+			"bubbles":
+				for i in 5:
+					get_tree().create_timer(i * 0.15).timeout.connect(func() -> void: effects.puff(Vector3(e.x, 0.1, e.y), Palette.FOAM, 5, 0.12))
+			"pool", "kraken_caged":
+				effects.puff(Vector3(e.x, 0.3, e.y), Palette.FOAM, 26, 0.3)
+				rig.shake(0.2)
 			"mended":
 				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.4, 0), Palette.GOLD, 24, 0.25)
 				effects.words(terrain.tile_top(int(e.tile)) + Vector3(0, 0.8, 0), "Good as new!")

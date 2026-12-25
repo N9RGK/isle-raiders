@@ -120,6 +120,10 @@ func _ready() -> void:
 	hud.animal_picked.connect(func(sid: int, kind: String) -> void:
 		campaign.set_animal(sid, kind)
 		_done("tap"))
+	hud.kraken_named.connect(func(called: String) -> void:
+		campaign.name_kraken(called)
+		_done("horn")
+		hud.banner("Welcome, %s!" % campaign.home.kraken.name))
 	hud.giant_named.connect(func(called: String) -> void:
 		campaign.name_giant(called)
 		_done("horn")
@@ -182,6 +186,10 @@ func _arrive() -> void:
 		changed.emit()
 		hud.banner("%s!" % GameData.all().buildings[campaign.home.buildings[0].kind].name)
 		world.effects.fireworks(world.terrain.tile_top(int(campaign.home.buildings[0].tile)), 6)
+	elif campaign.home.get("kraken_new", false):
+		campaign.home.erase("kraken_new")
+		changed.emit()
+		hud.ask_kraken(campaign, true)
 	elif campaign.home.get("giant_new", false):
 		campaign.home.erase("giant_new")
 		changed.emit()
@@ -212,6 +220,7 @@ func _refresh() -> void:
 	_sim.add_player(0, Menu.player_name(), Menu.saved_color(), campaign.perks())
 	var berth := campaign.muster(_sim, _posts)
 	world.show_my_boat(berth, maxi(0, Menu.saved_color()), campaign.home.egg, campaign.has_ship())
+	world.show_my_kraken(berth, maxi(0, Menu.saved_color()), int(campaign.home.kraken.grown) if not campaign.home.kraken.is_empty() else -1)
 	world.show_meta(_sim.meta())
 	world.show_gifts(campaign.home.buildings)
 	world.show_snapshot(CoreCodec.unpack(CoreCodec.pack(_sim)))
