@@ -27,7 +27,7 @@ func begun() -> bool:
 ## A fresh island, with whatever your keepsakes give you.
 func start(seed_value: int) -> void:
 	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0, "dares": 0,
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "kraken": {}, "pool": 0, "egg": false, "dragon": {}, "ship": {}}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "kraken": {}, "pool": 0, "egg": false, "dragon": {}, "ship": {}, "knows": []}
 	home.slopes = _fresh_slopes(home)
 	for kind: String in book.start_units:
 		home.units[kind] = 1
@@ -46,6 +46,13 @@ func start(seed_value: int) -> void:
 			"kraken_whistle":
 				home.quest.kraken = book.quests.kraken.islands.size()
 				_kraken_joins()
+			"mage_hat":
+				home.quest.mage = book.quests.mage.islands.size()
+				_learn("mage")
+				_learn_from("mage")
+			"shepherd_bell":
+				home.quest.sheep = book.quests.sheep.islands.size()
+				_gift("fold")
 			"golden_trowel": home.quest.keep = book.quests.keep.islands.size()
 			"lucky_heart": home.hearts += 1
 			"treasure_chest": home.gold += int(book.chest_gold)
@@ -74,6 +81,38 @@ func _no_quests() -> Dictionary:
 
 func quest_done(q: String) -> bool:
 	return int(home.quest[q]) >= book.quests[q].islands.size()
+
+
+# ---------------------------------------------------------------- learning to build, step by step
+
+## A new island starts with little: rock and arrow towers, wooden walls and a forge. Every trip you win teaches you the next thing on the list
+## (book.learn), and a quest may teach more (book.learn_from). Then you can build it at home and on every trip.
+func knows(kind: String) -> bool:
+	return not data.buildings.has(kind) or not data.buildings[kind].has("learn") or kind in home.knows
+
+
+## Everything there is to learn: what a home from before all this knows already.
+func all_there_is() -> Array:
+	return data.buildings.keys().filter(func(k: String) -> bool: return data.buildings[k].has("learn"))
+
+
+## What the next trip will teach, or "".
+func next_to_learn() -> String:
+	for kind: String in book.learn:
+		if not kind in home.knows:
+			return kind
+	return ""
+
+
+func _learn_from(quest: String) -> void:
+	for kind: String in book.learn_from[quest]:
+		if not kind in home.knows:
+			home.knows.append(kind)
+
+
+## In a few words, what opens this.
+func how_to_learn(kind: String) -> String:
+	return "Save the mage college on a trip" if str(data.buildings[kind].learn) == "mage" else "Win a trip" + ("" if kind == next_to_learn() else ", and then another")
 
 
 ## A squad of one, who takes a place on the boat like any other. {} while there is none.
@@ -546,10 +585,11 @@ func shop() -> Dictionary:
 	if knows_siege() and not has_workshop():
 		out.siege_workshop = 0
 	for main: String in book.main:
-		if main != "keep" and level_of(main) == 0 and (main != "farm" or quest_done("farm")):
+		if main != "keep" and level_of(main) == 0 and (main != "farm" or quest_done("farm")) and (main != "fold" or quest_done("sheep")):
 			out[main + "1"] = int(book.main[main][0].gold)
 	for kind: String in book.everyday:
-		out[kind] = int(book.everyday[kind])
+		if knows(kind):
+			out[kind] = int(book.everyday[kind])
 	out.slope = int(book.slope_gold)
 	return out
 
@@ -601,9 +641,19 @@ func upgrades_at(tile: int) -> Array:
 		var legendary: bool = spec.get("legendary", false)
 		if spec.get("needs", "") == "siege" and not knows_siege():
 			continue  # a secret until you have met the engineer
+		if not knows(kind):
+			continue  # see locked_at
 		if not legendary or int(home.hearts) > 0:
 			out.append({"kind": kind, "gold": int(spec.cost) * int(book.gold_per_supply), "hearts": 1 if legendary else 0})
 	return out
+
+
+## What the building here could become once you have learned how: [kind].
+func locked_at(tile: int) -> Array:
+	var b := at(tile)
+	if b.is_empty() or main_of(b.kind) != "":
+		return []
+	return data.buildings[b.kind].upgrades.filter(func(k: String) -> bool: return not knows(k))
 
 
 ## A tower or wall. Main buildings go through upgrade().
@@ -748,7 +798,7 @@ func perks() -> Dictionary:
 	for s: Dictionary in aboard + [{"kind": "guard"}, {"kind": "archer"}]:
 		if not s.kind in kinds and kinds.size() < 2 and not data.units[s.kind].get("special", false):
 			kinds.append(s.kind)
-	var out := {"squads": aboard, "picks": kinds, "supplies": 0, "soldiers": 0, "sky": int(home.quest.dragon) >= 1, "cloaks": int(home.quest.dragon) >= 2, "boots": int(home.quest.giant) >= 1, "paw": int(home.quest.fox) >= 1, "lantern": int(home.quest.fox) >= 2, "siege": knows_siege(), "ship": home.ship.duplicate()}
+	var out := {"squads": aboard, "picks": kinds, "supplies": 0, "soldiers": 0, "sky": int(home.quest.dragon) >= 1, "cloaks": int(home.quest.dragon) >= 2, "boots": int(home.quest.giant) >= 1, "paw": int(home.quest.fox) >= 1, "lantern": int(home.quest.fox) >= 2, "siege": knows_siege(), "ship": home.ship.duplicate(), "fold": level_of("fold"), "knows": home.knows.duplicate()}
 	if not home.kraken.is_empty():
 		out.kraken = home.kraken.duplicate()
 	if level_of("mine") > 0:
@@ -852,7 +902,7 @@ func quest_setup(quest: String, stage: int) -> Dictionary:
 	var isle: Dictionary = book.quests[quest].islands[clampi(stage, 1, book.quests[quest].islands.size()) - 1]
 	var out := {"seed": _roll(31 + stage) % 900000 + 1, "waves": isle.waves, "scale": isle.scale, "fierce": isle.get("fierce", 1.0), "bosses": isle.bosses, "boss_power": isle.boss_power, "visits": isle.get("visits", {}), "look": isle.look,
 		"trip": {"kind": "quest", "quest": quest, "stage": stage, "island": isle.island, "title": isle.title, "story": isle.story, "danger": "normal", "last": false}}
-	for more: String in ["homes", "supplies", "siege", "extras", "captive", "lawn", "giant", "volleys", "fox", "doors", "brambles", "oldkeep", "size", "kraken", "villagers"]:
+	for more: String in ["homes", "supplies", "siege", "extras", "captive", "lawn", "giant", "volleys", "fox", "doors", "brambles", "oldkeep", "size", "kraken", "villagers", "flock"]:
 		if isle.has(more):
 			out[more] = isle[more]
 	if quest == "kraken":
@@ -944,6 +994,10 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 				var people := str(data.units[unit].name).to_lower()
 				said.append({"icon": unit, "text": ("A new squad! %s and the %s join you" % [fresh.name, people] if not fresh.is_empty() else "The %s have no room to stay, so they leave you gold" % people) if known
 					else "You learned to lead %s!%s" % [people, " %s joins you" % fresh.name if not fresh.is_empty() else ""]})
+			var step := next_to_learn()
+			if step != "":
+				home.knows.append(step)
+				said.append({"icon": step, "text": "You learned to build the %s!" % str(data.buildings[step].name).to_lower()})
 		else:
 			home.gold += int(book.gold.lost)
 		if last and last_trip_next():
@@ -996,6 +1050,17 @@ func _finish_quest(quest: String, stage: int, won: bool, said: Array[Dictionary]
 				fill_boat()
 				home["giant_new"] = true
 				said.append({"icon": "my_giant", "text": "A giant wants to come home with you! He is a unit of his very own"})
+			"mage":
+				_learn_from("mage")
+				var fresh := _learn("mage")
+				home["mage_new"] = true
+				said.append({"icon": "mage", "text": "Mages!%s Their fire burns a whole crowd" % (" %s joins you with a squad." % fresh.name if not fresh.is_empty() else " You can lead them now.")})
+				said.append({"icon": "mage_tower", "text": "Now you can build mage towers and crystal towers"})
+			"sheep":
+				if level_of("fold") == 0:
+					_gift("fold")
+				home["sheep_new"] = true
+				said.append({"icon": "fold1", "text": "A sheep farm of your own! In every battle it sends out exploding sheep, all by itself"})
 			"paw": said.append({"icon": "pic_boots", "text": "Lucky paw! Your squads run a little faster"})
 			"lantern": said.append({"icon": "pic_fire", "text": "A fox lantern! It dazzles raiders, so their boats take longer to land"})
 			"fox":
@@ -1059,7 +1124,7 @@ func _make_offer() -> Array:
 			pile[i] = pile[j]
 			pile[j] = swap
 	var all: Array = fresh + again
-	for id: String in ["kraken_whistle", "golden_trowel", "fox_bell", "giant_flower", "ship_wheel", "siege_plans", "dragon_egg"]:  # the hardest ones to earn are always on offer
+	for id: String in ["shepherd_bell", "mage_hat", "kraken_whistle", "golden_trowel", "fox_bell", "giant_flower", "ship_wheel", "siege_plans", "dragon_egg"]:  # the hardest ones to earn are always on offer
 		if id in all:
 			all.erase(id)
 			all.push_front(id)
@@ -1106,7 +1171,9 @@ func from_dict(d: Dictionary) -> bool:
 		return false
 	var fresh := {"version": int(book.save_version), "seed": _number(h.seed, 1), "trips": clampi(_number(h.get("trips"), 0), 0, int(book.trips)),
 		"gold": maxi(0, _number(h.get("gold"), 0)), "hearts": maxi(0, _number(h.get("hearts"), 0)), "hearts_won": maxi(0, _number(h.get("hearts_won"), 0)), "dares": clampi(_number(h.get("dares"), 0), 0, 99999),
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "kraken": {}, "pool": 0, "egg": h.get("egg") == true, "dragon": {}, "ship": {}}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "kraken": {}, "pool": 0, "egg": h.get("egg") == true, "dragon": {}, "ship": {}, "knows": all_there_is()}
+	if h.get("knows") is Array:  # without it the home is from before 0.20, and keeps everything it could build
+		fresh.knows = all_there_is().filter(func(k: String) -> bool: return k in h.knows)
 	if h.get("quest") is Dictionary:
 		for q: String in fresh.quest:
 			fresh.quest[q] = clampi(_number(h.quest.get(q), 0), 0, book.quests[q].islands.size())

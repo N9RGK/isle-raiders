@@ -272,6 +272,33 @@ while brambles stand).
 - **One animal for each win** (Dan). She keeps turning up (`again` in the quest) until you have them all. More can be added to `animals` in `data/campaign.json`.
 - On the way: lucky paw (squads 12% faster), fox lantern (boats take 25% longer). Keepsake: the fox's bell.
 
+## Learning to build, step by step (built in 0.20; Dan, 2026-12-24)
+
+- A **new** island starts with rock and arrow towers, wooden walls and a forge. Each ordinary trip you win teaches the next thing in `learn` (`data/campaign.json`): gatehouse, archer wall, crossbow
+  tower, great gatehouse. Quests teach the rest (`learn_from`: the college teaches mage and crystal towers; the engineer still brings trebuchets).
+- What you learn is yours at home and on every trip. **In battle the team shares it:** one friend who knows is enough for everybody. Quick games have everything.
+- **A home from before 0.20 keeps everything it could build** (Dan). A saved home without `knows` counts as knowing it all.
+- At home one grey card shows the next thing a won trip will teach. A tower's panel shows what is still locked and what opens it. Legendary things stay a secret.
+- To put a new building behind this, give it `learn` in `data/buildings.json` and add it to one of the two lists.
+
+## Mage college quest (built in 0.20)
+
+One island, ten rounds, from the third trip on (`college`). The great crystal cracked and every spell got loose. A squad of mages fights beside you while the others mend it; it grows after rounds 3, 6
+and 9, and shoots by itself, harder each time.
+
+- **Loose spells:** spellbooks that fly about and spit sparks, empty armor (arrows bounce off, mage fire doesn't), golems that fall apart into three pebbles, and **hushers: no tower near one shoots**, so a
+  squad has to go and deal with it. The Great Golem (falls apart into two golems) in round 5, the Great Hush in round 10.
+- **The prize:** mages, a new kind of squad whose fire burns a crowd; mage towers and crystal towers. Keepsake: the mage's hat.
+
+## Sheep quest (built in 0.20)
+
+One island, ten rounds, from the second trip on (`pasture`, `core/flock.gd`). The shepherd's flock **moves to a new meadow every round**, marked with a flag, so squads matter more than towers.
+
+- Rustlers carry sheep to the boats; beat one and the sheep hops down. Every round a lamb is born for each player, and more friends means a bigger flock. Fewer than four sheep left, or the barn down, and it is lost.
+- Now and then a rustler picks a grumpy sheep, which blows him up and trots back. Some sheep off the boats are wolves in disguise, and nobody sees through it until they are close.
+- The Shear Terror in round 5. The Big Bad Wolf in round 10 huffs and puffs: step out of the circle or fall over.
+- **The prize:** a sheep farm at home that sends an exploding sheep into every battle by itself, every 15, 11 or 7 seconds. Keepsake: the shepherd's bell.
+
 ## Farm quest (built in 0.18; Dan, 2026-12-24)
 
 One island, eight rounds (`harvest`). Three fields that grow after rounds 2, 4 and 7. A field is a nest whose eggs are crops (`eggs`, `replant`: two supplies a crop). Raccoons carry crops to

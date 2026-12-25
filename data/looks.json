@@ -34,5 +34,11 @@
        "beach": {"rock": 0.2}, "inland": {"tree": 0.14, "stone_blocks": 0.14, "bush": 0.18, "rock": 0.1}, "tall": {}, "around": {"sea_rock": 5}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
   "atoll": {"grass": ["8fb068", "a8c078", "c0cf84"], "sand": "fbe6ba", "wet": "e2ca9c", "cliff": "efe2cc", "cliff_low": "b8a08c", "path": "e2cc9e", "sea": "2fa8a8", "deep": "1f6a80", "foam": "fffaf0", "sky": "bcd0d0",
        "shade": "a8aada", "shade_power": 0.44, "sun": "fff4dc", "sun_power": 0.74,
-       "beach": {"palm": 0.12, "barrel": 0.08, "wreck_plank": 0.12, "rock": 0.06}, "inland": {"palm": 0.22, "bush": 0.18, "wreck_plank": 0.08, "barrel": 0.06}, "tall": {"mast": 7, "anchor": 4}, "around": {"wreck": 8, "sea_rock": 7}, "spikes": 0.0, "cracks": 0.0, "drift": ""}
+       "beach": {"palm": 0.12, "barrel": 0.08, "wreck_plank": 0.12, "rock": 0.06}, "inland": {"palm": 0.22, "bush": 0.18, "wreck_plank": 0.08, "barrel": 0.06}, "tall": {"mast": 7, "anchor": 4}, "around": {"wreck": 8, "sea_rock": 7}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
+  "college": {"grass": ["6f8fa0", "82a4ac", "9cbab8"], "sand": "dcd0dc", "wet": "b8a8bc", "cliff": "ece4f0", "cliff_low": "9484b0", "path": "c2b4cc", "sea": "3a5f98", "deep": "2b477c", "foam": "f2ecfa", "sky": "b4a4d0",
+       "shade": "a894dc", "shade_power": 0.5, "sun": "ffeadc", "sun_power": 0.64,
+       "beach": {"rock": 0.12, "crystal_bits": 0.12}, "inland": {"book_pile": 0.14, "crystal_bits": 0.14, "pine": 0.16, "arch": 0.06, "bush": 0.08}, "tall": {"tall_crystal": 4}, "around": {"sea_rock": 4}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
+  "pasture": {"grass": ["7fb35c", "96c468", "b2d47e"], "sand": "f0dcae", "wet": "d2be92", "cliff": "f6ecd8", "cliff_low": "bfa68c", "path": "dcc690", "sea": "3c94b0", "deep": "2d7290", "foam": "fdf8ee", "sky": "bcd8e4",
+       "shade": "a8b0dc", "shade_power": 0.4, "sun": "fff6da", "sun_power": 0.78,
+       "beach": {"rock": 0.14}, "inland": {"daisies": 0.3, "farm_fence": 0.12, "wool_pile": 0.07, "tree": 0.12, "bush": 0.1}, "tall": {}, "around": {"sea_rock": 4}, "spikes": 0.0, "cracks": 0.0, "drift": ""}
 }

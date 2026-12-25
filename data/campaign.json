@@ -13,9 +13,12 @@
   "main": {
     "keep": [{}, {"gold": 40, "hearts": 1}, {"gold": 80, "hearts": 2}, {"gold": 130, "hearts": 3}],
     "mine": [{"gold": 20, "supplies": 3}, {"gold": 35, "hearts": 1, "supplies": 6}, {"gold": 60, "hearts": 1, "supplies": 10}, {"gold": 100, "hearts": 2, "supplies": 14}],
+    "fold": [{"gold": 20}, {"gold": 35, "hearts": 1}, {"gold": 60, "hearts": 1}],
     "farm": [{"gold": 20, "soldiers": 1}, {"gold": 35, "hearts": 1, "soldiers": 2}, {"gold": 60, "hearts": 1, "soldiers": 3}, {"gold": 100, "hearts": 2, "soldiers": 4}]
   },
-  "everyday": {"cottage": 10, "tower": 8, "wall": 3, "gatehouse": 6, "healer": 20},
+  "everyday": {"cottage": 10, "tower": 8, "wall": 3, "gatehouse": 6, "forge": 10, "healer": 20},
+  "learn": ["gatehouse", "stone_wall", "crossbow_tower", "great_gatehouse"],
+  "learn_from": {"mage": ["mage_tower", "crystal_tower"]},
   "start_squads": ["guard", "archer", "guard"],
   "boat_size": 2,
   "ship_size": 3,
@@ -53,6 +56,38 @@
   "kraken_names": ["Inky", "Squish", "Bubbles", "Gulp", "Wiggles", "Captain Eight", "Pearl", "Slosh", "Noodle", "Tangle"],
   "giant_names": ["Boulder", "Gus", "Bramble", "Tiny", "Hugo", "Mossy", "Thud", "Barnaby", "Clover", "Humphrey"],
   "quests": {
+    "mage": {"from_trip": 2, "trip": "normal", "name": "Mage college quest", "icon": "mage", "islands": [
+        {"island": "college", "look": "college", "title": "The mage college", "story": "The great crystal cracked, and every spell got loose! Guard it while the mages mend it.", "about": "Every spell got loose!", "gold": 60, "hearts": 2, "gives": "mage", "scale": 1.15, "fierce": 2.6, "boss_power": 2.2, "supplies": 6, "villagers": "mage", "homes": {"kind": "great_crystal1", "count": 1, "middle": true, "grows": [3, 6, 9]}, "bosses": {"5": "great_golem", "10": "great_hush"},
+         "waves": [
+          [{"kind": "spellbook", "count": 8, "delay": 0}],
+          [{"kind": "spellbook", "count": 7, "delay": 0}, {"kind": "empty_armor", "count": 3, "delay": 5}],
+          [{"kind": "empty_armor", "count": 7, "delay": 0}, {"kind": "spellbook", "count": 5, "delay": 5}],
+          [{"kind": "golem", "count": 1, "delay": 0}, {"kind": "spellbook", "count": 9, "delay": 4}],
+          [{"kind": "spellbook", "count": 8, "delay": 0}, {"kind": "empty_armor", "count": 4, "delay": 5}],
+          [{"kind": "husher", "count": 2, "delay": 0}, {"kind": "empty_armor", "count": 7, "delay": 3}, {"kind": "spellbook", "count": 5, "delay": 8}],
+          [{"kind": "golem", "count": 3, "delay": 0}, {"kind": "spellbook", "count": 9, "delay": 5}],
+          [{"kind": "husher", "count": 3, "delay": 0}, {"kind": "spellbook", "count": 10, "delay": 3}, {"kind": "empty_armor", "count": 6, "delay": 8}],
+          [{"kind": "golem", "count": 3, "delay": 0}, {"kind": "empty_armor", "count": 9, "delay": 4}, {"kind": "husher", "count": 2, "delay": 8}, {"kind": "spellbook", "count": 7, "delay": 12}],
+          [{"kind": "empty_armor", "count": 9, "delay": 0}, {"kind": "spellbook", "count": 9, "delay": 5}, {"kind": "golem", "count": 2, "delay": 10}]
+         ]}
+      ]
+    },
+    "sheep": {"from_trip": 1, "trip": "normal", "name": "Sheep quest", "icon": "sheep", "islands": [
+        {"island": "meadows", "look": "pasture", "title": "The sheep meadows", "story": "Rustlers are after the shepherd's flock! The sheep move to a new meadow every round, so stay close.", "about": "Who is stealing all the sheep?", "gold": 50, "hearts": 1, "gives": "sheep", "scale": 1.15, "fierce": 1.45, "boss_power": 1.2, "supplies": 6, "flock": {"count": 14, "few": 4, "lambs": 1, "friends": 5}, "homes": {"kind": "great_barn", "count": 1, "middle": true}, "bosses": {"5": "shear_terror", "10": "big_bad_wolf"},
+         "waves": [
+          [{"kind": "rustler", "count": 4, "delay": 0}],
+          [{"kind": "rustler", "count": 6, "delay": 0}, {"kind": "raider", "count": 4, "delay": 6}],
+          [{"kind": "false_sheep", "count": 3, "delay": 0}, {"kind": "rustler", "count": 5, "delay": 6}],
+          [{"kind": "raider", "count": 7, "delay": 0}, {"kind": "rustler", "count": 6, "delay": 4}],
+          [{"kind": "rustler", "count": 6, "delay": 0}, {"kind": "raider", "count": 5, "delay": 5}],
+          [{"kind": "false_sheep", "count": 5, "delay": 0}, {"kind": "wolf", "count": 4, "delay": 8}, {"kind": "rustler", "count": 4, "delay": 12}],
+          [{"kind": "wolf", "count": 6, "delay": 0}, {"kind": "raider", "count": 8, "delay": 4}, {"kind": "false_sheep", "count": 3, "delay": 9}],
+          [{"kind": "rustler", "count": 9, "delay": 0}, {"kind": "wolf", "count": 5, "delay": 6}, {"kind": "raider", "count": 7, "delay": 10}],
+          [{"kind": "false_sheep", "count": 7, "delay": 0}, {"kind": "rustler", "count": 7, "delay": 7}, {"kind": "brute", "count": 2, "delay": 11}],
+          [{"kind": "wolf", "count": 7, "delay": 0}, {"kind": "rustler", "count": 7, "delay": 5}, {"kind": "raider", "count": 6, "delay": 9}]
+         ]}
+      ]
+    },
     "giant": {"from_trip": 1, "trip": "normal", "name": "Giant quest", "icon": "my_giant", "islands": [
         {"island": "smashed", "look": "smashed", "title": "The smashed village", "story": "Thump. Thump. THUMP. Somebody very big is very angry.", "about": "Who is stomping about?", "gold": 40, "hearts": 1, "gives": "boots",
          "scale": 0.95, "fierce": 1.0, "boss_power": 0.76, "bosses": {}, "supplies": 6,
@@ -268,6 +303,8 @@
     }
   },
   "keepsakes": {
+    "mage_hat": {"name": "Mage's hat", "blurb": "Mages and their towers are yours from the very start.", "needs": "quest:mage", "icon": "mage"},
+    "shepherd_bell": {"name": "Shepherd's bell", "blurb": "Your next island starts with a sheep farm.", "needs": "quest:sheep", "icon": "fold1"},
     "giant_flower": {"name": "Giant's flower", "blurb": "A giant is waiting for you on your next island.", "needs": "quest:giant", "icon": "my_giant"},
     "fox_bell": {"name": "Fox's bell", "blurb": "The fairy fox comes along, and one animal of your choice.", "needs": "quest:fox", "icon": "fairy_fox"},
     "golden_trowel": {"name": "Golden trowel", "blurb": "The Crenellator is waiting on your next island.", "needs": "quest:keep", "icon": "crenellator"},

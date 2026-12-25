@@ -66,11 +66,11 @@ Please follow all of these.
 
 You can use these for free. Anything new costs building time.
 
-**Squads:** guards, archers, spearmen, a squad riding a dragon, and catapult crews (the last two only for players who earned them).
+**Squads:** guards, archers, spearmen, mages (fire that burns a crowd), a squad riding a dragon, catapult crews, a giant, and squads that turn into animals (cows, dogs, cats, bears, owls, bunnies). All but the first three only for players who earned them.
 
 **Towers and buildings in battle:** rock tower, arrow tower, crossbow tower, crossbow castle, mage tower, crystal tower, star tower, three sizes of trebuchet (earned), walls, archer walls, gatehouses, forge, houses that grow from a cottage to a stronghold. Exploding sheep can be sent out.
 
-**Home buildings:** main hall, gold mine, farm, cottages, healer's hut, towers, walls, dragon nest and siege workshop (only once earned).
+**Home buildings:** main hall, gold mine, farm, cottages, healer's hut, towers, walls, dragon nest, siege workshop, fox den and a sheep farm that sends exploding sheep into battle by itself (only once earned). Players can also earn a sailing ship and a tame kraken that sinks raider boats.
 
 **Enemies:**
 
@@ -82,6 +82,12 @@ You can use these for free. Anything new costs building time.
 - *The cove:* torch bearer (sets buildings alight), the Jailer, the Raider Admiral
 - *Zombies:* zombie, digger, bone thrower, wheelbarrow, the Gravedigger, the Bell Ringer
 - *The giant,* who gives up and joins you
+- *Fairy forest:* thornling, sleepy mushroom, wisp, roller, creeping brambles, the Toad Baron, the Twin Tricksters, the Bramble King
+- *Hungry animals:* raccoon, crow, goat, hog, the Raccoon Boss, the Great Gobbler
+- *Castle raiders:* ladder crew, hammerer, siege tower, the Wall Breaker, the Raider Warlord
+- *Wreckers:* wrecker, diver, chain hooker, crab rider, horn breaker, Old Pincher, the Chain Captain, the Wreck Queen
+- *Loose spells:* spellbook, empty armor, golem (falls apart into pebbles), husher (towers near it stop shooting), the Great Golem, the Great Hush
+- *Sheep thieves:* rustler (carries sheep off), wolf in sheep's clothing, wolf, the Shear Terror, the Big Bad Wolf (blows squads over)
 - *Dragon:* the mother dragon, who flies, burns strips of ground and lands to rest
 
 **Things a battle can already do:**
@@ -95,10 +101,13 @@ You can use these for free. Anything new costs building time.
 - A prisoner in a cage with guards who jump out; once free he walks to where he is needed by himself
 - Something that gets built bigger over the rounds while you guard it
 - Fire on a building that a squad can put out
+- Something to guard that moves to a new place every round
+- Something shy that you herd along with noise
+- A game of tag, magic doors, and ruins that players choose to have rebuilt
 - A smaller boss partway through and a big one at the end
 - A boss who gives up and turns friendly instead of being beaten
 
-**Island looks:** green village, burned village, hunters' camp, dragon graveyard (black rock, giant bones, spikes, glowing cracks, falling ash), stone quarry (cranes, cut blocks, log piles), palm cove (palms, barrels, old wrecks).
+**Island looks:** green village, burned village, hunters' camp, dragon graveyard (black rock, giant bones, spikes, glowing cracks, falling ash), stone quarry (cranes, cut blocks, log piles), palm cove (palms, barrels, old wrecks), smashed village, old graveyard with rows, fairy forest, harvest valley, windy ruins, ship graveyard atoll, mage college (crystals, books, purple dusk), sheep meadows (daisies, fences).
 
 **Not possible yet.** You may use one of these in a chain, but mark it as new:
 
@@ -108,7 +117,7 @@ You can use these for free. Anything new costs building time.
 - Weather, or day and night, that changes the fight
 - Characters who talk back and forth
 
-**Already planned, so please don't design these:** bigger ships, a mage college, a sheep island.
+**Already planned, so please don't design these:** bigger ships.
 
 **Still open, if you want inspiration:** an ogre who smashes raiders for you, a friendly kraken, ghost guards, a lighthouse that calls lightning, a giant's drum, archer platforms on the water, a second dragon quest that makes your dragon better.
 

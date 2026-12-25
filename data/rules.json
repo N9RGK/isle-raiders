@@ -52,6 +52,8 @@
   "pool_supplies": 10,
   "net_help": 1.35,
   "net_safe": 6,
+  "fold_seconds": [15, 11, 7],
+  "grumpy_sheep": 18,
   "dragon_return_cost": 9,
   "repair_hp_per_supply": 60,
   "repair_in_fight": 0.5,

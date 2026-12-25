@@ -1,4 +1,4 @@
-# Network protocol, version 20
+# Network protocol, version 25
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
@@ -20,7 +20,7 @@ The first byte of each payload is its type. JSON is UTF-8. Numbers are little-en
 x i16, y i16 (1/256 tile), facing u16.
 
 Events: `shot` (`k`: rock, arrow, bolt, fire or hex; aimed at a unit `to` or a building `tile`), `beam`
-(`n` is which crystal), and `loot level trained bought downed early sold claimed foom sunk repaired block sheltered swing boom built upgraded geared knock fell boat landed sheep recruit boss called relic found died gone mother glow roar mother_lands calmed grave risen held digs roll spring crash bell stomp giant giant_tired giant_calm giant_helps shift swap fox fox_caught hop burrow dust bump mended climbed crops_grow ship aim burning lucky ambush freed aboard hammer ship_grows alight ashore net unnet egg_taken egg_gone egg_back wave
+(`n` is which crystal), and `loot level trained bought downed early sold claimed foom sunk repaired block sheltered swing boom built upgraded geared knock fell boat landed sheep recruit boss called relic found died gone mother glow roar mother_lands calmed grave risen held digs rustled sheep_back lamb meadow grumpy unmasked huffs huffed hushed crumbled crystal_grows roll spring crash bell stomp giant giant_tired giant_calm giant_helps shift swap fox fox_caught hop burrow dust bump mended climbed crops_grow ship aim burning lucky ambush freed aboard hammer ship_grows alight ashore net unnet egg_taken egg_gone egg_back wave
 cleared won lost`.
 
 `meta.paused` stops the clock for everyone; orders still work. While paused the host only sends when something changed.
@@ -70,5 +70,7 @@ is missing from `meta.players` sends HELLO again. A HELLO from someone already i
 `GET /maps` gives `{maps: [CoreMap.to_dict()]}`. `POST /maps` with `{owner, map}` adds or replaces one, and `{owner, map, gone: true}` takes it out.
 `owner` is the browser's own random id: only the maker's browser may change a map, and the id is never given out. Files are in `maps/`, which git
 ignores because they hold children's names. On the public site none of this exists, and maps travel as `ISLEMAP1-` codes.
+
+`meta.locked` lists buildings nobody on the team has learned yet, `meta.flock` is {meadow, few, count} on sheep island, and a building's `hushed` is true while a husher keeps it quiet. A rustler's flag 8 means it carries a sheep. Perks also carry `knows` (learned buildings) and `fold` (sheep farm level, 0 to 3).
 
 `meta` also has `works` (ruins: [{tile, kind, asked}]; a player's `builds` is how many they may still ask for), `burrows` and `doors` ([[tile, tile]]), `lawn` (rows whose boulder has been rolled, "row:side"), and for each squad `animal`, `shifted` and `hp` (a giant's). On the atoll `hunt` ({pool, fear 0 to 1, caged, boss}; `waves` is 0, since it takes as long as it takes) and the island itself has `pools` ({tiles: [[tile, pool]], gaps, cage}).

@@ -104,6 +104,10 @@ func _on_meta(meta: Dictionary) -> void:
 	hud.show_meta(meta, _selected)
 	if hud.panel.visible:
 		_open_panel(hud.panel.tile)
+	if _phase == "":
+		hud.show_known(meta.get("locked", []))
+	if not meta.get("flock", {}).is_empty() and _phase == "":
+		hud.hint("The sheep graze by the flag. Rustlers carry them to the boats: beat one and the sheep hops down")
 	if not meta.get("hunt", {}).is_empty() and _phase == "":
 		hud.hint("Build foghorns by the water. The kraken swims away from the noise")
 	if str(meta.get("captive", "")) == "caged" and _phase == "":  # the cage and the beach are far apart: show both
@@ -192,7 +196,7 @@ func _on_events(list: Array) -> void:
 						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
 			"fell":
 				if GameData.all().buildings[e.kind].family == "house" and not GameData.all().buildings[e.kind].has("eggs") and _meta.trip.get("kind", "") != "attack":
-					hud.banner({"great_workshop": "The workshop fell!", "old_hall": "The old keep has fallen!", "great_tree": "The great tree fell!", "giant_hill": "They broke down his door!"}.get(e.kind, "They wrecked the ship!" if str(e.kind).begins_with("ship_frame") else "A house fell!"))
+					hud.banner({"great_workshop": "The workshop fell!", "great_barn": "The barn fell!", "great_crystal1": "The crystal broke!", "great_crystal2": "The crystal broke!", "great_crystal3": "The crystal broke!", "great_crystal4": "The crystal broke!", "old_hall": "The old keep has fallen!", "great_tree": "The great tree fell!", "giant_hill": "They broke down his door!"}.get(e.kind, "They wrecked the ship!" if str(e.kind).begins_with("ship_frame") else "A house fell!"))
 				elif e.kind == "landed_ship":
 					hud.toast("A ship is sinking! She will be as good as new at home", 5.0)
 			"sold":
@@ -251,6 +255,19 @@ func _on_events(list: Array) -> void:
 				hud.toast("%s is mended!" % str(GameData.all().buildings[e.kind].name).replace("Mended ", "The ").replace("Great", "The great"), 3.0)
 			"climbed":
 				hud.toast("They're over the wall! Stand a squad behind it", 3.0)
+			"crystal_grows":
+				hud.banner("The great crystal is whole again!" if e.kind == "great_crystal4" else "The crystal is mending!")
+				hud.toast("It shoots by itself now. Keep raiders away from it" if e.kind != "great_crystal4" else "Stand back and watch what it does to raiders", 5.0)
+			"hushed":
+				hud.toast("Shhh! A husher makes towers stop shooting. Send a squad to it", 4.0)
+			"meadow":
+				hud.toast("The flock moves to fresh grass. Follow the flag", 5.0)
+			"rustled":
+				hud.toast("They've got a sheep! Stop them before they reach a boat", 3.0)
+			"unmasked":
+				hud.toast("That was no sheep!", 3.0)
+			"huffs":
+				hud.toast("He huffs... step out of the circle!", 3.0)
 			"crops_grow":
 				hud.banner("Look how the crops have grown!")
 			"giant":
@@ -289,9 +306,9 @@ func _on_events(list: Array) -> void:
 			"egg_taken":
 				hud.toast(("Chomp! Some of the crops are gone. Plant them again for a few supplies" if e.get("eaten", false) else "Stop, thief! Catch it before it reaches the boats") if e.get("crop", false) else "A thief has an egg! Stop it before it reaches the boats", 3.0)
 			"egg_gone":
-				hud.banner("They got away with an egg!" if not _meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else "They got away with some crops!")
+				hud.banner("They got away with a sheep!" if not _meta.get("flock", {}).is_empty() else "They got away with an egg!" if not _meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else "They got away with some crops!")
 			"cleared":
-				hud.banner(("The hill is safe!  +%d supplies" % int(e.pay)) if not world.island.lawn.is_empty() else ("The harvest is safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else ("The keep still stands!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "old_hall") else ("The ship is safe!  +%d supplies" % int(e.pay)) if str(_meta.get("captive", "")) != "" else ("The workshop stands!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else ("The eggs are safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
+				hud.banner(("The flock is safe!  +%d supplies" % int(e.pay)) if not _meta.get("flock", {}).is_empty() else ("The crystal is safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("great_crystal")) else ("The hill is safe!  +%d supplies" % int(e.pay)) if not world.island.lawn.is_empty() else ("The harvest is safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else ("The keep still stands!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "old_hall") else ("The ship is safe!  +%d supplies" % int(e.pay)) if str(_meta.get("captive", "")) != "" else ("The workshop stands!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else ("The eggs are safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
 				if int(_me().get("builds", 0)) > 0 and not _to_mend().is_empty():
 					hud.hint("Tap a golden ruin and the Crenellator builds it back. You can pick %d" % int(_me().builds))
 				if str(_meta.get("boss_next", "")) != "":
@@ -313,6 +330,7 @@ func _open_panel(tile: int) -> void:
 		_close_panel()
 		return
 	hud.panel.builder = ""
+	hud.panel.locked = _meta.get("locked", [])
 	for p: Dictionary in _meta.players:
 		if int(p.id) == int(b.owner) and int(p.id) != session.my_id:
 			hud.panel.builder = str(p.name)

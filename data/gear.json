@@ -4,5 +4,5 @@
   "armor":  {"icon":"pic_shield","name":"Thicker armor","blurb":"All soldiers can take 30% more for each level.","costs":[5,8,12,16,21,27],"per_level":0.30,"badge":"Armor","short":"Everyone is tougher"},
   "bows":   {"icon":"pic_bow","name":"Longer bows","blurb":"All archers and every arrow and crossbow tower hit 20% harder and reach farther for each level.","costs":[5,8,12,16,21,27],"per_level":0.20,"reach":0.3,"badge":"Bows","short":"Archers and arrow towers"},
   "drums":  {"icon":"pic_boots","name":"War drums","blurb":"All soldiers and dragons move and strike 15% faster for each level.","costs":[4,7,10,14,18],"per_level":0.15,"badge":"Drums","short":"Everyone is faster"},
-  "magic":  {"icon":"pic_staff","name":"Deeper magic","blurb":"Mage, crystal and dragon towers, and every FOOM, hit 25% harder for each level.","costs":[5,8,12,16,21,27],"per_level":0.25,"badge":"Magic","short":"Mages and dragons"}
+  "magic":  {"icon":"pic_staff","name":"Deeper magic","blurb":"Mages, their towers, crystals, dragons and every FOOM, hit 25% harder for each level.","costs":[5,8,12,16,21,27],"per_level":0.25,"badge":"Magic","short":"Mages and dragons"}
 }

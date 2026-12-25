@@ -17,7 +17,7 @@ func _init() -> void:
 				_play("quickplay", style, people, "")
 	if not "quickplay" in args:
 		for built: bool in [false, true]:
-			for choice: String in ["normal", "scary", "last", "attack", "giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "keep:1", "dragon:1", "dragon:2", "dragon:3", "siege:1", "boat:1"]:
+			for choice: String in ["normal", "scary", "last", "attack", "giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "dragon:1", "dragon:2", "dragon:3", "siege:1", "boat:1"]:
 				if _skip(args, choice):
 					continue
 				for people: int in [1, 2, 4]:

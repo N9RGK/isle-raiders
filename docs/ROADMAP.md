@@ -60,6 +60,8 @@ sets and every tower in the map maker.
 
 **Done, 0.19.0:** the kraken quest: the ship graveyard atoll, foghorns, the Wreckers, and a kraken of your own that sinks raider boats.
 
+**Done, 0.20.0:** the mage college (mages, mage and crystal towers), the sheep meadows (a sheep farm that sends exploding sheep by itself), and learning to build step by step on every new island.
+
 *Average young player alone (bot):* village 10 of 16, lawn 6 of 10, tag 7 of 8, brambles 6 of 10, dark wood 7 of 8, farm 6 of 10, old keep 6 of 12, kraken 12 of 16. Groups won all of theirs. To watch when real children play: the old keep alone.
 
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
@@ -79,7 +81,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 3. **Your own boat.** *Built in 0.15.0.* The shipwright, the sailing ship, landing where you tap. A sunk ship is whole again at home.
 **New order (Dan, 2026-12-24): these five first, in one pass, then the rest below.** Each has its own tab in the family's doc.
    giant (*built in 0.16.0*), fairy fox (*built in 0.17.0*), kraken (*built in 0.19.0*), farm and old keep (*built in 0.18.0*).
-4. **Mages and sheep.** Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decided (Dan,
+4. **Mages and sheep.** *Built in 0.20.0.* Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decided (Dan,
    2026-12-24): players keep everything they can build now; the small unlocks start on their next new island. A reset may come later, only if Dan asks.*
 5. **Bigger ships.** Lumber camp, shipyard and warship, raider camp, shooting boats before they land, choosing a trip's length.
 6. **Cards and gear.** The three ways to get stronger, a much bigger pool with cards for towers and buildings, gear from separate buildings, "More friends" toned

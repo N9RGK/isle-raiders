@@ -60,6 +60,9 @@ func _init() -> void:
 	_test_animals()
 	_test_fox_quest()
 	_test_farm_quest()
+	_test_learning()
+	_test_mage_college()
+	_test_sheep_island()
 	_test_old_keep()
 	_test_kraken()
 	_test_surprises()
@@ -1232,6 +1235,7 @@ func _test_squad_caps() -> void:
 func _campaign(seed_value := 5) -> CoreCampaign:
 	var c := CoreCampaign.new(GameData.all())
 	c.start(seed_value)
+	c.home.knows = c.all_there_is()  # see _test_learning for starting small
 	return c
 
 
@@ -1626,6 +1630,192 @@ func _test_fox_quest() -> void:
 	for i in 20 * 40:
 		sim.step()
 	ok(first > 0 and sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == "bramble").size() > first, "brambles creep toward the tree")
+	sim.dispose()
+
+
+## A new island starts with little and learns step by step. A home from before that keeps everything (Dan, 2026-12-24).
+func _test_learning() -> void:
+	var c := CoreCampaign.new(GameData.all())
+	c.start(5)
+	c.home.gold = 900
+	c.home.trips = 4
+	ok(not c.shop().has("gatehouse") and c.shop().has("wall") and c.shop().has("tower") and c.shop().has("forge"), "wooden walls, towers and a forge to begin with")
+	_home_build(c, "tower")
+	var tile := int(c.home.buildings[-1].tile)
+	var ups := c.upgrades_at(tile).map(func(u: Dictionary) -> String: return u.kind)
+	ok("arrow_tower" in ups and not "mage_tower" in ups and c.locked_at(tile) == ["mage_tower"] and c.improve(tile, "mage_tower") != "", "mage towers wait for the college, and it says so")
+	var learned: Array = []
+	for n in 6:
+		var next := c.next_to_learn()
+		c.finish({"kind": "trip", "island": "cove", "danger": "normal"}, {"won": n != 1})
+		if n != 1 and next != "":
+			learned.append(next)
+			ok(c.knows(next), "won a trip: learned the %s" % next)
+	ok(learned == c.book.learn and c.next_to_learn() == "" and c.shop().has("gatehouse"), "one thing for each trip won, none for a lost one")
+	c.finish(c.trip_setup("mage:1").trip, {"won": true})
+	ok(c.knows("mage_tower") and c.knows("crystal_tower") and c.home.units.has("mage") and c.home.squads.any(func(s: Dictionary) -> bool: return s.kind == "mage"), "the college brings mages and their towers")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(saved) and again.home.knows.size() == c.home.knows.size(), "what you learned is saved")
+	c.start(6)
+	saved = JSON.parse_string(JSON.stringify(c.to_dict()))
+	ok(again.from_dict(saved) and again.home.knows.is_empty(), "a new island starts small again")
+	saved.home.erase("knows")
+	ok(again.from_dict(saved) and again.home.knows.size() == again.all_there_is().size() and again.shop().has("gatehouse"), "a home from before this keeps everything it could build")
+	# In a battle the team shares what each of them knows
+	var sim := CoreSim.new(GameData.all(), 3, c.trip_setup("normal"))
+	sim.add_player(0, "Ann", -1, c.perks())
+	sim.players[0].supplies = 200
+	var spot := -1
+	for t in sim.island.level.size():
+		if spot < 0 and sim.why_not_build(t, "tower") == "":
+			spot = t
+	ok(sim.apply(0, {"c": "build", "kind": "gatehouse", "tile": spot}) != "" and "gatehouse" in sim.meta().locked, "nobody here has learned gatehouses")
+	ok(sim.apply(0, {"c": "build", "kind": "tower", "tile": spot}) == "" and sim.apply(0, {"c": "upgrade", "tile": spot, "kind": "mage_tower"}) != "", "nor mage towers")
+	sim.add_player(1, "Ben", -1, again.perks())
+	ok(sim.meta().locked.is_empty() and sim.apply(0, {"c": "upgrade", "tile": spot, "kind": "mage_tower"}) == "", "a friend who knows it is enough for everyone")
+	sim.dispose()
+	sim = CoreSim.new(GameData.all(), 3)
+	sim.add_player(0, "Ann")
+	ok(sim.meta().locked.is_empty(), "a quick game has everything")
+	sim.dispose()
+
+
+func _quest_sim(choice: String, c: CoreCampaign = null) -> CoreSim:
+	if c == null:
+		c = _campaign()
+	var setup := c.trip_setup(choice)
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, {})
+	return sim
+
+
+func _test_mage_college() -> void:
+	var sim := _quest_sim("mage:1")
+	ok(sim.squads.any(func(s: CoreSquad) -> bool: return s.kind == "mage" and s.villagers) and sim.buildings[sim._some_house()].kind == "great_crystal1", "mages fight beside you, round the cracked crystal")
+	sim._start_wave()
+	sim._pending_boats = [{"kind": "spellbook", "count": 1, "delay": 9999.0, "tough": 1.0}]
+	# A golem falls to pieces, and the pieces get up
+	var golem := sim._add_unit("golem", 5.5, 5.5)
+	golem.hurt_room = 9999.0
+	sim._hurt(golem, 99999.0)
+	sim._sweep_dead()
+	ok(sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == "pebble").size() == 3, "one golem, three pebbles")
+	# Shh
+	var spot := -1
+	for t in sim.island.level.size():
+		if spot < 0 and sim.why_not_build(t, "tower") == "":
+			spot = t
+	sim._add_building("arrow_tower", spot)
+	var foe := sim._add_unit("husher", sim.island.center_x(spot) + 0.8, sim.island.center_y(spot))
+	sim._rebuild_buckets()
+	sim.take_events()
+	sim.buildings[spot].wait = 0.0
+	sim._step_buildings()
+	var heard := sim.take_events().map(func(e: Dictionary) -> String: return str(e.e))
+	ok(sim.buildings[spot].hushed and "hushed" in heard and not "shot" in heard, "a tower beside a husher keeps quiet")
+	foe.dead = true
+	sim._sweep_dead()
+	sim._rebuild_buckets()
+	sim.buildings[spot].wait = 0.0
+	sim._add_unit("raider", sim.island.center_x(spot) + 0.8, sim.island.center_y(spot))
+	sim._rebuild_buckets()
+	sim._step_buildings()
+	ok(not sim.buildings[spot].hushed and sim.take_events().any(func(e: Dictionary) -> bool: return e.e == "shot"), "and shoots again once it is gone")
+	# Mage fire goes past armor
+	var mage: CoreUnit = sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == "mage")[0]
+	var iron := sim._add_unit("empty_armor", mage.x + 1.0, mage.y)
+	var was := iron.hp
+	for i in 6:
+		mage.target = iron
+		sim._shoot(mage)
+	sim._hits.map(func(h: Dictionary) -> void: h.t = 0.0)
+	sim._step_hits()
+	ok(iron.dead or iron.hp <= was - 6 * 12.9, "every ball of fire counts, armor or not: %.0f of %.0f" % [iron.hp, was])
+	for i in 3:
+		sim._grow_homes()
+	ok(sim.buildings[sim._some_house()].kind == "great_crystal4" and sim.buildings[sim._some_house()].spec.has("attack"), "mended, it fights for itself")
+	sim.dispose()
+
+
+func _test_sheep_island() -> void:
+	var c := _campaign()
+	ok(not c.shop().has("fold1") and int(c.perks().fold) == 0, "no sheep farm before the quest")
+	for seed_value in range(1, 12):
+		var one := _quest_sim("sheep:1", _campaign(seed_value * 31))
+		var at := int(one.flock.meadow)
+		ok(CoreFlock.count(one) == 14 and one.can_stand(at) and one._far(at, one._some_house()) >= 2, "island %d: fourteen sheep on a meadow" % seed_value)
+		one.dispose()
+	var sim := _quest_sim("sheep:1")
+	var first := int(sim.flock.meadow)
+	sim._start_wave()
+	sim._pending_boats = [{"kind": "rustler", "count": 1, "delay": 9999.0, "tough": 1.0}]
+	for s in sim.squads:
+		s.tile = sim._free_tile_near(sim._some_house())
+		for m in s.members:
+			m.dead = true
+	sim.rules = sim.rules.merged({"grumpy_sheep": 0}, true)
+	var thief := sim._add_unit("rustler", sim.island.center_x(first), sim.island.center_y(first))
+	for i in 200:
+		sim.step()
+		if not thief.loot.is_empty():
+			break
+	ok(thief.loot == [-1] and CoreFlock.count(sim) == 14, "a rustler picks one up; it isn't lost yet")
+	sim._hurt(thief, 9999.0)
+	sim._sweep_dead()
+	ok(CoreFlock.count(sim) == 14 and sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == "woolly").size() == 14, "beat him, and it hops down")
+	thief = sim._add_unit("rustler", sim.island.center_x(first), sim.island.center_y(first))
+	for i in 20 * 60:
+		sim.step()
+		if thief.dead:
+			break
+	ok(thief.away and CoreFlock.count(sim) == 13, "left alone, he gets away with it")
+	# The wrong sheep
+	sim.rules = sim.rules.merged({"grumpy_sheep": 100}, true)
+	thief = sim._add_unit("rustler", sim.island.center_x(int(sim.flock.meadow)), sim.island.center_y(int(sim.flock.meadow)))
+	for i in 200:
+		sim.step()
+	ok(thief.dead and not thief.away and CoreFlock.count(sim) == 13, "a grumpy one blows him up and stays")
+	sim.rules = sim.rules.merged({"grumpy_sheep": 0}, true)
+	# The one that isn't a sheep
+	var sly := sim._add_unit("false_sheep", sim.island.center_x(first), sim.island.center_y(first))
+	sim._rebuild_buckets()
+	ok(sim._nearest(sly.x, sly.y, 0.3, false) == null, "nobody sees through it")
+	for i in 100:
+		sim.step()
+		if not sim.units.has(sly):
+			break
+	ok(not sim.units.has(sly) and sim.units.any(func(u: CoreUnit) -> bool: return u.kind == "wolf"), "until it is among them")
+	sim.units = sim.units.filter(func(u: CoreUnit) -> bool: return u.home)
+	sim._end_wave()
+	ok(CoreFlock.count(sim) == 14 and int(sim.flock.meadow) != first, "a lamb, and another meadow")
+	for i in 20 * 25:
+		sim.step()
+	var there := 0
+	for u in sim.units:
+		there += 1 if u.kind == "woolly" and absf(u.x - sim.island.center_x(int(sim.flock.meadow))) < 2.2 and absf(u.y - sim.island.center_y(int(sim.flock.meadow))) < 2.2 else 0
+	ok(there >= 10, "they walk over there by themselves: %d" % there)
+	sim.phase = CoreSim.FIGHT
+	for u in sim.units:
+		if u.kind == "woolly" and CoreFlock.count(sim) >= int(sim.flock.few):
+			u.dead = true
+	sim.step()
+	ok(sim.phase == CoreSim.LOST, "too few sheep left, and it is lost")
+	sim.dispose()
+	# The farm at home
+	c.finish(c.trip_setup("sheep:1").trip, {"won": true})
+	ok(c.level_of("fold") == 1 and int(c.perks().fold) == 1, "win, and there is a sheep farm at home")
+	sim = CoreSim.new(GameData.all(), 3, c.trip_setup("scary"))
+	sim.add_player(0, "Ann", -1, c.perks())
+	sim._start_wave()
+	sim._pending_boats.clear()
+	for i in 6:
+		sim._launch_boat("raider", 12)
+	var out := 0
+	for i in 20 * 40:
+		sim.step()
+		out += sim.take_events().filter(func(e: Dictionary) -> bool: return e.e == "sheep").size()
+	ok(out >= 1, "it sends out exploding sheep: %d" % out)
 	sim.dispose()
 
 

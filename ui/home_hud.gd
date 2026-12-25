@@ -286,6 +286,19 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 			tool_picked.emit(kind if on else ""))
 		_bar.add_child(b)
 		_tools[kind] = b
+	var next := c.next_to_learn()
+	if next != "":  # one thing to look forward to, never the whole list
+		var soon := UiKit.button("Win a trip", func() -> void: pass)
+		soon.icon = _portrait(next)
+		soon.expand_icon = true
+		soon.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		soon.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		soon.custom_minimum_size = Vector2(76, 112)
+		soon.add_theme_font_size_override("font_size", 16)
+		soon.add_theme_constant_override("icon_max_width", 76)
+		soon.tooltip_text = "%s\nWin your next trip to learn how to build it." % c.data.buildings[next].name
+		soon.disabled = true
+		_bar.add_child(soon)
 
 
 ## A squad may be somebody else on this trip: a dragon, or a catapult crew.
@@ -421,6 +434,13 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 		var more := UiKit.label("Raiders will come for it, so get ready." if why == "" else why.left(1).to_upper() + why.substr(1) + ".", 18)
 		more.autowrap_mode = TextServer.AUTOWRAP_WORD
 		stack.add_child(more)
+	for later: String in c.locked_at(tile):
+		var row_later := HBoxContainer.new()
+		row_later.modulate.a = 0.75
+		row_later.add_child(UiKit.big_picture(_portrait(later), 52))
+		var how := UiKit.label("%s:\n%s" % [c.data.buildings[later].name, c.how_to_learn(later)], 17)
+		row_later.add_child(how)
+		stack.add_child(row_later)
 	if kind == "dragon_nest" and not c.home.dragon.is_empty():
 		stack.add_child(UiKit.label("%s lives here" % c.home.dragon.name, 21))
 		stack.add_child(UiKit.button("Who rides %s?" % c.home.dragon.name, func() -> void: ask_rider(c), true))
@@ -841,6 +861,12 @@ func _show_treasures() -> void:
 		lines.append("")
 	if not c.home.kraken.is_empty():
 		lines.append("Kraken quest: %s, who sinks raider boats in every battle" % c.home.kraken.name)
+		lines.append("")
+	if c.quest_done("mage"):
+		lines.append("Mage college: mages, mage towers and crystal towers")
+		lines.append("")
+	if c.quest_done("sheep"):
+		lines.append("Sheep meadows: a farm that sends out exploding sheep")
 		lines.append("")
 	if c.quest_done("keep"):
 		lines.append("Old keep: a License to Crenellate, and the Crenellator himself")

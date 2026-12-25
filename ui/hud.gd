@@ -372,7 +372,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			_go.text = "Bring them on" + ("  +%d" % int(meta.early) if int(meta.early) > 0 else "")
 		"fight":
 			_wave.text = "Wave " + count
-			_sub.text = {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else ["Scare it on to the next pool", "Scare it on to the next pool", "Scare it on to the last pool", "Drive it into the cage!"][int(meta.hunt.pool)] if not meta.get("hunt", {}).is_empty() and not meta.hunt.caged else "Guard the fields" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else "Hold the old keep" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "old_hall") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Guard the great tree" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_tree") else "Guard the giant's door" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "giant_hill") else "Protect the houses"
+			_sub.text = {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Guard the great crystal" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("great_crystal")) else "Guard the flock:  %d sheep" % int(meta.flock.count) if not meta.get("flock", {}).is_empty() else ["Scare it on to the next pool", "Scare it on to the next pool", "Scare it on to the last pool", "Drive it into the cage!"][int(meta.hunt.pool)] if not meta.get("hunt", {}).is_empty() and not meta.hunt.caged else "Guard the fields" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else "Hold the old keep" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "old_hall") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Guard the great tree" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_tree") else "Guard the giant's door" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "giant_hill") else "Protect the houses"
 		_:
 			_wave.text = "Wave " + count
 			_sub.text = ""
@@ -682,6 +682,13 @@ func show_garden(on: bool, horns := false) -> void:
 	corner.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE)
 	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+## Things nobody here has learned to build yet stay out of the bar.
+func show_known(locked: Array) -> void:
+	for kind: String in _tools:
+		if kind in locked:
+			_tools[kind].button.visible = false
 
 
 func drop_tool() -> void:

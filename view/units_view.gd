@@ -50,6 +50,7 @@ var _swims: Array = GameData.all().units.values().map(func(s: Dictionary) -> boo
 var _toad: int = GameData.all().units.keys().find("toad_baron")
 var _my_giant: int = GameData.all().units.keys().find("my_giant")
 var _mother: int = GameData.all().units.keys().find("mother")
+var _rustles: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.has("rustles"))
 var _aims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("ranged", false))
 
 
@@ -205,7 +206,7 @@ func _process(delta: float) -> void:
 		look.lean = lerpf(look.lean, 1.0 if look.dazed else 0.0, minf(1.0, delta * 9.0))
 		_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), look.lean * 1.1), -0.46 * look.sunk + 0.05 * look.lean + look.jump)
 		if look.carries:
-			_wear("egg:0", Transform3D(Basis(Vector3.UP, -look.facing), look.at + Vector3(0, 0.42 * _sizes[look.kind], 0)))
+			_wear("woolly" if _rustles[look.kind] else "egg:0", Transform3D(Basis(Vector3.UP, -look.facing), look.at + Vector3(0, 0.42 * _sizes[look.kind], 0)))
 		if look.netted:
 			_wear("net", Transform3D(Basis(Vector3.UP, look.id * 1.3), look.at))
 	for look: Look in unseen.values():

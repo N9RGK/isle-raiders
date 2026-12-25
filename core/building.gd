@@ -12,5 +12,6 @@ var max_hp: float
 var fire := 0.0  # seconds it still burns
 var flames := 0.0  # and how badly
 var wait := 0.0
+var hushed := false  # a husher is near: no shooting
 var targets: Array[CoreUnit] = []
 var bonus: Array[String] = []

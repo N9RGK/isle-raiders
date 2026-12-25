@@ -211,6 +211,8 @@ func _show_holes() -> void:
 			there["%d magic_door" % int(t)] = true
 	if not island.pools.is_empty():
 		there["%d kraken_cage" % int(island.pools.cage)] = true
+	if int(meta.get("flock", {}).get("meadow", -1)) >= 0:
+		there["%d meadow_flag" % int(meta.flock.meadow)] = true
 	for w: Dictionary in meta.get("works", []):
 		there["%d keep_ruin" % int(w.tile)] = true
 	for key: String in _holes.keys():
@@ -345,6 +347,33 @@ func show_events(list: Array) -> void:
 			"dust":
 				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.2, e.y), Color("f4b8d8"), 22, 0.26)
 				effects.words(Vector3(e.x, terrain.ground(e.x, e.y), e.y), "Zzz")
+			"meadow":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.5, 0), Palette.WOOL, 20, 0.2)
+				effects.words(terrain.tile_top(int(e.tile)) + Vector3(0, 0.9, 0), "Fresh grass!")
+			"lamb":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.3, e.y), Palette.WOOL, 10, 0.12)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 0.4, e.y), "A lamb!")
+			"sheep_back":
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 0.3, e.y), "Saved!")
+			"grumpy":
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), "Wrong sheep!")
+			"unmasked":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.25, e.y), Palette.WOOL, 26, 0.24)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), "A wolf!")
+			"crumbled":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.3, e.y), Palette.STONE, 18, 0.22)
+				rig.shake(0.05)
+			"hushed":
+				effects.words(terrain.tile_top(int(e.tile)) + Vector3(0, 0.9, 0), "Shhh!")
+			"huffed":
+				for i in 14:
+					var way := i * TAU / 14
+					effects.puff(Vector3(e.x + cos(way) * float(e.r) * 0.6, terrain.ground(e.x, e.y) + 0.35, e.y + sin(way) * float(e.r) * 0.6), Palette.FOAM, 5, 0.26)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 1.6, e.y), "WHOOOSH!")
+				rig.shake(0.2)
+			"crystal_grows":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 1.0, 0), Palette.CRYSTAL, 34, 0.3)
+				rig.shake(0.08)
 			"bump":
 				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.15, e.y), Palette.CHALK, 10, 0.14)
 				rig.shake(0.06)

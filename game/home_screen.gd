@@ -176,6 +176,16 @@ func _arrive() -> void:
 		campaign.home.erase("farm_gone")
 		changed.emit()
 		hud.toast("Your farm is packed away. Save the hungry valley on a trip, and it comes back just as big as it was!", 10.0)
+	elif campaign.home.get("mage_new", false):
+		campaign.home.erase("mage_new")
+		changed.emit()
+		hud.banner("Mages have moved in!")
+		hud.toast("Tap a squad to take mages along. Rock towers can become mage towers now", 8.0)
+	elif campaign.home.get("sheep_new", false):
+		campaign.home.erase("sheep_new")
+		changed.emit()
+		hud.banner("Your very own sheep farm!")
+		hud.toast("In every battle it sends out exploding sheep, all by itself", 7.0)
 	elif campaign.home.get("keep_new", false):
 		campaign.home.erase("keep_new")
 		changed.emit()

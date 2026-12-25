@@ -30,6 +30,10 @@ func _ready() -> void:
 	k.ball(0.05, Vector3.ZERO, Palette.FOE_GLOW, Vector3.ONE, 6)
 	_shots["hex"] = k.build()
 	k = MeshKit.new()
+	k.ball(0.045, Vector3.ZERO, Color("f08ac0"), Vector3(1.4, 1, 1), 6)
+	k.ball(0.025, Vector3(0.03, 0, 0), Palette.PAPER, Vector3.ONE, 5)
+	_shots["spark"] = k.build()
+	k = MeshKit.new()
 	k.ball(0.13, Vector3.ZERO, Palette.EMBER, Vector3(1.25, 1, 1), 8)
 	k.ball(0.09, Vector3(0.07, 0, 0), Palette.GOLD, Vector3.ONE, 7)
 	for i in 4:
@@ -164,7 +168,7 @@ func shot(kind: String, from: Vector3, target: Callable, seconds: float) -> void
 func _shot_material(kind: String) -> StandardMaterial3D:
 	if not _materials.has(kind):
 		_materials[kind] = MeshKit.matte()
-		if kind in ["fire", "fireball", "hex", "comet"]:
+		if kind in ["fire", "fireball", "hex", "comet", "spark"]:
 			_materials[kind].shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return _materials[kind]
 

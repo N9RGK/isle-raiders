@@ -129,7 +129,7 @@ func _quests() -> void:
 	var c := CoreCampaign.new(GameData.all())
 	c.start(11)
 	c.home["kraken"] = {"name": "Inky", "grown": 2}
-	for place: String in ["giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "keep:1", "kraken:1"]:
+	for place: String in ["giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "kraken:1"]:
 		var a := _net()
 		var b := _net()
 		await _until("on the relay for " + place, func() -> bool: return a.is_open() and b.is_open())
