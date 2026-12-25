@@ -104,6 +104,8 @@ func on_events(list: Array) -> void:
 			"burrow", "bump": play("thud", -9.0, 0.1)
 			"hop": play("tap", -16.0, 0.1)
 			"dust": play("whoosh", -7.0, 0.1)
+			"mended", "crops_grow": play("win", -9.0, 0.1)
+			"climbed": play("creak", -5.0, 0.1)
 			"grave", "risen", "digs": play("thud", -17.0, 0.2)
 			"roll", "stomp", "giant_calm": play("boom", -3.0, 0.1)
 			"giant": play("great_roar", -5.0, 0.5)

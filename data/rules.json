@@ -42,6 +42,7 @@
   "bunny_seconds": 9,
   "fox_stays": 38,
   "fox_treat": 5,
+  "mend_seconds": 5.0,
   "net_help": 1.35,
   "net_safe": 6,
   "dragon_return_cost": 9,

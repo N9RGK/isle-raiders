@@ -25,5 +25,11 @@
        "beach": {"bare_tree": 0.1, "old_lantern": 0.08, "gravestone": 0.14}, "inland": {"bare_tree": 0.16, "gravestone": 0.12, "old_lantern": 0.08}, "tall": {}, "around": {"sea_rock": 5}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
   "fairy": {"grass": ["8f86b8", "a294c4", "b8a6d0"], "sand": "e8cfc0", "wet": "c4a8ac", "cliff": "efe0e6", "cliff_low": "a98cb0", "path": "cbb0b8", "sea": "3b6d94", "deep": "2c5178", "foam": "f6eaf6", "sky": "b79ac0",
        "shade": "b49ae0", "shade_power": 0.52, "sun": "ffe0cc", "sun_power": 0.62,
-       "beach": {"glow_flower": 0.18, "rock": 0.08}, "inland": {"mushroom": 0.2, "fairy_tree": 0.24, "glow_flower": 0.26}, "tall": {"great_mushroom": 4}, "around": {"sea_rock": 4}, "spikes": 0.0, "cracks": 0.0, "drift": ""}
+       "beach": {"glow_flower": 0.18, "rock": 0.08}, "inland": {"mushroom": 0.2, "fairy_tree": 0.24, "glow_flower": 0.26}, "tall": {"great_mushroom": 4}, "around": {"sea_rock": 4}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
+  "harvest": {"grass": ["a3b45c", "bcc26a", "d0cc7e"], "sand": "f0d49c", "wet": "d4b884", "cliff": "f2e0c4", "cliff_low": "c9a07e", "path": "dcb87e", "sea": "3a8590", "deep": "2c6673", "foam": "fbf0de", "sky": "f0c294",
+       "shade": "bda4d0", "shade_power": 0.42, "sun": "ffe9bc", "sun_power": 0.78,
+       "beach": {"rock": 0.12}, "inland": {"haystack": 0.14, "tree": 0.16, "bush": 0.14, "farm_fence": 0.14}, "tall": {}, "around": {}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
+  "ruins": {"grass": ["84a566", "9ab574", "aec284"], "sand": "ddcba8", "wet": "bfac8a", "cliff": "dcd6d0", "cliff_low": "a09aa2", "path": "b9ab92", "sea": "3a7488", "deep": "2c5a6e", "foam": "f2f0ec", "sky": "c4c4d4",
+       "shade": "a8a6d2", "shade_power": 0.44, "sun": "fff4e0", "sun_power": 0.72,
+       "beach": {"rock": 0.2}, "inland": {"tree": 0.14, "stone_blocks": 0.14, "bush": 0.18, "rock": 0.1}, "tall": {}, "around": {"sea_rock": 5}, "spikes": 0.0, "cracks": 0.0, "drift": ""}
 }

@@ -820,6 +820,12 @@ func _show_treasures() -> void:
 	if not c.my_giant().is_empty():
 		lines.append("Giant quest: heavy boots, and %s the giant" % c.my_giant().name)
 		lines.append("")
+	if c.quest_done("keep"):
+		lines.append("Old keep: a License to Crenellate, and the Crenellator himself")
+		lines.append("")
+	if c.quest_done("farm"):
+		lines.append("Farm quest: you can build a farm up to level %d" % int(c.home.farm_size))
+		lines.append("")
 	if c.has_ship():
 		lines.append("Ship quest: the %s, with room for three squads" % c.home.ship.name)
 		lines.append("")

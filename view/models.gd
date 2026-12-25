@@ -12,6 +12,7 @@ const GEMS := {
 	"mage_tower": [[Vector3(0.03, 1.5, 0), 0.6]],
 	"crystal_tower": [[Vector3(0, 1.6, 0), 1.1]],
 	"keep3": [[Vector3(0, 2.72, -0.1), 1.0]],
+	"keep4": [[Vector3(0, 3.02, -0.1), 1.3]],
 	"star_tower": [[Vector3(0, 2.05, 0), 1.35], [Vector3(0.34, 1.75, 0.2), 0.7], [Vector3(-0.34, 1.75, -0.2), 0.7]],
 }
 
@@ -27,6 +28,7 @@ const FLAGS := {
 	"landed_ship": [Vector3(0.05, 1.45, 0)],
 	"keep2": [Vector3(0, 1.4, -0.16)],
 	"keep3": [Vector3(-0.41, 1.42, -0.41), Vector3(0.41, 1.42, -0.41)],
+	"keep4": [Vector3(-0.43, 1.8, -0.43), Vector3(0.43, 1.8, -0.43), Vector3(-0.43, 1.8, 0.43), Vector3(0.43, 1.8, 0.43)],
 }
 
 
@@ -71,6 +73,26 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"great_mushroom": _mushroom(k, 3.6, Color("8a5fd0"))
 			"fairy_tree": _fairy_tree(k)
 			"glow_flower": _glow_flower(k)
+			"field1", "field2", "field3", "field4": _field(k, int(parts[0].right(1)))
+			"crop1", "crop2", "crop3", "crop4": _crop(k, int(parts[0].right(1)), int(parts[1]) if parts.size() > 1 else 0)
+			"crow": _crow(k)
+			"raccoon": _raccoon(k, false)
+			"raccoon_boss": _raccoon(k, true)
+			"goat": _goat(k)
+			"hog": _hog(k)
+			"gobbler": _gobbler(k)
+			"haystack": _haystack(k)
+			"farm_fence": _farm_fence(k)
+			"old_hall": _old_hall(k)
+			"keep_wall": _archer_wall(k, arms)
+			"keep_tower": _turret(k, k, k, Vector3.ZERO, 0.3, 0.86, 0.0)
+			"keep_ruin": _keep_ruin(k)
+			"ladder": _ladder_man(k)
+			"hammerer": _hammerer(k)
+			"siege_tower": _siege_tower(k)
+			"wall_breaker": _wall_breaker(k)
+			"warlord": _warlord(k)
+			"crenellator": _crenellator(k)
 			"hill_giant": _giant(k, Color("a9c178"))
 			"my_giant": _giant(k, MeshKit.TINT)
 			"zombie": _zombie(k, Color("93a8cc"))
@@ -129,6 +151,9 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"keep1": _keep(k, 1, "stone" if parts.size() < 2 else parts[1])
 			"keep2": _keep(k, 2, "stone" if parts.size() < 2 else parts[1])
 			"keep3": _keep(k, 3, "stone" if parts.size() < 2 else parts[1])
+			"keep4": _keep(k, 4, "stone" if parts.size() < 2 else parts[1])
+			"mine4": _mine(k, 4)
+			"farm4": _farm(k, 4)
 			"mine1": _mine(k, 1)
 			"mine2": _mine(k, 2)
 			"mine3": _mine(k, 3)
@@ -258,6 +283,7 @@ static func _keep(k: MeshKit, level: int, layer: String) -> void:
 		1: _lodge(stone, cloth, light)
 		2: _stone_keep(stone, cloth, light)
 		3: _castle(stone, cloth, light)
+		4: _crenellated(stone, cloth, light)
 
 
 ## A round tower with a crown of teeth and a pointed roof.
@@ -1893,6 +1919,10 @@ static func crew(kind: String, arms: int) -> Array:
 		"great_workshop": return [["engineer", Vector3(0.02, 0.1, 0.24)]]
 		"egg_clutch": return range(4).map(func(i: int) -> Array: return ["egg:%d" % i, Vector3(cos(i * PI / 2.0 + 0.4) * 0.14, 0.05, sin(i * PI / 2.0 + 0.4) * 0.14)])
 		"great_nest": return range(12).map(func(i: int) -> Array: return ["egg:%d" % (i % 4), Vector3(cos(i * 2.4) * 0.09 * sqrt(i + 0.6), 0.08 + (0.04 if i < 4 else 0.0), sin(i * 2.4) * 0.09 * sqrt(i + 0.6))])
+		"field1", "field2", "field3", "field4":
+			return range(5).map(func(i: int) -> Array: return ["crop%s:%d" % [kind.right(1), i], Vector3(0.05 + (i % 3) * 0.17 - 0.08, 0.03, 0.27 - (i / 3) * 0.3 - (0.0 if i < 3 else 0.02)) if i < 3 else Vector3(0.3, 0.03, -0.05 - (i - 3) * 0.2)])
+		"keep_tower": return [["sentry", Vector3(-0.1, 1.0, 0.08)], ["sentry", Vector3(0.12, 1.0, -0.08)]]
+		"keep4": return [["archer", Vector3(-0.42, 0.62, 0.0)], ["archer", Vector3(0.42, 0.62, 0.0)], ["archer", Vector3(0.0, 0.62, 0.44)]]
 		"keep1": return [["archer", Vector3(0.36, 0.88, -0.2)]]
 		"keep2": return [["archer", Vector3(-0.3, 0.97, -0.02)], ["archer", Vector3(0.3, 0.97, -0.32)]]
 		"stronghold": return [["sentry", Vector3(-0.2, 0.92, 0)], ["sentry", Vector3(0.2, 0.92, 0)]]
@@ -2659,4 +2689,265 @@ static func _glow_flower(k: MeshKit) -> void:
 		var at := Vector3(cos(a) * 0.08, 0, sin(a) * 0.08)
 		k.cone(0.01, 0.008, 0.16 + i * 0.03, at + Vector3(0, 0.08, 0), Palette.LEAF, 4)
 		k.ball(0.036, at + Vector3(0, 0.17 + i * 0.03, 0), [Color("a8f8f0"), Color("fff0a8"), Color("f8b8e8")][i], Vector3(1, 0.8, 1), 6)
+
+
+# ---------------------------------------------------------------- the hungry valley
+
+static func _field(k: MeshKit, level: int) -> void:
+	k.box(Vector3(0.94, 0.035, 0.94), Vector3(0, 0.015, 0), DIRT.lightened(0.08))
+	for i in 5:
+		k.box(Vector3(0.9, 0.03, 0.07), Vector3(0, 0.04, -0.36 + i * 0.18), DIRT.lightened(0.2))
+	for side: float in [1.0, -1.0]:
+		for i in 4:
+			k.box(Vector3(0.03, 0.15, 0.03), Vector3(-0.45 + i * 0.3, 0.08, 0.46 * side), Palette.WOOD)
+		k.box(Vector3(0.92, 0.025, 0.02), Vector3(0, 0.12, 0.46 * side), Palette.WOOD)
+	k.box(Vector3(0.34, 0.28, 0.34), Vector3(-0.27, 0.16, -0.25), Color("c25a44"))  # the barn
+	k.roof(Vector3(0.4, 0.2, 0.4), Vector3(-0.27, 0.4, -0.25), Palette.WOOD_DARK.lightened(0.15))
+	k.box(Vector3(0.16, 0.19, 0.02), Vector3(-0.27, 0.11, -0.075), Palette.PAPER)
+	k.box(Vector3(0.02, 0.21, 0.025), Vector3(-0.27, 0.11, -0.072), Color("c25a44"), Vector3(0, 0, 0.7))
+	if level > 2:
+		k.ball(0.1, Vector3(-0.32, 0.09, 0.12), Palette.THATCH, Vector3(1.2, 0.9, 1), 8)
+
+
+## One of five things growing in a field. Each is carried off whole.
+static func _crop(k: MeshKit, level: int, n: int) -> void:
+	k.part(0)
+	match level:
+		1:
+			for i in 3:
+				k.cone(0.012, 0.004, 0.08, Vector3((i - 1) * 0.045, 0.04, 0), Palette.LEAF_LIGHT, 4, Vector3(0, 0, (1 - i) * 0.4))
+		2:
+			for i in 4:
+				k.cone(0.02, 0.004, 0.2, Vector3((i % 2 - 0.5) * 0.08, 0.1, (i / 2 - 0.5) * 0.08), Palette.LEAF_LIGHT, 4, Vector3(0.1 * (i - 1.5), 0, 0.12))
+		_:
+			var big := 1.0 if level == 3 else 1.45
+			if n % 2:
+				k.ball(0.075 * big, Vector3(0, 0.06 * big, 0), Color("f08a3c"), Vector3(1.15, 0.85, 1.15), 9)
+				for i in 5:
+					var a := i * TAU / 5
+					k.ball(0.04 * big, Vector3(cos(a) * 0.05, 0.06, sin(a) * 0.05) * big, Color("ffa050"), Vector3(1, 1.3, 1), 6)
+				k.cone(0.012, 0.009, 0.05 * big, Vector3(0, 0.135 * big, 0), Palette.LEAF, 5)
+			else:
+				k.cone(0.016, 0.01, 0.3 * big, Vector3(0, 0.15 * big, 0), Palette.LEAF_LIGHT, 5)
+				for side: float in [1.0, -1.0]:
+					k.ball(0.028 * big, Vector3(0.035 * side, 0.2, 0) * big, Palette.GOLD, Vector3(0.9, 2.1, 0.9), 7)
+					k.box(Vector3(0.15, 0.01, 0.03) * big, Vector3(0.06 * side, 0.12, 0) * big, Palette.LEAF_LIGHT, Vector3(0, 0, 0.8 * side))
+
+
+static func _crow(k: MeshKit) -> void:
+	var coat := Color("5a5478")
+	k.part(0).ball(0.08, Vector3.ZERO, coat, Vector3(1.5, 0.9, 0.9), 8)
+	k.ball(0.055, Vector3(0.12, 0.06, 0), coat, Vector3.ONE, 7)
+	k.cone(0.024, 0.0, 0.1, Vector3(0.2, 0.05, 0), Palette.GOLD, 5, Vector3(0, 0, -PI / 2))
+	for z: float in [0.03, -0.03]:
+		k.ball(0.014, Vector3(0.155, 0.08, z), Palette.PAPER, Vector3.ONE, 5)
+	k.box(Vector3(0.12, 0.014, 0.09), Vector3(-0.15, 0.01, 0), coat.darkened(0.2))
+	for z: float in [1.0, -1.0]:
+		k.part(5 if z > 0 else 6, 0.02).box(Vector3(0.12, 0.014, 0.24), Vector3(0, 0.02, 0.18 * z), coat.lightened(0.1))
+		k.box(Vector3(0.08, 0.012, 0.1), Vector3(-0.02, 0.02, 0.33 * z), coat)
+
+
+static func _raccoon(k: MeshKit, boss: bool) -> void:
+	var s := 2.7 if boss else 1.0
+	var fur := Color("b4aebc")
+	for z: float in [1.0, -1.0]:
+		k.part(1 if z > 0 else 2, 0.09 * s).box(Vector3(0.045, 0.09, 0.04) * s, Vector3(0, 0.045, 0.04 * z) * s, Color("6a6478"))
+	k.part(0).ball(0.095 * s, Vector3(0, 0.17, 0) * s, fur, Vector3(0.95, 1.1, 1), 9)
+	k.ball(0.075 * s, Vector3(0.03, 0.31, 0) * s, fur, Vector3(1, 0.9, 1.15), 9)
+	k.box(Vector3(0.03, 0.035, 0.14) * s, Vector3(0.09, 0.325, 0) * s, Color("4a4458"))  # the mask
+	k.cone(0.03 * s, 0.012 * s, 0.06 * s, Vector3(0.115, 0.29, 0) * s, Palette.PAPER, 6, Vector3(0, 0, -PI / 2))
+	k.ball(0.012 * s, Vector3(0.148, 0.295, 0) * s, Palette.INK, Vector3.ONE, 5)
+	for z: float in [0.035, -0.035]:
+		k.ball(0.013 * s, Vector3(0.108, 0.33, z) * s, Palette.PAPER, Vector3.ONE, 5)
+		k.ball(0.026 * s, Vector3(0.02, 0.385, z * 1.7) * s, fur, Vector3(0.6, 1, 1), 6)
+	k.part(4, 0.15 * s)
+	for i in 4:
+		k.ball((0.045 - i * 0.004) * s, Vector3(-0.11 - i * 0.045, 0.15 + i * 0.03, 0) * s, Color("5a546a") if i % 2 else fur, Vector3.ONE, 7)
+	k.part(3, 0.22 * s).box(Vector3(0.035, 0.1, 0.035) * s, Vector3(0.03, 0.19, 0.095) * s, fur)
+	k.part(0).ball(0.075 * s, Vector3(-0.08, 0.25, 0.06) * s, Palette.THATCH, Vector3(0.9, 1.15, 1), 8)  # the sack
+	if boss:
+		k.cone(0.1 * s, 0.1 * s, 0.012 * s, Vector3(0.02, 0.39, 0) * s, Color("7a4a86"), 11)
+		k.cone(0.065 * s, 0.06 * s, 0.07 * s, Vector3(0.02, 0.43, 0) * s, Color("7a4a86"), 9)
+		k.cone(0.067 * s, 0.066 * s, 0.018 * s, Vector3(0.02, 0.405, 0) * s, Palette.GOLD, 9)
+		k.ball(0.03 * s, Vector3(0.08, 0.16, 0) * s, Palette.GOLD, Vector3(0.4, 1, 1), 8)
+
+
+static func _goat(k: MeshKit) -> void:
+	_legs(k, 0.11, 0.055, 0.13, 0.02, Palette.PAPER.darkened(0.15))
+	k.ball(0.115, Vector3(0, 0.2, 0), Palette.PAPER, Vector3(1.5, 0.9, 0.85), 9)
+	k.ball(0.065, Vector3(0.2, 0.32, 0), Palette.PAPER, Vector3(1.25, 0.95, 0.85), 8)
+	k.cone(0.0, 0.025, 0.09, Vector3(0.235, 0.235, 0), Palette.STONE, 5)
+	for z: float in [0.035, -0.035]:
+		k.cone(0.02, 0.012, 0.09, Vector3(0.17, 0.4, z), Palette.WOOD, 5, Vector3(0, 0, 0.5))
+		k.cone(0.012, 0.0, 0.07, Vector3(0.125, 0.455, z * 1.3), Palette.WOOD, 5, Vector3(0, 0, 1.2))
+		k.ball(0.022, Vector3(0.155, 0.32, z * 2.0), Palette.PAPER.darkened(0.15), Vector3(0.5, 0.5, 1.5), 5)
+	_eyes(k, Vector3(0.245, 0.345, 0), 0.036, 0.012)
+	k.ball(0.03, Vector3(-0.18, 0.25, 0), Palette.PAPER, Vector3(1, 1.3, 0.7), 5)
+
+
+static func _hog(k: MeshKit) -> void:
+	var skin := Color("e8a4a0")
+	_legs(k, 0.17, 0.12, 0.13, 0.045, skin.darkened(0.15))
+	k.ball(0.25, Vector3(0, 0.29, 0), skin, Vector3(1.35, 0.9, 0.95), 11)
+	k.ball(0.15, Vector3(0.31, 0.33, 0), skin, Vector3.ONE, 9)
+	k.cone(0.075, 0.07, 0.09, Vector3(0.45, 0.3, 0), skin.darkened(0.12), 9, Vector3(0, 0, -PI / 2))
+	for z: float in [0.03, -0.03]:
+		k.ball(0.014, Vector3(0.5, 0.31, z), Palette.INK, Vector3.ONE, 4)
+		k.cone(0.02, 0.0, 0.08, Vector3(0.43, 0.27, z * 2.6), Palette.CHALK, 5)
+		k.cone(0.055, 0.0, 0.1, Vector3(0.27, 0.48, z * 3.2), skin.darkened(0.12), 5, Vector3(z * 8, 0, -0.5))
+	_eyes(k, Vector3(0.42, 0.4, 0), 0.06, 0.018)
+	for i in 5:
+		k.cone(0.03, 0.0, 0.08, Vector3(0.18 - i * 0.09, 0.52, 0), Color("8a5a5a"), 4)
+
+
+static func _gobbler(k: MeshKit) -> void:
+	for z: float in [1.0, -1.0]:
+		k.part(1 if z > 0 else 2, 0.4).cone(0.04, 0.05, 0.4, Vector3(0, 0.2, 0.15 * z), Palette.EMBER, 6)
+		for t: float in [-0.5, 0.0, 0.5]:
+			k.cone(0.028, 0.01, 0.2, Vector3(0.09, 0.02, 0.15 * z + t * 0.12), Palette.EMBER, 5, Vector3(0, t, -PI / 2))
+	k.part(0)
+	for i in 9:  # the great fan of a tail
+		var a := -1.25 + i * 0.3125
+		k.ball(0.3, Vector3(-0.42, 0.9 + cos(a) * 0.55, sin(a) * 0.72), [Color("d0683c"), Color("e8a04c"), Color("b8503c")][i % 3], Vector3(0.18, 1.15, 0.52), 8)
+		k.ball(0.09, Vector3(-0.36, 0.9 + cos(a) * 0.76, sin(a) * 0.95), Palette.PAPER, Vector3(0.4, 1, 1), 6)
+	k.ball(0.45, Vector3(0, 0.78, 0), Color("b07a5a"), Vector3(1.1, 1, 0.95), 13)
+	k.ball(0.36, Vector3(0.16, 0.74, 0), Color("d8a070"), Vector3(0.95, 1, 0.9), 11)
+	k.cone(0.14, 0.09, 0.55, Vector3(0.36, 1.2, 0), Color("88a8d8"), 9, Vector3(0, 0, -0.25))
+	k.ball(0.15, Vector3(0.44, 1.5, 0), Color("88a8d8"), Vector3.ONE, 9)
+	k.cone(0.07, 0.0, 0.2, Vector3(0.63, 1.48, 0), Palette.GOLD, 6, Vector3(0, 0, -PI / 2 - 0.15))
+	k.ball(0.055, Vector3(0.6, 1.36, 0.02), Color("f06a5a"), Vector3(0.8, 2.3, 0.8), 7)  # the wobbly bit
+	k.ball(0.08, Vector3(0.52, 1.25, 0), Color("f06a5a"), Vector3(0.7, 1.4, 0.9), 7)
+	for z: float in [0.07, -0.07]:
+		k.ball(0.045, Vector3(0.545, 1.56, z), Palette.PAPER, Vector3.ONE, 7)
+		k.ball(0.02, Vector3(0.58, 1.56, z), Palette.INK, Vector3.ONE, 5)
+	for z: float in [1.0, -1.0]:
+		k.part(3 if z > 0 else 4, 0.95).ball(0.27, Vector3(-0.04, 0.8, 0.41 * z), Color("8a5a44"), Vector3(1.25, 0.8, 0.32), 9)
+
+
+static func _haystack(k: MeshKit) -> void:
+	k.ball(0.22, Vector3(0, 0.12, 0), Palette.THATCH.lightened(0.12), Vector3(1, 1, 1), 9)
+	k.cone(0.225, 0.04, 0.28, Vector3(0, 0.24, 0), Palette.THATCH, 9)
+	k.cone(0.01, 0.01, 0.5, Vector3(0.12, 0.28, 0.05), Palette.WOOD_DARK, 4, Vector3(0, 0, 0.35))
+
+
+static func _farm_fence(k: MeshKit) -> void:
+	for z: float in [-0.3, 0.0, 0.3]:
+		k.box(Vector3(0.045, 0.26, 0.045), Vector3(0, 0.13, z), Palette.WOOD)
+	for y: float in [0.1, 0.2]:
+		k.box(Vector3(0.025, 0.035, 0.72), Vector3(0, y, 0), Palette.WOOD.lightened(0.12))
+
+
+# ---------------------------------------------------------------- the old keep, and what comes of yours
+
+## Everything the castle has, on a bigger base, with a round tower at every corner and teeth on all of it.
+static func _crenellated(stone: MeshKit, cloth: MeshKit, light: MeshKit) -> void:
+	stone.box(Vector3(1.08, 0.3, 1.08), Vector3(0, 0.15, 0), Palette.STONE_DARK)
+	stone.box(Vector3(1.03, 0.26, 1.03), Vector3(0, 0.43, 0), Palette.STONE)
+	_teeth(stone, Vector2(0.5, 0.5), 0.6, 11)
+	for k: MeshKit in [stone, cloth, light]:
+		k.from(Vector3(0, 0.3, 0))
+	_castle(stone, cloth, light)
+	for k: MeshKit in [stone, cloth, light]:
+		k.from(Vector3.ZERO)
+	for x: float in [-0.43, 0.43]:
+		for z: float in [-0.43, 0.43]:
+			_turret(stone, cloth, light, Vector3(x, 0, z), 0.105, 1.35, 0.3)
+	_gate(stone, Vector3(0, 0.0, 0.54), 0.26, 0.42)
+	for x: float in [-0.27, 0.27]:
+		_banner(stone, cloth, Vector3(x, 0.54, 0.525), 0.13, 0.34)
+
+
+static func _old_hall(k: MeshKit) -> void:
+	k.box(Vector3(0.92, 0.12, 0.92), Vector3(0, 0.06, 0), Palette.STONE_DARK)
+	k.box(Vector3(0.74, 0.8, 0.7), Vector3(0, 0.48, 0), Palette.STONE)
+	for i in 6:  # half its teeth are missing
+		if i != 2 and i != 3:
+			for side: float in [1.0, -1.0]:
+				k.box(Vector3(0.09, 0.12, 0.07), Vector3(-0.33 + i * 0.132, 0.93, 0.32 * side), Palette.CHALK)
+	k.box(Vector3(0.4, 0.3, 0.36), Vector3(-0.06, 1.02, -0.04), Palette.PAPER)
+	k.roof(Vector3(0.44, 0.26, 0.5), Vector3(-0.06, 1.3, -0.04), Palette.THATCH.darkened(0.15), Vector3(0, PI / 2, 0.06))
+	k.box(Vector3(0.2, 0.05, 0.16), Vector3(0.08, 1.3, 0.1), Palette.WOOD_DARK, Vector3(0.3, 0.4, 0.5))  # a hole, badly patched
+	_gate(k, Vector3(0, 0.1, 0.35), 0.24, 0.42)
+	for x: float in [-0.24, 0.24]:
+		k.box(Vector3(0.09, 0.14, 0.02), Vector3(x, 0.62, 0.355), Palette.GOLD)
+	for i in 7:
+		k.ball(0.07, Vector3(-0.37, 0.2 + i * 0.09, -0.25 + (i % 3) * 0.08), Palette.LEAF if i % 2 else Palette.LEAF_LIGHT, Vector3(0.5, 1, 1), 6)
+	for x: float in [0.44, 0.44]:
+		k.cone(0.018, 0.018, 1.0, Vector3(x, 0.5, -0.3), Palette.WOOD, 5)
+	k.cone(0.018, 0.018, 1.0, Vector3(0.44, 0.5, 0.3), Palette.WOOD, 5)
+	for y: float in [0.45, 0.85]:
+		k.box(Vector3(0.16, 0.025, 0.7), Vector3(0.43, y, 0), Palette.WOOD.lightened(0.15))
+
+
+static func _keep_ruin(k: MeshKit) -> void:
+	k.box(Vector3(0.5, 0.1, 0.34), Vector3(0, 0.05, 0), Palette.STONE_DARK)
+	for b: Array in [[-0.17, 0.17, 0.05, 0.3], [0.05, 0.13, -0.06, -0.5], [0.24, 0.07, 0.14, 0.9], [-0.28, 0.06, -0.17, 0.2], [0.14, 0.07, -0.24, 1.2]]:
+		k.box(Vector3(0.18, 0.13, 0.14), Vector3(b[0], b[1], b[2]), Palette.STONE if b[1] > 0.1 else Palette.CHALK.darkened(0.12), Vector3(0.1, b[3], 0.12))
+	k.ball(0.07, Vector3(-0.1, 0.12, 0.16), Palette.LEAF_LIGHT, Vector3(1.3, 0.7, 1), 6)
+
+
+static func _ladder_man(k: MeshKit) -> void:
+	_raider(k)
+	k.part(0)
+	for z: float in [0.05, -0.05]:
+		k.box(Vector3(0.022, 0.62, 0.022), Vector3(-0.14, 0.36, z), Palette.WOOD.lightened(0.15), Vector3(0, 0, 0.18))
+	for i in 5:
+		k.box(Vector3(0.018, 0.02, 0.11), Vector3(-0.09 - i * 0.022, 0.13 + i * 0.12, 0), Palette.WOOD.lightened(0.15))
+
+
+static func _hammerer(k: MeshKit) -> void:
+	_brute(k, 0.72)
+	k.part(3, 0.37).box(Vector3(0.18, 0.17, 0.17), Vector3(0.36, 0.25, 0.195), Palette.STEEL)
+
+
+static func _siege_tower(k: MeshKit) -> void:
+	k.part(0).box(Vector3(0.62, 0.12, 0.56), Vector3(0, 0.16, 0), Palette.WOOD_DARK)
+	for x: float in [-0.21, 0.21]:
+		for z: float in [-0.28, 0.28]:
+			k.cone(0.11, 0.11, 0.06, Vector3(x, 0.11, z), Palette.WOOD, 10, Vector3(PI / 2, 0, 0))
+			k.cone(0.04, 0.04, 0.07, Vector3(x, 0.11, z), Palette.STEEL, 7, Vector3(PI / 2, 0, 0))
+	for i in 3:
+		var wide := 0.5 - i * 0.05
+		k.box(Vector3(wide, 0.34, wide), Vector3(-0.02, 0.4 + i * 0.35, 0), Palette.WOOD if i % 2 else Palette.WOOD.lightened(0.12))
+		k.box(Vector3(wide + 0.06, 0.04, wide + 0.06), Vector3(-0.02, 0.58 + i * 0.35, 0), Palette.WOOD_DARK)
+	k.box(Vector3(0.03, 0.34, 0.3), Vector3(0.21, 1.1, 0), Palette.WOOD_DARK, Vector3(0, 0, -0.2))
+	for z: float in [-0.12, 0.05]:
+		k.ball(0.07, Vector3(0.02, 1.36, z), Palette.FOE.lightened(0.2), Vector3.ONE, 7)
+		k.box(Vector3(0.012, 0.02, 0.05), Vector3(0.085, 1.37, z), Palette.FOE_GLOW)
+	k.box(Vector3(0.02, 0.24, 0.24), Vector3(0.235, 0.62, 0), Palette.PLAYERS[0].darkened(0.15))
+
+
+static func _wall_breaker(k: MeshKit) -> void:
+	_brute(k, 1.6)
+	k.part(3, 0.83).box(Vector3(0.44, 0.4, 0.4), Vector3(0.82, 0.55, 0.43), Palette.STONE_DARK)
+	k.box(Vector3(0.47, 0.07, 0.43), Vector3(0.82, 0.55, 0.43), Palette.STEEL)
+
+
+static func _warlord(k: MeshKit) -> void:
+	_brute(k, 1.95)
+	k.part(0).box(Vector3(0.06, 0.95, 0.06), Vector3(-0.42, 1.35, 0), Palette.WOOD_DARK)
+	k.box(Vector3(0.03, 0.5, 0.62), Vector3(-0.42, 1.6, 0.3), Palette.PLAYERS[0])
+	k.ball(0.08, Vector3(-0.42, 1.86, 0), Palette.GOLD, Vector3.ONE, 7)
+	for z: float in [0.5, -0.5]:
+		k.ball(0.22, Vector3(0, 1.08, z), Palette.STEEL, Vector3(1, 0.8, 1), 8)
+		k.cone(0.06, 0.0, 0.22, Vector3(0, 1.3, z * 1.1), Palette.STEEL, 5)
+
+
+## Round, proud, white-bearded, with a tower for a hat and a mallet.
+static func _crenellator(k: MeshKit) -> void:
+	k.part(1, 0.1).box(Vector3(0.06, 0.1, 0.055), Vector3(0, 0.05, 0.045), Palette.WOOD_DARK)
+	k.part(2, 0.1).box(Vector3(0.06, 0.1, 0.055), Vector3(0, 0.05, -0.045), Palette.WOOD_DARK)
+	k.part(0).ball(0.115, Vector3(0, 0.19, 0), Color("6a8ac8"), Vector3(1, 1, 1.05), 9)
+	k.box(Vector3(0.03, 0.15, 0.13), Vector3(0.1, 0.17, 0), Palette.WOOD.lightened(0.2))
+	k.ball(0.07, Vector3(0.01, 0.34, 0), Palette.SKIN, Vector3.ONE, 8)
+	k.ball(0.065, Vector3(0.045, 0.285, 0), Color.WHITE, Vector3(0.9, 1.15, 1.05), 7)
+	k.ball(0.02, Vector3(0.085, 0.345, 0), Color("f0a08a"), Vector3.ONE, 5)
+	_eyes(k, Vector3(0.068, 0.365, 0), 0.027, 0.01)
+	k.cone(0.075, 0.085, 0.09, Vector3(0, 0.435, 0), Palette.STONE, 9)
+	for i in 6:
+		var a := i * TAU / 6
+		k.box(Vector3(0.03, 0.035, 0.035), Vector3(cos(a) * 0.075, 0.495, sin(a) * 0.075), Palette.CHALK, Vector3(0, -a, 0))
+	k.part(3, 0.25).box(Vector3(0.035, 0.1, 0.035), Vector3(0.02, 0.21, 0.12), Color("6a8ac8"))
+	k.box(Vector3(0.2, 0.022, 0.022), Vector3(0.12, 0.17, 0.12), Palette.WOOD_DARK)
+	k.cone(0.045, 0.045, 0.11, Vector3(0.22, 0.17, 0.12), Palette.WOOD, 8)
 

@@ -168,6 +168,15 @@ func _arrive() -> void:
 		campaign.home.erase("nests_gone")
 		changed.emit()
 		hud.toast("Your dragon nest is a mage tower again, and you got the gold back. Win the dragon quest to get a dragon of your own!", 9.0)
+	elif int(campaign.home.get("farm_gone", 0)) > 0:
+		campaign.home.erase("farm_gone")
+		changed.emit()
+		hud.toast("Your farm is packed away. Save the hungry valley on a trip, and it comes back just as big as it was!", 10.0)
+	elif campaign.home.get("keep_new", false):
+		campaign.home.erase("keep_new")
+		changed.emit()
+		hud.banner("The Crenellator has moved in!")
+		hud.toast("Tap your hall to see what he can make of it", 7.0)
 	elif campaign.home.get("raised", false):
 		campaign.home.erase("raised")
 		changed.emit()
@@ -192,7 +201,7 @@ func _arrive() -> void:
 	elif campaign.knows_siege() and not campaign.has_workshop():
 		hud.hint("The engineer is here! Tap Workshop, then tap where she should live")
 	elif int(campaign.home.trips) == 0 and campaign.home.buildings.size() == 1:
-		hud.hint("This is your island. Build a gold mine or a farm, then sound the horn")
+		hud.hint("This is your island. Build a gold mine, then sound the horn")
 
 
 ## The home island is drawn from a battle that never starts, so it looks and measures exactly like the real thing.

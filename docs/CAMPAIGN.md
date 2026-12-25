@@ -272,6 +272,25 @@ while brambles stand).
 - **One animal for each win** (Dan). She keeps turning up (`again` in the quest) until you have them all. More can be added to `animals` in `data/campaign.json`.
 - On the way: lucky paw (squads 12% faster), fox lantern (boats take 25% longer). Keepsake: the fox's bell.
 
+## Farm quest (built in 0.18; Dan, 2026-12-24)
+
+One island, eight rounds (`harvest`). Three fields that grow after rounds 2, 4 and 7. A field is a nest whose eggs are crops (`eggs`, `replant`: two supplies a crop). Raccoons carry crops to
+the boats, crows fly over everything (only arrows and magic reach them), goats and hogs eat on the spot (`gobbles`). The Raccoon Boss in round 4, the Great Gobbler in round 8.
+
+- **Nobody has a farm before winning this.** It has `first`, so it is the first surprise on normal trips. A farm from before 0.18 is packed away on loading (`farm_was`): its gold and Star
+  Hearts stay in it, and **it comes back at its old size** with the first win (Dan).
+- **Every return and win unlocks the next size** (Dan): `farm_size`, up to the windmill farm. Magic seeds, the keepsake, count as having won.
+
+## Old keep quest (built in 0.18; Dan, 2026-12-24)
+
+One island made by `core/oldkeep.gd`, ten rounds (`ruins`). A hall on a hill with sixteen ruins round it. After every round each player taps ruins (three alone, two each for two, one each for
+more) and **the Crenellator** walks there and builds them back, hiding under his bucket when raiders come close. Ladder crews climb walls nobody guards, siege towers pour raiders over them. The Wall Breaker in
+round 5, the Raider Warlord in round 10.
+
+- **The prize:** he moves in with a License to Crenellate and opens the later upgrades of the hall: the royal castle, and a new fourth level, the crenellated castle, whose archers shoot by themselves.
+  The mine and the farm get a fourth level with it. The stone keep stays open to everyone, and nobody loses a castle they have (Dan). Until then the hall shows no next level.
+- Keepsake: the golden trowel. This replaces the broken fortress island; super walls could come from him later.
+
 ## Siege quest (built in 0.13)
 
 One island, ten rounds, open from the third trip on. An old quarry: raiders want the engineer's machines. **Keep her workshop standing.** A trebuchet already stands there and everyone

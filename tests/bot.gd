@@ -31,6 +31,9 @@ func think() -> void:
 	if not sim.lawn.is_empty():
 		_garden()
 		return
+	var ruins: Array = sim.works.filter(func(w: Dictionary) -> bool: return w.state == "ruin")
+	if not ruins.is_empty():
+		sim.apply(id, {"c": "rebuild", "tile": int(ruins[rng.below(ruins.size())].tile)})
 	_spend()
 	if style == "towers" or (style == "casual" and rng.below(4) > 0):
 		return

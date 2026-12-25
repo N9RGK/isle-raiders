@@ -208,6 +208,8 @@ func _show_holes() -> void:
 	for pair: Array in meta.get("doors", []):
 		for t: Variant in pair:
 			there["%d magic_door" % int(t)] = true
+	for w: Dictionary in meta.get("works", []):
+		there["%d keep_ruin" % int(w.tile)] = true
 	for key: String in _holes.keys():
 		if not there.has(key):
 			_holes[key].queue_free()
@@ -298,6 +300,13 @@ func show_events(list: Array) -> void:
 			"bump":
 				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.15, e.y), Palette.CHALK, 10, 0.14)
 				rig.shake(0.06)
+			"mended":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.4, 0), Palette.GOLD, 24, 0.25)
+				effects.words(terrain.tile_top(int(e.tile)) + Vector3(0, 0.8, 0), "Good as new!")
+			"climbed":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.6, 0), Palette.WOOD, 12, 0.15)
+			"crops_grow":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.LEAF_LIGHT, 20, 0.2)
 			"grave":
 				var hole := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
 				for i in int(float(e.wait) / 0.18):
@@ -432,7 +441,7 @@ func show_events(list: Array) -> void:
 				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.THATCH, 6, 0.1)
 			"egg_back":
 				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.GOLD, 10, 0.12)
-				effects.words(terrain.tile_top(int(e.tile)), "Egg saved!")
+				effects.words(terrain.tile_top(int(e.tile)), "Saved!")
 			"downed":
 				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), Palette.INK, 14, 0.24)
 				rig.shake(0.15)
@@ -538,7 +547,7 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 		# Turn each one a little differently, by quarter turns, so rows of houses look lived in.
 		if GameData.all().buildings[kind].family == "garden":  # garden things look down their row
 			node.rotation.y = 0.0 if t % island.size > island.size / 2 else PI
-		elif kind == "giant_hill":
+		elif kind in ["giant_hill", "old_hall"]:
 			node.rotation.y = 0.0
 		elif arms <= 0 and not kind in Models.FLAGS:  # a hall always shows its gate
 			node.rotation.y = (t * 7 % 4) * PI / 2.0 + (t * 13 % 7 - 3) * 0.04

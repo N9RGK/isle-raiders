@@ -59,6 +59,8 @@ func _init() -> void:
 	_test_giant_quest()
 	_test_animals()
 	_test_fox_quest()
+	_test_farm_quest()
+	_test_old_keep()
 	_test_surprises()
 	_test_siege()
 	_test_cards()
@@ -842,6 +844,7 @@ func _test_family_islands() -> void:
 	for sd in range(1, 41):
 		var c := _campaign(sd)
 		c.home.trips = 4
+		c.home.met = c.book.quests.keys()
 		c._learn("spear")
 		var plain := c.trip_setup("normal")
 		c.maps = [m]
@@ -1257,6 +1260,7 @@ func _test_campaign() -> void:
 		var isle := c.island()
 		ok(isle.level[hall] > 0 and isle.ramp[hall] < 0, "hall on solid ground")
 		c.home.gold = 999
+		c.home.quest.farm = 1
 		var all_in := true
 		for kind: String in ["mine1", "farm1", "cottage", "cottage", "cottage", "tower", "wall", "gatehouse"]:
 			all_in = all_in and _home_build(c, kind) >= 0
@@ -1266,6 +1270,8 @@ func _test_campaign() -> void:
 	var mine := _home_build(c, "mine1")
 	ok(mine >= 0 and c.home.gold == 10 and c.perks().supplies == 3, "the mine helps in battle")
 	ok(not c.shop().has("mine1") and c.shop().has("cottage"), "one of each main building, any number of others")
+	ok(not c.shop().has("farm1"), "no farm before its quest")
+	c.home.quest.farm = 1
 	ok(_home_build(c, "farm1") < 0, "gold runs out")
 	c.home.gold = 200
 	ok(c.upgrade(mine) == "your hall must be better first", "nothing outgrows the hall")
@@ -1622,6 +1628,129 @@ func _test_fox_quest() -> void:
 	sim.dispose()
 
 
+func _test_farm_quest() -> void:
+	# A home from before the quest
+	var c := _campaign()
+	c.home.quest.farm = 1
+	c.home.gold = 900
+	_home_build(c, "farm1")
+	for b: Dictionary in c.home.buildings:
+		if b.kind == "farm1":
+			b.kind = "farm3"
+	var old: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
+	old.home.quest.erase("farm")
+	old.home.erase("farm_size")
+	old.home.erase("farm_was")
+	c = CoreCampaign.new(GameData.all())
+	ok(c.from_dict(old) and c.level_of("farm") == 0 and int(c.home.farm_was) == 3 and int(c.home.farm_gone) == 1 and c.home.gold == old.home.gold, "today's farm is packed away")
+	ok(c.perks().soldiers == 0 and not c.shop().has("farm1"), "and gated behind the quest")
+	var twice := CoreCampaign.new(GameData.all())
+	ok(twice.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and int(twice.home.farm_was) == 3 and int(twice.home.get("farm_gone", 0)) == 0, "it is remembered, and said only once")
+	c.finish(c.trip_setup("farm:1").trip, {"won": false})
+	ok(c.level_of("farm") == 0, "not for losing")
+	c.finish(c.trip_setup("farm:1").trip, {"won": true})
+	ok(c.level_of("farm") == 3 and c.perks().soldiers == 3 and not c.more_from("farm"), "win, and it is back at its old size")
+	ok(twice.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and twice.level_of("farm") == 3, "and stays")
+	# A new one
+	c = _campaign()
+	c.finish(c.trip_setup("farm:1").trip, {"won": true})
+	c.home.buildings[0].kind = "keep2"
+	c.home.gold = 500
+	c.home.hearts = 5
+	var farm := -1
+	for b: Dictionary in c.home.buildings:
+		farm = int(b.tile) if b.kind == "farm1" else farm
+	ok(farm >= 0 and c.upgrade(farm) != "" and c.more_from("farm"), "the first win brings a small farm, and no more than that")
+	c.home.trips = 3
+	c.home.met = c.book.quests.keys()
+	ok(c.my_needs().get("farm") == 1, "the valley can turn up again")
+	c.finish(c.trip_setup("farm:1").trip, {"won": true})
+	ok(c.upgrade(farm) == "" and c.level_of("farm") == 2, "a second win unlocks the big farm")
+	c.finish(c.trip_setup("farm:1").trip, {"won": true})
+	ok(int(c.home.farm_size) == 3 and not c.more_from("farm"), "a third the windmill farm")
+	# The fields
+	var setup := c.trip_setup("farm:1")
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, {})
+	ok(sim.houses_standing() == 3, "three farms")
+	var field: CoreBuilding = sim.buildings.values()[0]
+	var hog := sim._add_unit("hog", 1, 1)
+	sim._bite(hog, field)
+	sim._bite(hog, field)
+	ok(hog.loot.is_empty() and field.hp < field.max_hp * 0.65, "a hog eats on the spot")
+	sim.players[0].supplies = 3
+	ok(sim.repair_cost(field) == 4 and sim.apply(0, {"c": "repair", "tile": field.tile}) == "" and sim.players[0].supplies == 1 and sim.repair_cost(field) == 2, "crops can be planted again, two supplies each")
+	sim._start_wave()
+	sim._pending_boats = [{"kind": "raccoon", "count": 1, "delay": 9999.0, "tough": 1.0}]
+	for s in sim.squads:
+		for m in s.members:
+			m.dead = true
+	var crow := sim._add_unit("crow", 1.0, 1.0)
+	for i in 20 * 40:
+		sim.step()
+	ok(not sim.units.has(crow) and sim.eggs_lost >= 3, "a crow flies off with one")
+	var was := field.kind
+	sim._grow_homes()
+	ok(was == "field1" and field.kind == "field2", "crops grow")
+	sim.dispose()
+
+
+func _test_old_keep() -> void:
+	var c := _campaign()
+	c.home.buildings[0].kind = "keep2"
+	var hall := int(c.home.buildings[0].tile)
+	ok(c.next_level("keep2").is_empty() and c.upgrades_at(hall).is_empty(), "the castle is a secret until the Crenellator comes")
+	var has := _campaign()
+	has.home.buildings[0].kind = "keep3"
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(has.to_dict()))) and again.level_of("keep") == 3, "nobody loses a castle they have")
+	c.finish(c.trip_setup("keep:1").trip, {"won": true})
+	ok(c.next_level("keep2").kind == "keep3", "then he opens it")
+	c.home.buildings[0].kind = "keep3"
+	ok(c.next_level("keep3").kind == "keep4", "and one more above it")
+	var fight := c.attack_setup()
+	ok(fight.waves.size() == 10 and fight.bosses.has("10"), "raiders come for that one too")
+	c.home.gold = 999
+	c.home.hearts = 9
+	c.finish(fight.trip, {"won": true, "mine": true})
+	ok(c.level_of("keep") == 4 and c.next_level("keep4").is_empty(), "the crenellated castle")
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.level_of("keep") == 4, "is saved")
+	for seed_value in range(1, 25):
+		var isle := CoreOldKeep.make_island(17, seed_value)
+		var land := range(isle.level.size()).filter(func(t: int) -> bool: return isle.level[t] > 0)
+		ok(isle.reachable_from(17 * 8 + 8).size() == land.size() and isle.landings.size() >= 7, "island %d: every part can be reached, and boats can land" % seed_value)
+	var setup := c.trip_setup("keep:1")
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, {})
+	ok(sim.works.size() == 16 and int(sim.players[0].builds) == 2, "sixteen ruins, and two to begin with")
+	var tile := int(sim.works[1].tile)
+	ok(sim.apply(0, {"c": "build", "kind": "tower", "tile": tile}) != "" and sim.apply(0, {"c": "rebuild", "tile": 3}) != "", "ruins are his job, and only ruins")
+	ok(sim.apply(0, {"c": "rebuild", "tile": tile}) == "" and int(sim.players[0].builds) == 1, "ask him")
+	for i in 20 * 25:
+		sim.step()
+	ok(sim.buildings.has(tile) and sim.buildings[tile].kind == "keep_wall", "and he builds it")
+	var man := sim._add_unit("ladder", sim.island.center_x(tile), sim.island.center_y(tile) - 0.7)
+	for s in sim.squads:
+		for m in s.members:
+			m.x = 8.5
+			m.y = 14.5
+	sim._rebuild_buckets()
+	var over := false
+	for i in 80:
+		over = over or CoreOldKeep.climb(sim, man, tile) and man.y > sim.island.center_y(tile)
+	ok(man.y > sim.island.center_y(tile), "a ladder goes over an empty wall")
+	sim._hurt_building(sim.buildings[tile], 99999.0)
+	ok(not sim.buildings.has(tile) and sim.works[1].state == "ruin", "knocked down, it is a ruin again")
+	for w: Dictionary in sim.works:
+		w.state = "asked"
+	for i in 20 * 60 * 4:
+		sim.step()
+	ok(sim.works.all(func(w: Dictionary) -> bool: return w.state == "done"), "he can finish all of it")
+	var next := sim.nav.field_to("house", [sim._some_house()], false)
+	ok(sim.nav.field_to("any", sim.buildings.keys(), false).size() == next.size(), "and raiders still find their way")
+	sim.dispose()
+
+
 func _test_surprises() -> void:
 	var c := _campaign()
 	ok(c.surprise("normal", false, c.my_needs()) == "", "the first trip is just a trip")
@@ -1634,7 +1763,13 @@ func _test_surprises() -> void:
 			if found != "":
 				seen[found] = choice
 				ok(str(c.book.quests[found.get_slice(":", 0)].trip) == choice, "%s belongs to %s trips" % [found, choice])
-	ok(seen.has("giant:1") and seen.has("dragon:1") and seen.has("siege:1") and seen.has("boat:1"), "every quest turns up: %s" % [seen.keys()])
+	ok(seen.has("farm:1") and seen.has("dragon:1") and not seen.has("giant:1"), "the farm comes before the rest: %s" % [seen.keys()])
+	for seed_value in range(1, 200):
+		c = _campaign(seed_value)
+		c.home.trips = 3
+		c.home.met = ["farm"]
+		seen[c.surprise("normal", false, c.my_needs())] = true
+	ok(["giant:1", "fox:1", "keep:1", "siege:1", "boat:1"].all(func(q: String) -> bool: return seen.has(q)), "every quest turns up: %s" % [seen.keys()])
 	c.home.dry = 9
 	ok(c.surprise("normal", false, c.my_needs()) != "", "nobody waits for ever")
 	c.home.met = c.book.quests.keys().filter(func(q: String) -> bool: return c.book.quests[q].trip == "normal")
@@ -1887,7 +2022,7 @@ func _test_map_pieces() -> void:
 		ok(GameData.all().looks.has(look), "tile set %s exists" % look)
 	ok(GameData.all().looks.keys().all(func(k: String) -> bool: return book.looks.has(k)), "every tile set can be picked")
 	for kind: String in all:
-		ok(book.buildings.has(kind) == (all[kind].family in ["tower", "wall", "forge"]), "%s: the map maker knows what may be built" % kind)
+		ok(book.buildings.has(kind) == (all[kind].family in ["tower", "wall", "forge"] and not kind.begins_with("keep_")), "%s: the map maker knows what may be built" % kind)
 	var m := CoreMap.new(book)
 	m.surprise(5)
 	m.id = "0123456789ab"
@@ -2436,6 +2571,7 @@ func _test_home_keeps() -> void:
 func _test_campaign_battles() -> void:
 	var c := _campaign()
 	c.home.gold = 500
+	c.home.quest.farm = 1
 	_home_build(c, "mine1")
 	_home_build(c, "farm1")
 	_home_build(c, "tower")

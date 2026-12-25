@@ -11,9 +11,9 @@
   "move_gold": 5,
   "cottage_gold": 2,
   "main": {
-    "keep": [{}, {"gold": 40, "hearts": 1}, {"gold": 80, "hearts": 2}],
-    "mine": [{"gold": 20, "supplies": 3}, {"gold": 35, "hearts": 1, "supplies": 6}, {"gold": 60, "hearts": 1, "supplies": 10}],
-    "farm": [{"gold": 20, "soldiers": 1}, {"gold": 35, "hearts": 1, "soldiers": 2}, {"gold": 60, "hearts": 1, "soldiers": 3}]
+    "keep": [{}, {"gold": 40, "hearts": 1}, {"gold": 80, "hearts": 2}, {"gold": 130, "hearts": 3}],
+    "mine": [{"gold": 20, "supplies": 3}, {"gold": 35, "hearts": 1, "supplies": 6}, {"gold": 60, "hearts": 1, "supplies": 10}, {"gold": 100, "hearts": 2, "supplies": 14}],
+    "farm": [{"gold": 20, "soldiers": 1}, {"gold": 35, "hearts": 1, "soldiers": 2}, {"gold": 60, "hearts": 1, "soldiers": 3}, {"gold": 100, "hearts": 2, "soldiers": 4}]
   },
   "everyday": {"cottage": 10, "tower": 8, "wall": 3, "gatehouse": 6, "healer": 20},
   "start_squads": ["guard", "archer", "guard"],
@@ -36,8 +36,8 @@
   },
   "boss_power": {"normal": [0.55, 0.75, 1.0], "scary": [0.8, 1.05, 1.3], "last": [0.95]},
   "trip_scale": {"normal": 1.0, "scary": 1.25, "last": 1.0},
-  "attack_waves": [[1, 1, 2, 2, 3, 3, 4, 4], [1, 2, 3, 3, 4, 4, 5, 5, 6, 6]],
-  "attack_bosses": [{"4": "rat_king", "8": "captain"}, {"5": "rat_king", "10": "giant"}],
+  "attack_waves": [[1, 1, 2, 2, 3, 3, 4, 4], [1, 2, 3, 3, 4, 4, 5, 5, 6, 6], [2, 3, 4, 4, 5, 6, 6, 7, 7, 8]],
+  "attack_bosses": [{"4": "rat_king", "8": "captain"}, {"5": "rat_king", "10": "giant"}, {"4": "captain", "7": "witch_queen", "10": "warlord"}],
   "islands": {
     "village": {"bosses": {"5": "rat_king", "10": "captain"}, "title": "Spear village", "story": "A small village is about to be raided. Its spearmen will fight beside you.", "unit": "spear", "villagers": "spear"},
     "cove": {"bosses": {"5": "captain", "10": "giant"}, "title": "Smugglers' cove", "story": "There is gold hidden all over this island.", "gold": 15},
@@ -174,6 +174,39 @@
          ]}
       ]
     },
+    "farm": {"from_trip": 1, "trip": "normal", "first": true, "again": 1, "name": "Farm quest", "icon": "farm1", "islands": [
+        {"island": "valley", "look": "harvest", "title": "The hungry valley", "story": "It's nearly harvest time, and every hungry critter for miles has noticed. Guard the fields!", "about": "Save the harvest!", "gold": 40, "hearts": 1, "gives": "farm",
+         "scale": 1.25, "fierce": 1.7, "boss_power": 1.3, "bosses": {"4": "raccoon_boss", "8": "gobbler"}, "supplies": 5,
+         "homes": {"kind": "field1", "count": 3, "grows": [2, 4, 7]},
+         "waves": [
+          [{"kind": "raccoon", "count": 4, "delay": 0}],
+          [{"kind": "raccoon", "count": 5, "delay": 0}, {"kind": "crow", "count": 3, "delay": 5}],
+          [{"kind": "goat", "count": 6, "delay": 0}, {"kind": "raccoon", "count": 3, "delay": 6}],
+          [{"kind": "raccoon", "count": 6, "delay": 0}, {"kind": "crow", "count": 4, "delay": 5}],
+          [{"kind": "hog", "count": 2, "delay": 0}, {"kind": "raccoon", "count": 6, "delay": 4}],
+          [{"kind": "crow", "count": 8, "delay": 0}, {"kind": "goat", "count": 5, "delay": 6}, {"kind": "raccoon", "count": 4, "delay": 10}],
+          [{"kind": "hog", "count": 3, "delay": 0}, {"kind": "goat", "count": 5, "delay": 5}, {"kind": "raccoon", "count": 7, "delay": 9}, {"kind": "crow", "count": 4, "delay": 13}],
+          [{"kind": "raccoon", "count": 9, "delay": 0}, {"kind": "goat", "count": 5, "delay": 6}, {"kind": "hog", "count": 2, "delay": 10}]
+         ]}
+      ]
+    },
+    "keep": {"from_trip": 2, "trip": "normal", "name": "Old keep quest", "icon": "crenellator", "islands": [
+        {"island": "oldkeep", "look": "ruins", "title": "The old keep", "story": "The Crenellator's keep is falling down, and raiders are coming! Tap a ruin and he builds it back.", "about": "Help him build it back strong!", "gold": 70, "hearts": 2, "gives": "keep",
+         "scale": 1.25, "fierce": 2.5, "boss_power": 2.0, "bosses": {"5": "wall_breaker", "10": "warlord"}, "supplies": 5, "oldkeep": true,
+         "waves": [
+          [{"kind": "raider", "count": 8, "delay": 0}],
+          [{"kind": "raider", "count": 9, "delay": 0}, {"kind": "ladder", "count": 3, "delay": 6}],
+          [{"kind": "ladder", "count": 7, "delay": 0}, {"kind": "raider", "count": 7, "delay": 5}],
+          [{"kind": "hammerer", "count": 4, "delay": 0}, {"kind": "ladder", "count": 6, "delay": 5}, {"kind": "raider", "count": 6, "delay": 9}],
+          [{"kind": "shield", "count": 7, "delay": 0}, {"kind": "ladder", "count": 5, "delay": 5}],
+          [{"kind": "siege_tower", "count": 1, "delay": 0}, {"kind": "raider", "count": 9, "delay": 3}, {"kind": "ladder", "count": 5, "delay": 8}],
+          [{"kind": "ram", "count": 3, "delay": 0}, {"kind": "hammerer", "count": 4, "delay": 5}, {"kind": "ladder", "count": 8, "delay": 9}],
+          [{"kind": "siege_tower", "count": 2, "delay": 0}, {"kind": "shield", "count": 8, "delay": 4}, {"kind": "ladder", "count": 6, "delay": 9}],
+          [{"kind": "hammerer", "count": 7, "delay": 0}, {"kind": "ladder", "count": 10, "delay": 5}, {"kind": "siege_tower", "count": 2, "delay": 9}, {"kind": "raider", "count": 8, "delay": 13}],
+          [{"kind": "raider", "count": 10, "delay": 0}, {"kind": "ladder", "count": 8, "delay": 5}, {"kind": "siege_tower", "count": 2, "delay": 9}, {"kind": "hammerer", "count": 4, "delay": 14}]
+         ]}
+      ]
+    },
     "siege": {"from_trip": 2, "trip": "normal", "name": "Siege quest", "icon": "trebuchet", "islands": [
         {"island": "quarry", "look": "quarry", "title": "The siege engineer", "story": "Raiders want her machines! Keep the workshop standing. You can build trebuchets here.",
          "about": "Somebody is throwing rocks. Big ones.", "gold": 60, "hearts": 2, "gives": "siege", "scale": 1.1, "fierce": 1.35, "boss_power": 0.75, "supplies": 8,
@@ -215,6 +248,7 @@
   "keepsakes": {
     "giant_flower": {"name": "Giant's flower", "blurb": "A giant is waiting for you on your next island.", "needs": "quest:giant", "icon": "my_giant"},
     "fox_bell": {"name": "Fox's bell", "blurb": "The fairy fox comes along, and one animal of your choice.", "needs": "quest:fox", "icon": "fairy_fox"},
+    "golden_trowel": {"name": "Golden trowel", "blurb": "The Crenellator is waiting on your next island.", "needs": "quest:keep", "icon": "crenellator"},
     "dragon_egg": {"name": "Dragon egg", "blurb": "Your next island starts with a dragon egg.", "needs": "quest:dragon", "icon": "egg"},
     "siege_plans": {"name": "Siege plans", "blurb": "The engineer is waiting on your next island.", "needs": "quest:siege", "icon": "trebuchet"},
     "ship_wheel": {"name": "Ship's wheel", "blurb": "Your next island starts with a ship of your own.", "needs": "quest:boat", "icon": "landed_ship"},

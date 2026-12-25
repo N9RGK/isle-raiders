@@ -86,6 +86,7 @@ var _only_row := -1  # while set, _nearest looks at this row only
 var giant: CoreUnit = null
 var _giant_visits := {}  # wave -> {leaves, stays}, or {} when he fights to the end
 var _volleys := {}  # wave -> how many times boulders come over the hill
+var works: Array = []  # the old keep: what can be rebuilt, see core/oldkeep.gd
 var burrows := {}  # bunny squad -> [tile, tile]
 var doors: Array = []  # magic doors that stand here: [[tile, tile]]
 var _fox_waves: Array = []
@@ -131,6 +132,8 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	_brambles = setup.get("brambles", {})
 	if setup.has("lawn"):
 		setup = setup.merged({"island": CoreLawn.make_island(int(rules.island_size), seed_value, setup.lawn.clutter)})
+	if setup.get("oldkeep", false):
+		setup = setup.merged({"island": CoreOldKeep.make_island(int(rules.island_size), seed_value)})
 	island = setup.island if setup.has("island") else CoreIsland.generate(int(setup.get("size", rules.island_size)), seed_value)
 	if setup.has("look"):
 		island.look = str(setup.look)
@@ -140,6 +143,8 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	_rebuild_buckets()
 	if setup.has("lawn"):
 		CoreLawn.begin(self, setup.lawn)
+	elif setup.get("oldkeep", false):
+		CoreOldKeep.begin(self)
 	elif setup.has("buildings"):
 		for b: Dictionary in setup.buildings:
 			_add_building(str(b.kind), int(b.tile))
@@ -211,7 +216,7 @@ func add_player(id: int, player_name: String, wish := -1, perks := {}) -> void:
 	var brings := _fair_perks(perks)
 	players[id] = {"id": id, "perks": brings, "name": short_name, "color": color, "supplies": old.get("supplies", purse + int(brings.supplies) + _gift),
 		"gear": gear, "training": training, "offer": old.get("offer", []), "hearts": old.get("hearts", 1 if relic == "found" else 0),
-		"score": old.get("score", 0), "house": old.get("house", -1)}  # house: where their flag flies, just for fun
+		"score": old.get("score", 0), "builds": old.get("builds", 0 if works.is_empty() else 2), "house": old.get("house", -1)}  # house: where their flag flies, just for fun
 	_left.erase(short_name)
 	# A squad left behind by someone who dropped out comes first.
 	var given := 0
@@ -597,6 +602,8 @@ func apply(player: int, cmd: Dictionary) -> String:
 			if s == null or s.owner != player:
 				return "not your squad"
 			return CoreAnimals.order(self, s)
+		"rebuild":
+			return CoreOldKeep.order(self, player, _whole(cmd.get("tile")))
 		"stomp":
 			var s := squad_by_id(_whole(cmd.get("squad")))
 			if s == null or s.kind != "my_giant" or (s.owner != player and s.owner != -1):
@@ -723,6 +730,8 @@ func repair_rate() -> float:
 
 
 func repair_cost(b: CoreBuilding) -> int:
+	if b.spec.has("replant"):  # crops can be sown again
+		return ceili((b.max_hp - b.hp) / _egg_worth(b) - 0.05) * int(b.spec.replant)
 	return 0 if b.spec.has("eggs") else ceili((b.max_hp - b.hp) / repair_rate() - 0.05)  # nobody can mend a stolen egg
 
 
@@ -740,7 +749,16 @@ func _cmd_repair(player: int, tile: int) -> String:
 	if pay <= 0:
 		return "not enough supplies"
 	players[player].supplies -= pay
-	b.hp = minf(b.max_hp, b.hp + pay * repair_rate()) if pay < cost else b.max_hp
+	if b.spec.has("replant"):
+		var sown := pay / int(b.spec.replant)
+		if sown < 1:
+			players[player].supplies += pay
+			return "not enough supplies"
+		players[player].supplies += pay - sown * int(b.spec.replant)
+		b.hp = minf(b.max_hp, b.hp + sown * _egg_worth(b))
+		nav.forget("house")
+	else:
+		b.hp = minf(b.max_hp, b.hp + pay * repair_rate()) if pay < cost else b.max_hp
 	_events.append({"e": "repaired", "tile": tile})
 	meta_version += 1
 	return ""
@@ -1005,6 +1023,8 @@ func why_not_build(tile: int, kind := "") -> String:
 		return "keep the slope clear"
 	if buildings.has(tile):
 		return "already built on"
+	if works.any(func(w: Dictionary) -> bool: return int(w.tile) == tile):
+		return "that's part of the old keep"
 	if doors.any(func(d: Array) -> bool: return tile in d):
 		return "keep the magic door clear"
 	if not island.lawn.is_empty() and kind != "":
@@ -1481,6 +1501,8 @@ func _step_waves() -> void:
 func _end_wave() -> void:
 	meta_version += 1
 	CoreAnimals.end_treats(self)
+	if not works.is_empty():
+		CoreOldKeep.pay(self)
 	if wave >= waves.size() and not endless:
 		phase = WON
 		_events.append({"e": "won"})
@@ -1519,13 +1541,13 @@ func _end_wave() -> void:
 func _grow_homes() -> void:
 	for b: CoreBuilding in buildings.values():
 		var next := b.kind.left(-1) + str(int(b.kind.right(1)) + 1)
-		if b.spec.family == "house" and b.kind.begins_with("ship_frame") and building_specs.has(next):
+		if b.spec.family == "house" and _homes.has("grows") and building_specs.has(next):
 			var better := (float(building_specs[next].hp) - float(b.spec.hp)) * (1.0 + card_power("thick"))
 			b.max_hp += better
 			b.hp += better
 			b.kind = next
 			b.spec = building_specs[next]
-			_events.append({"e": "ship_grows", "tile": b.tile, "kind": next})
+			_events.append({"e": "ship_grows" if next.begins_with("ship") else "crops_grow", "tile": b.tile, "kind": next})
 			_buildings_changed()
 
 
@@ -1573,6 +1595,8 @@ func step() -> void:
 				u.stun -= dt * (2.0 if u.squad != null and players.has(u.squad.owner) and players[u.squad.owner].perks.get("boots", false) else 1.0)
 				u.moving = false
 				u.fighting = false
+			elif u.kind == "crenellator":
+				CoreOldKeep.step_builder(self, u)
 			elif u.kind == "fairy_fox":
 				CoreFox.step(self, u)
 			elif u.kind == "owl":
@@ -1599,6 +1623,8 @@ func step() -> void:
 			u.fighting = false
 		elif u == giant:
 			CoreGiant.step(self, u)
+		elif u.spec.has("steals_by_air"):
+			_step_crow(u)
 		elif u.kind == "bramble":
 			CoreFox.step_bramble(self, u)
 		elif u.spec.get("afloat", false):
@@ -2021,6 +2047,11 @@ func _step_foe(u: CoreUnit) -> void:
 			u.moving = false
 			u.fighting = true
 			u.facing = atan2(gy, gx)
+			if u.spec.has("climbs") and CoreOldKeep.climb(self, u, next):
+				return
+			if u.spec.has("unloads") and buildings[next].spec.family in ["wall", "house"]:
+				CoreOldKeep.unload(self, u, next)
+				return
 			if u.spec.has("keg"):  # that is what the barrel is for
 				u.dead = true
 			elif u.wait <= 0.0:
@@ -2089,6 +2120,8 @@ func _hurt_building(b: CoreBuilding, damage: float) -> void:
 		if b.spec.family == "house":
 			houses_lost += 1
 			_lost_this_wave += 1
+		if not works.is_empty():
+			CoreOldKeep.fell(self, b.tile)
 		_events.append({"e": "fell", "tile": b.tile, "kind": b.kind})
 		_buildings_changed()
 
@@ -2243,11 +2276,14 @@ func _take_egg(u: CoreUnit, b: CoreBuilding) -> void:
 	if b.hp <= 0.5:
 		return
 	b.hp = maxf(0.0, b.hp - _egg_worth(b))
-	u.loot.append(b.tile)
+	if u.spec.get("gobbles", false):  # eaten on the spot
+		eggs_lost += 1
+	else:
+		u.loot.append(b.tile)
 	u.target = null
 	meta_version += 1
 	nav.forget("house")
-	_events.append({"e": "egg_taken", "id": u.id, "tile": b.tile})
+	_events.append({"e": "egg_taken", "id": u.id, "tile": b.tile, "crop": b.spec.has("replant"), "eaten": u.spec.get("gobbles", false)})
 
 
 func _run_with_egg(u: CoreUnit) -> void:
@@ -2267,6 +2303,42 @@ func _run_with_egg(u: CoreUnit) -> void:
 		if next >= 0 and buildings.has(next) and u.wait <= 0.0:
 			u.wait = float(u.spec.cooldown)
 			_hurt_building(buildings[next], float(u.spec.damage))
+
+
+## Straight to a field, over walls and squads, and straight out to sea with what it finds. Only arrows and magic reach it.
+func _step_crow(u: CoreUnit) -> void:
+	u.wait -= dt
+	u.moving = true
+	u.fighting = true  # low enough to shoot at
+	var goal := -1
+	if u.loot.is_empty():
+		var best := 999999
+		for t: int in buildings:
+			if buildings[t].spec.has("eggs") and buildings[t].hp > 0.5 and _far(t, island.tile_at(u.x, u.y)) < best:
+				best = _far(t, island.tile_at(u.x, u.y))
+				goal = t
+		if goal < 0:
+			return
+		if (island.center_x(goal) - u.x) ** 2 + (island.center_y(goal) - u.y) ** 2 < 0.35 * 0.35:
+			u.stun = 1.3  # a peck or two
+			_take_egg(u, buildings[goal])
+			return
+	var x := island.center_x(goal) if goal >= 0 else (0.3 if u.x < island.size / 2.0 else island.size - 0.3)
+	var y := island.center_y(goal) if goal >= 0 else u.y
+	if goal < 0 and absf(x - u.x) < 0.3:
+		eggs_lost += u.loot.size()
+		u.loot.clear()
+		u.dead = true
+		u.away = true
+		meta_version += 1
+		_events.append({"e": "gone", "id": u.id})
+		return
+	var dx := x - u.x
+	var dy := y - u.y
+	var d := maxf(0.01, sqrt(dx * dx + dy * dy))
+	u.x += dx / d * minf(d, float(u.spec.speed) * dt)
+	u.y += dy / d * minf(d, float(u.spec.speed) * dt)
+	u.facing = atan2(dy, dx)
 
 
 ## The eggs roll back to where they came from.
@@ -2993,7 +3065,7 @@ func _sweep_dead() -> void:
 func meta() -> Dictionary:
 	return {
 		"phase": phase, "trip": trip, "place": place, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless else waves.size(), "boss_next": _boss_of(wave + 1), "next_in": ceili(lull_left),
-		"burrows": burrows.values(), "doors": doors, "lawn": lawn.get("boulders", {}).keys(), "mother": _mother != null and _mother.angry, "siege": knows_siege(), "captive": captive, "cage": cage, "eggs_lost": eggs_lost, "squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
+		"works": works.filter(func(w: Dictionary) -> bool: return w.state != "done").map(func(w: Dictionary) -> Dictionary: return {"tile": w.tile, "kind": w.kind, "asked": w.state == "asked"}), "burrows": burrows.values(), "doors": doors, "lawn": lawn.get("boulders", {}).keys(), "mother": _mother != null and _mother.angry, "siege": knows_siege(), "captive": captive, "cage": cage, "eggs_lost": eggs_lost, "squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
 		"early": early_bonus(), "endless": endless, "stay": votes_for("stay"), "sail": votes_for("sail"), "enough": players.size() / 2 + 1,
 		"players": players.values().map(func(p: Dictionary) -> Dictionary:
 			var out := p.duplicate(true)

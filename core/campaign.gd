@@ -27,7 +27,7 @@ func begun() -> bool:
 ## A fresh island, with whatever your keepsakes give you.
 func start(seed_value: int) -> void:
 	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0, "dares": 0,
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "egg": false, "dragon": {}, "ship": {}}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "egg": false, "dragon": {}, "ship": {}}
 	home.slopes = _fresh_slopes(home)
 	for kind: String in book.start_units:
 		home.units[kind] = 1
@@ -39,7 +39,11 @@ func start(seed_value: int) -> void:
 		match str(k.id):
 			"spear_banner": _learn("spear")
 			"golden_pick": _gift("mine")
-			"magic_seeds": _gift("farm")
+			"magic_seeds":
+				home.quest.farm = book.quests.farm.islands.size()
+				home.farm_size = mini(3, int(home.farm_size) + 1)
+				_gift("farm")
+			"golden_trowel": home.quest.keep = book.quests.keep.islands.size()
 			"lucky_heart": home.hearts += 1
 			"treasure_chest": home.gold += int(book.chest_gold)
 			"dragon_egg":
@@ -81,6 +85,7 @@ func my_giant() -> Dictionary:
 func more_from(q: String) -> bool:
 	match q:
 		"fox": return quest_done("fox") and home.animals.size() + int(home.picks) < book.animals.size()
+		"farm": return quest_done("farm") and int(home.farm_size) < 3
 	return false
 
 
@@ -517,7 +522,7 @@ func shop() -> Dictionary:
 	if knows_siege() and not has_workshop():
 		out.siege_workshop = 0
 	for main: String in book.main:
-		if main != "keep" and level_of(main) == 0:
+		if main != "keep" and level_of(main) == 0 and (main != "farm" or quest_done("farm")):
 			out[main + "1"] = int(book.main[main][0].gold)
 	for kind: String in book.everyday:
 		out[kind] = int(book.everyday[kind])
@@ -550,6 +555,8 @@ func build(sim: CoreSim, kind: String, tile: int) -> String:
 func next_level(kind: String) -> Dictionary:
 	var main := main_of(kind)
 	if main == "" or level_of(main) >= book.main[main].size():
+		return {}
+	if main == "keep" and level_of(main) >= 2 and not quest_done("keep"):  # a secret, until the Crenellator comes
 		return {}
 	var step: Dictionary = book.main[main][level_of(main)]
 	return {"kind": main + str(level_of(main) + 1), "gold": int(step.get("gold", 0)), "hearts": int(step.get("hearts", 0))}
@@ -623,6 +630,8 @@ func why_not_upgrade(tile: int) -> String:
 		return "nothing better to make of it"
 	if main_of(b.kind) != "keep" and level_of(main_of(b.kind)) >= level_of("keep"):
 		return "your hall must be better first"
+	if main_of(b.kind) == "farm" and level_of("farm") < 3 and level_of("farm") >= int(home.farm_size):
+		return "save the hungry valley again to learn how"
 	if home.gold < next.gold:
 		return "not enough gold"
 	if home.hearts < next.hearts:
@@ -803,9 +812,9 @@ func surprise(choice: String, someone_new: bool, needs: Dictionary) -> String:
 	var there: Array = needs.keys().filter(func(q: String) -> bool: return book.quests.has(q) and str(book.quests[q].trip) == choice)
 	if there.is_empty():
 		return ""
-	if _roll(53) % 1000 >= int((float(book.quest_chance) + float(book.quest_sooner) * int(home.dry)) * 1000.0):
+	var first: Array = there.filter(func(q: String) -> bool: return book.quests[q].get("first", false) and int(home.quest[q]) == 0)  # everyone needs a farm, so it comes early
+	if _roll(53) % 1000 >= int((float(book.quest_chance) * (1.0 if first.is_empty() else 2.0) + float(book.quest_sooner) * int(home.dry)) * 1000.0):
 		return ""
-	var first: Array = there.filter(func(q: String) -> bool: return book.quests[q].get("first", false))
 	if not first.is_empty():
 		there = first
 	var q: String = there[_roll(59) % there.size()]
@@ -817,7 +826,7 @@ func quest_setup(quest: String, stage: int) -> Dictionary:
 	var isle: Dictionary = book.quests[quest].islands[clampi(stage, 1, book.quests[quest].islands.size()) - 1]
 	var out := {"seed": _roll(31 + stage) % 900000 + 1, "waves": isle.waves, "scale": isle.scale, "fierce": isle.get("fierce", 1.0), "bosses": isle.bosses, "boss_power": isle.boss_power, "visits": isle.get("visits", {}), "look": isle.look,
 		"trip": {"kind": "quest", "quest": quest, "stage": stage, "island": isle.island, "title": isle.title, "story": isle.story, "danger": "normal", "last": false}}
-	for more: String in ["homes", "supplies", "siege", "extras", "captive", "lawn", "giant", "volleys", "fox", "doors", "brambles"]:
+	for more: String in ["homes", "supplies", "siege", "extras", "captive", "lawn", "giant", "volleys", "fox", "doors", "brambles", "oldkeep"]:
 		if isle.has(more):
 			out[more] = isle[more]
 	return out
@@ -943,6 +952,9 @@ func _finish_quest(quest: String, stage: int, won: bool, said: Array[Dictionary]
 	home.gold += int(isle.gold)
 	if quest_done(quest) and more_from(quest):
 		match quest:
+			"farm":
+				home.farm_size = int(home.farm_size) + 1
+				said.append({"icon": "farm%d" % int(home.farm_size), "text": "The farmers show you how to build a %s!" % str(data.buildings["farm%d" % int(home.farm_size)].name).to_lower()})
 			"fox":
 				home.picks += 1
 				said.append({"icon": "fairy_fox", "text": "The fox is back! You can unlock another animal"})
@@ -962,6 +974,19 @@ func _finish_quest(quest: String, stage: int, won: bool, said: Array[Dictionary]
 				home.picks += 1
 				home["fox_new"] = true
 				said.append({"icon": "fairy_fox", "text": "The fox gives you her magic! Your squads can turn into animals"})
+			"farm":
+				var size := maxi(1, int(home.farm_was))
+				home.farm_size = maxi(int(home.farm_size), size)
+				if level_of("farm") == 0:
+					_gift("farm")
+				for b: Dictionary in home.buildings:
+					if main_of(b.kind) == "farm":
+						b.kind = "farm%d" % maxi(size, level_of("farm"))
+				home.farm_was = 0
+				said.append({"icon": "farm%d" % size, "text": "A farm family comes home with you! Their farm is on your island, and your squads are bigger"})
+			"keep":
+				home["keep_new"] = true
+				said.append({"icon": "crenellator", "text": "A License to Crenellate! The Crenellator can make a castle of your keep"})
 			"cloaks": said.append({"icon": "pic_fire", "text": "Dragon-scale cloaks! Your squads can stand in fire"})
 			"egg":
 				home.egg = true
@@ -1001,7 +1026,7 @@ func _make_offer() -> Array:
 			pile[i] = pile[j]
 			pile[j] = swap
 	var all: Array = fresh + again
-	for id: String in ["fox_bell", "giant_flower", "ship_wheel", "siege_plans", "dragon_egg"]:  # the hardest ones to earn are always on offer
+	for id: String in ["golden_trowel", "fox_bell", "giant_flower", "ship_wheel", "siege_plans", "dragon_egg"]:  # the hardest ones to earn are always on offer
 		if id in all:
 			all.erase(id)
 			all.push_front(id)
@@ -1048,7 +1073,7 @@ func from_dict(d: Dictionary) -> bool:
 		return false
 	var fresh := {"version": int(book.save_version), "seed": _number(h.seed, 1), "trips": clampi(_number(h.get("trips"), 0), 0, int(book.trips)),
 		"gold": maxi(0, _number(h.get("gold"), 0)), "hearts": maxi(0, _number(h.get("hearts"), 0)), "hearts_won": maxi(0, _number(h.get("hearts_won"), 0)), "dares": clampi(_number(h.get("dares"), 0), 0, 99999),
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "egg": h.get("egg") == true, "dragon": {}, "ship": {}}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "egg": h.get("egg") == true, "dragon": {}, "ship": {}}
 	if h.get("quest") is Dictionary:
 		for q: String in fresh.quest:
 			fresh.quest[q] = clampi(_number(h.quest.get(q), 0), 0, book.quests[q].islands.size())
@@ -1056,6 +1081,11 @@ func from_dict(d: Dictionary) -> bool:
 		if a in book.animals and not a in fresh.animals and int(fresh.quest.fox) >= book.quests.fox.islands.size():
 			fresh.animals.append(a)
 	fresh.picks = clampi(_number(h.get("picks"), 0), 0, book.animals.size() - fresh.animals.size()) if int(fresh.quest.fox) >= book.quests.fox.islands.size() else 0
+	var seeds: int = keeps.filter(func(k: Dictionary) -> bool: return k.id == "magic_seeds").size()
+	if seeds > 0:
+		fresh.quest.farm = book.quests.farm.islands.size()
+	fresh.farm_size = clampi(_number(h.get("farm_size"), 0), mini(seeds, 3), 3) if int(fresh.quest.farm) > 0 else 0
+	fresh.farm_was = clampi(_number(h.get("farm_was"), 0), 0, 3) if int(fresh.quest.farm) == 0 else 0
 	fresh.dry = clampi(_number(h.get("dry"), 0), 0, 99)
 	if h.get("met") is Array:
 		fresh.met = h.met.filter(func(q: Variant) -> bool: return book.quests.has(q))
@@ -1076,6 +1106,12 @@ func from_dict(d: Dictionary) -> bool:
 			continue
 		var tile := _number(b.get("tile"), -1)
 		var main := main_of(b.kind)
+		if main == "farm" and int(fresh.quest.farm) == 0:  # from before the farm quest: it comes back, as big as it was, once the quest is won
+			fresh.farm_was = clampi(int(str(b.kind).right(1)), 1, 3)
+			fresh.farm_gone = 1
+			continue
+		if main == "farm":
+			fresh.farm_size = clampi(int(str(b.kind).right(1)), int(fresh.farm_size), 3)
 		if b.kind == "dragon_nest" and int(fresh.quest.dragon) < book.quests.dragon.islands.size():  # from before the dragon quest: the mage tower it grew from
 			b = {"kind": "mage_tower", "tile": b.get("tile"), "free": b.get("free", false), "by": b.get("by", ""), "color": b.get("color", -1)}
 			fresh.gold += 0 if b.free == true else int(book.nest_back)
