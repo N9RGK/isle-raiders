@@ -129,7 +129,9 @@ func _quests() -> void:
 	var c := CoreCampaign.new(GameData.all())
 	c.start(11)
 	c.home["kraken"] = {"name": "Inky", "grown": 2}
-	for place: String in ["giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "kraken:1"]:
+	for place: String in ["giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "boat:2", "boat:3", "kraken:1"]:
+		c.home.quest.boat = 2 if place.begins_with("boat") else 0
+		c.home.ship = {"name": "Duck"} if place.begins_with("boat") else {}
 		var a := _net()
 		var b := _net()
 		await _until("on the relay for " + place, func() -> bool: return a.is_open() and b.is_open())
@@ -153,10 +155,19 @@ func _quests() -> void:
 		var sim := h.session.sim
 		ok_or_quit(JSON.stringify(g.world.island.to_dict()) == JSON.stringify(sim.island.to_dict()), "the very same island")
 		g.session.command({"c": "next_wave"})
-		await _until("raiders come", func() -> bool: return sim.phase == CoreSim.FIGHT and sim.units.any(func(u: CoreUnit) -> bool: return not u.home), 40.0)
+		await _until("raiders come", func() -> bool: return heard.has("boat_sunk") or sim.phase == CoreSim.FIGHT and sim.units.any(func(u: CoreUnit) -> bool: return not u.home), 40.0)
 		await create_timer(2.0).timeout
+		if place.begins_with("boat"):  # the guest's ship sails, lands where told, and sets sail again
+			ok_or_quit(str(g._me().ship) == "sailing" and g.world._sailing.size() == 2, "two ships go round")
+			g.session.command({"c": "land", "tile": g._berths()[2]})
+			await _until("the guest's ship lands", func() -> bool: return str(g._me().ship) == "landed" and not sim.squads_of(g.session.my_id).is_empty())
+			g._ship_tapped()
+			await _until("and sets sail again", func() -> bool: return str(g._me().ship) == "sailing" and g.world._sailing.size() == 2)
 		if place == "kraken:1":
-			CoreKraken._go_to(sim, 1, false)
+			var there_now: int = sim.hunt.by_pool[1][sim.hunt.by_pool[1].size() / 2]
+			sim.kraken.x = sim.island.center_x(there_now)
+			sim.kraken.y = sim.island.center_y(there_now)
+			sim.kraken.post = there_now
 			await _until("the guest sees it swim on", func() -> bool: return heard.has("pool") and int(g._meta.hunt.pool) == 1)
 		g.queue_free()
 		h.queue_free()

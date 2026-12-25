@@ -66,6 +66,9 @@ sets and every tower in the map maker.
 themselves; late news from an earlier battle is ignored; ships sail until you pick a beach, with an outline of the ship as the cursor, and don't block troops; upgrades wait in line; the far end of
 a home island can be built on; villages have random names and people, and other places may send a squad too; hills that drop into the sea; squads cut the corner past a hill on the beach.
 
+**Done, 0.21.0:** ships that sail, shoot, glide in and set sail again; raider boats that can be sunk; the lumber camp, the shipyard and the raider camp; two bigger ships; short trips. The kraken is a squid, really swims,
+is caught as soon as it is in the cage, takes boats in a proper scene, and shows itself in every battle; one foghorn each per round.
+
 *Average young player alone (bot):* village 10 of 16, lawn 6 of 10, tag 7 of 8, brambles 6 of 10, dark wood 7 of 8, farm 6 of 10, old keep 6 of 12, kraken 12 of 16. Groups won all of theirs. To watch when real children play: the old keep alone.
 
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
@@ -87,7 +90,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
    giant (*built in 0.16.0*), fairy fox (*built in 0.17.0*), kraken (*built in 0.19.0*), farm and old keep (*built in 0.18.0*).
 4. **Mages and sheep.** *Built in 0.20.0.* Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decided (Dan,
    2026-12-24): players keep everything they can build now; the small unlocks start on their next new island. A reset may come later, only if Dan asks.*
-5. **Bigger ships** (next; Dan, 2026-12-25). Animations for sailing and landing, moving your ship after she has landed, shooting while she sails. Lumber camp, shipyard and warship, raider camp, shooting boats before they land, choosing a trip's length.
+5. **Bigger ships.** *Built in 0.21.0.* Animations for sailing and landing, moving your ship after she has landed, shooting while she sails. Lumber camp, shipyard and warship, raider camp, shooting boats before they land, choosing a trip's length.
 6. **Cards and gear.** The three ways to get stronger, a much bigger pool with cards for towers and buildings, gear from separate buildings, "More friends" toned
    down, data handed out by the server.
 7. **Better together.** Much later (Dan, 2026-12-24). Gifts for helpers, team gold, wooden ramps at home that upgrade to a **drawbridge** (own squads cross, raiders

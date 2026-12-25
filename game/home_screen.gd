@@ -229,7 +229,7 @@ func _refresh() -> void:
 	_sim = campaign.home_sim()
 	_sim.add_player(0, Menu.player_name(), Menu.saved_color(), campaign.perks())
 	var berth := campaign.muster(_sim, _posts)
-	world.show_my_boat(berth, maxi(0, Menu.saved_color()), campaign.home.egg, campaign.has_ship())
+	world.show_my_boat(berth, maxi(0, Menu.saved_color()), campaign.home.egg, campaign.ship_size())
 	world.show_my_kraken(berth, maxi(0, Menu.saved_color()), int(campaign.home.kraken.grown) if not campaign.home.kraken.is_empty() else -1)
 	world.show_meta(_sim.meta())
 	world.show_gifts(campaign.home.buildings)

@@ -104,7 +104,15 @@ func on_events(list: Array) -> void:
 			"burrow", "bump": play("thud", -9.0, 0.1)
 			"hop": play("tap", -16.0, 0.1)
 			"dust": play("whoosh", -7.0, 0.1)
-			"kraken_grab", "slam": play("fall", -5.0, 0.1)
+			"kraken_grab":
+				play("great_roar", -9.0, 0.5)
+				for i in 3:
+					get_tree().create_timer(0.7 + i * 0.7).timeout.connect(func() -> void: play("creak", -5.0, 0.1))
+				if not e.get("holds", false):
+					get_tree().create_timer(float(e.t) * 0.6).timeout.connect(func() -> void: play("fall", -2.0))
+			"swam": play("fall", -8.0)
+			"kraken_peek": play("whoosh", -17.0, 1.0)
+			"slam": play("fall", -5.0, 0.1)
 			"pool", "kraken_caged": play("win", -4.0)
 			"kraken_ready": play("great_roar", -8.0, 0.5)
 			"bubbles": play("whoosh", -12.0, 0.2)
@@ -124,7 +132,14 @@ func on_events(list: Array) -> void:
 			"spring", "crash": play("build", -5.0, 0.1)
 			"bell": play("clang", -2.0, 0.5)
 			"ambush": play("horn", -4.0)
-			"freed", "aboard", "ship_grows": play("win", -5.0)
+			"freed", "aboard", "ship_grows", "wood_grows", "fort_taken": play("win", -5.0)
+			"timber":
+				play("creak", -2.0)
+				get_tree().create_timer(float(e.t)).timeout.connect(func() -> void: play("boom", -3.0, 0.1))
+			"boat_hit": play("thud", -12.0, 0.1)
+			"boat_sunk": play("fall", -3.0)
+			"cast_off": play("horn", -9.0)
+			"gunboat": play("horn", -5.0)
 			"hammer": play("tap", -13.0, 0.4)
 			"alight": play("whoosh", -5.0)
 			"ashore":

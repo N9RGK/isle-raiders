@@ -95,7 +95,7 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 ### Squads that last (built in 0.11)
 
 - Every squad has a **leader with a name**, who stands a head taller. Levels are kept from battle to battle (`rank_deeds`, up to 10).
-- **The roster** lists everyone you lead, on the boat or at home. Tap to swap. The boat holds two (`boat_size`); bigger ships will carry more, and on a
+- **The roster** lists everyone you lead, on the boat or at home. Tap to swap. The boat holds two (`ship_sizes`: 2, 3, 4, 5); bigger ships will carry more, and on a
   crowded island the rest wait on the boat and come ashore for nothing when there is room.
 - They are drawn at home: whoever is coming stands beside your boat. Tap a squad, then a spot, to send them somewhere, just for fun.
 - **A beaten squad rests,** even if it was brought back during the battle: two trips, or one with a healer's hut (Dan, 2026-12-24). Never gone for good.
@@ -324,14 +324,18 @@ round 5, the Raider Warlord in round 10.
 One giant island made by `core/kraken.gd`: a ship graveyard atoll, a ring of land round a lagoon of four pools with a gap between each. Only on scary trips. A wild young kraken swims in the lagoon.
 **Herd it into the cage in the last pool with foghorns** (3 supplies each, only on this island): it swims to the quietest water it can reach, so put them behind it and leave the way ahead quiet.
 
-- **It goes by pools, not by rounds** (Dan). Raiders keep coming, three kinds of round for each pool, until the kraken has had enough of a pool. Its bar shows how close it is. Good places are three to
-  five times faster than bad ones, but any horn helps, so nobody gets stuck. Old Pincher guards the second gap and the Chain Captain the third. With every horn smashed it slips back a pool.
-- Every new pool is saved (`home.pool`): lose or leave, and next time you start there. About 17 rounds in all, 10 to 20 minutes.
+- **It really swims** (Dan, 2026-12-25): away from noise, through the gaps, from pool to pool, in a round and between rounds. There is no bar and nothing to wait for. When it swims into the cage, the door
+  falls shut. After three rounds in one pool it gets restless and goes on by itself, so a hunt always ends. Old Pincher and the Chain Captain turn up after it reaches pools 3 and 4, and nothing depends on them.
+- It looks like a squid: the long body lies under the water, the arms are long (Dan).
+- The farthest pool is saved (`home.pool`): lose or leave, and next time you start there.
 - Noise on every side makes it panic and smash a horn. It splashes squads that stand by the water; they fall over and get up again.
 - **The Wreckers:** wreckers, divers (come up on any beach, only bubbles give them away), chain hookers (pull a soldier out of line), crab riders, horn breakers (go for the foghorns).
-- Once it is caged, the Wreck Queen comes to steal it, in a ship made of a hundred wrecks. When she is down to a third, the kraken pulls her under by itself: now it trusts you.
+- Once it is caged, the Wreck Queen comes to steal it, in a ship made of a hundred wrecks. When she is half beaten the kraken holds her still and squeezes: now it trusts you. The last blow is yours; it never pulls a boss under (Dan, 2026-12-25).
+- **One foghorn each per round** (Dan, 2026-12-25), so a hunt takes time: about ten rounds. It stays at least two rounds in a pool. With more players it is braver.
 - **The prize** (Dan): a kraken of your own, with a name. It never takes a place on the boat and takes no orders: in every battle it pulls a raider boat under now and then (every other round; every round once it has
   grown twice; sometimes two when it is full grown), and holds a boss's ship still for a moment. It lives in the water by your boat at home. Keepsake: the kraken whistle.
+- **Taking a boat is a show** (Dan, 2026-12-25), over five seconds: arms come up, the boat stops and shakes, breaks in two and is pulled under. It looks out of the water here and there all through a battle.
+  Then it rests: 20 seconds for one player, 10 more for each friend (`kraken_rests`; Dan). A boss whose boat is taken swims ashore, soaked and sore, with 70% of his health.
 
 ## Siege quest (built in 0.13)
 
@@ -357,13 +361,24 @@ One island, ten rounds, open from the third trip on: a palm cove with old wrecks
 - **Rounds 2 to 10: guard the ship he builds.** It grows after rounds 3, 6 and 9. Torch bearers set it alight; a squad beside it puts the fire out faster. The Jailer comes in round 5, the
   Raider Admiral in round 10 and sends more torches.
 - **The prize:** a sailing ship in your color with a name of your own. Three squads instead of two. On every trip she sails round the island until you tap a golden beach. Then she stays there and
-  shoots, as your first tower. Whoever doesn't tap lands by themselves when the fight starts. Sunk? She is as good as new at home. Friends without a ship start ashore as before.
+  shoots, as your first tower. She sails on until you do, and shoots meanwhile. Sunk? She is as good as new at home. Friends without a ship start ashore as before.
 - Keepsake: the ship's wheel, which starts the next campaign with one.
 
 ## Boats
 
 - You bring the boat you built. Weapons fire while circling. Tap a beach to land; until then you circle. Their towers shoot back.
 - The landed boat stays put and acts as a tower. A sunk boat breaks up and a rowboat carries on to the beach.
+
+## Bigger ships (built in 0.21; Dan, 2026-12-25)
+
+- **At sea:** your ship goes round and shoots. She glides in where you tap, in 1.8 seconds. Afterwards a tap on her card sets sail again and another tap picks a new beach; her squads stay ashore. She mends at sea.
+- **Boats can be sunk** by ships, trebuchets and the captured fort (`sinks` in `buildings.json`, `boat_hp` in `rules.json`), never those of bosses. Arrows don't.
+- **The lumber camp** (second island of the ship quest): guard the sawmill. Giant trees stand half cut through; when three raiders or something big walk where one would fall: TIMBER! Beavers gnaw wood three times as
+  fast. Old Chompers, then King Gnaw. Prize: the big ship, with a tower on deck and room for four squads.
+- **The shipyard** (third): the biggest ship ever is built here and starts shooting from her second stage on. Raider gunboats stay at sea. The Jailer returns, then the Iron Lobster. Prize: the warship, five squads, throws rocks.
+- **The raider camp** turns up on about three in ten scary trips: storm the fort, stand beside it, and it is yours; then they want it back.
+- **Short trips:** five rounds, one boss, 18 gold and a Star Heart, no quests.
+- The ship's wheel starts the next island with the first ship; the bigger ones you win again.
 
 ### Upgrading the ship (2026-12-23)
 

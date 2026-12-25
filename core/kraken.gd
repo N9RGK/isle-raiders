@@ -1,7 +1,8 @@
 class_name CoreKraken
 extends RefCounted
 ## The ship graveyard atoll: a ring of land round a lagoon of four pools, and a wild young kraken to herd into a cage. Foghorns are what it
-## runs from. The battle goes by pools, not by rounds: see sim.hunt = {pool, fear, waves, boss, caged, noisy}. And the tame kraken later.
+## runs from. It really swims: away from noise, through the gaps, from pool to pool, during a round and between rounds. Once it is in the cage
+## it is caught (Dan, 2026-12-25). sim.hunt = {pool (where it is), far (the farthest it has been), waves, boss, caged}. And the tame kraken later.
 ## The ground is in CoreIsland.pools: {tiles: {tile: pool}, gaps: [[tiles]], cage: tile}.
 
 
@@ -71,24 +72,22 @@ static func make_island(size: int, seed_value: int) -> CoreIsland:
 
 static func begin(sim: CoreSim, setup: Dictionary) -> void:
 	var pool := clampi(int(setup.get("pool", 0)), 0, 3)
-	sim.hunt = {"pool": pool, "fear": 0.0, "waves": 0, "boss": "", "caged": false, "final": false, "quiet": 0.0, "din": 0.0, "angry": 0.0, "slap": 6.0, "pools": {}, "by_pool": [[], [], [], []]}
+	sim.hunt = {"pool": pool, "far": pool, "waves": 0, "boss": "", "caged": false, "final": false, "angry": 0.0, "slap": 6.0, "pools": {}, "by_pool": [[], [], [], []], "water": {}}
 	for p: Array in sim.island.pools.tiles:
 		sim.hunt.pools[int(p[0])] = int(p[1])
 		sim.hunt.by_pool[int(p[1])].append(int(p[0]))
+	for t: int in sim.hunt.pools:
+		sim.hunt.water[t] = true
+	for gap: Array in sim.island.pools.gaps:
+		for t: Variant in gap:
+			sim.hunt.water[int(t)] = true
 	var spots: Array = sim.hunt.by_pool[pool]
-	var at: int = spots[spots.size() / 2]
+	var at: int = spots[0]
+	for t: int in spots:  # where there is most room for its arms
+		at = t if _room(sim, t) > _room(sim, at) else at
 	var u := sim._add_unit("wild_kraken", sim.island.center_x(at), sim.island.center_y(at))
+	u.post = at
 	sim.kraken = u
-	_show_fear(sim)
-
-
-static func needs(sim: CoreSim) -> float:
-	return float(sim.rules.kraken_fear[int(sim.hunt.pool)])
-
-
-## Its health bar is how close it is to giving up this pool.
-static func _show_fear(sim: CoreSim) -> void:
-	sim.kraken.hp = sim.kraken.max_hp * clampf(1.0 - float(sim.hunt.fear) / needs(sim), 0.02, 1.0)
 
 
 static func noise(sim: CoreSim, x: float, y: float) -> float:
@@ -97,7 +96,7 @@ static func noise(sim: CoreSim, x: float, y: float) -> float:
 		if b.spec.has("scares"):
 			var d := sqrt((sim.island.center_x(b.tile) - x) ** 2 + (sim.island.center_y(b.tile) - y) ** 2)
 			all += maxf(0.0, 1.0 - d / float(b.spec.scares))
-	return all
+	return all / nerve(sim)
 
 
 static func step(sim: CoreSim) -> void:
@@ -111,65 +110,93 @@ static func step(sim: CoreSim) -> void:
 				rescue(sim, q)
 		return
 	u.wait -= sim.dt
-	if u.wait <= 0.0:  # to the quietest water it can reach
-		u.wait = 0.7
-		var best := 99.0
-		var spots: Array = hunt.by_pool[int(hunt.pool)]
-		for i in 26:
-			var t: int = spots[sim.rng.below(spots.size())]
-			var loud := noise(sim, sim.island.center_x(t), sim.island.center_y(t)) + sqrt((sim.island.center_x(t) - u.x) ** 2 + (sim.island.center_y(t) - u.y) ** 2) * 0.02
-			loud += 0.08 if range(4).any(func(d: int) -> bool: return sim.island.level[sim.island.step_tile(t, d)] > 0) else 0.0  # it likes room for its arms
-			if loud < best:
-				best = loud
-				u.post = t
-		hunt.din = 0.0  # how loud the pool is all over
-		for t: int in spots:
-			hunt.din += noise(sim, sim.island.center_x(t), sim.island.center_y(t)) / spots.size()
-	var gx := sim.island.center_x(u.post)
-	var gy := sim.island.center_y(u.post)
-	_swim(sim, u, gx, gy, float(u.spec.speed))
+	var here := sim.island.tile_at(u.x, u.y)
+	if hunt.water.has(here) and (u.wait <= 0.0 or here == u.post):
+		if u.wait <= 0.0:
+			u.wait = 0.8
+			u.done = _quietest(sim, u, here)
+		if here != u.done:
+			u.post = _toward(sim, here, u.done)
 	var loud := noise(sim, u.x, u.y)
+	_swim(sim, u, sim.island.center_x(u.post), sim.island.center_y(u.post), float(u.spec.speed) * (1.0 + minf(1.0, loud) * 0.7))
+	if hunt.pools.has(here) and int(hunt.pools[here]) != int(hunt.pool):
+		_reached(sim, int(hunt.pools[here]))
+	var cage := int(sim.island.pools.cage)
+	if (sim.island.center_x(cage) - u.x) ** 2 + (sim.island.center_y(cage) - u.y) ** 2 < 0.75 * 0.75:
+		_catch(sim)
+		return
 	if sim.phase != CoreSim.FIGHT:
 		return
-	var before := int(float(hunt.fear) / needs(sim) * 20.0)
-	var cornered := _at_the_way_out(sim, u) and float(hunt.din) > 0.15  # just where you want it: noise behind it, quiet water ahead
-	if cornered or float(hunt.din) > 0.12:  # hiding in the wrong corner it still gets fed up, only much slower
-		hunt.quiet = 0.0
-		if hunt.boss == "":
-			hunt.fear = minf(needs(sim), float(hunt.fear) + sim.dt * (minf(1.6, 0.5 + float(hunt.din) * 1.6) if cornered else 0.32))
-	else:
-		hunt.quiet = float(hunt.quiet) + sim.dt
-		if float(hunt.quiet) > 6.0:  # nothing to be scared of: it calms down, and may even slip back a pool
-			hunt.fear = maxf(0.0, float(hunt.fear) - sim.dt * 0.4)
-			if float(hunt.din) < 0.05 and float(hunt.quiet) > float(sim.rules.kraken_slips) and int(hunt.pool) > 0 and hunt.boss == "":
-				_go_to(sim, int(hunt.pool) - 1, true)
-				return
-	if int(float(hunt.fear) / needs(sim) * 20.0) != before:
-		sim.meta_version += 1
-	_show_fear(sim)
 	# Noise on every side makes it panic: it smashes the nearest horn.
-	hunt.angry = float(hunt.angry) + sim.dt * (1.0 if loud > float(sim.rules.kraken_panic) else -0.5)
+	hunt.angry = maxf(0.0, float(hunt.angry) + sim.dt * (1.0 if loud > float(sim.rules.kraken_panic) else -0.5))
 	if float(hunt.angry) > 9.0:
 		hunt.angry = 0.0
 		_smash(sim, u)
-	hunt.angry = maxf(0.0, float(hunt.angry))
 	hunt.slap = float(hunt.slap) - sim.dt
 	if float(hunt.slap) <= 0.0:
 		hunt.slap = 5.0
 		_slap(sim, u)
-	if float(hunt.fear) >= needs(sim) and hunt.boss == "":
-		var boss := str(sim.rules.kraken_bosses[int(hunt.pool)])
-		if boss != "":
-			hunt.boss = boss  # comes with the next round, and until it is beaten nobody goes anywhere
-			sim._events.append({"e": "kraken_ready", "x": u.x, "y": u.y})
-			sim.meta_version += 1
+
+
+## Where it would rather be: quiet water, not too far off, and a little more toward the open sea. After a few
+## rounds in one pool it gets restless and goes on by itself, so a hunt always ends.
+static func _quietest(sim: CoreSim, u: CoreUnit, here: int) -> int:
+	var hunt := sim.hunt
+	# New in a pool it feels safe there and would rather hide in a corner than leave. Every round it minds the noise more.
+	var shy := float(sim.rules.kraken_shy[0]) - float(sim.rules.kraken_shy[1]) * float(hunt.waves) + (2.0 if int(hunt.waves) < 2 else 0.0)
+	if noise(sim, u.x, u.y) < 0.06 and shy > 0.0:  # all quiet: it drifts about where it is
+		var near: Array = hunt.by_pool[int(hunt.pool)].filter(func(t: int) -> bool: return sim._far(t, here) <= 3 and noise(sim, sim.island.center_x(t), sim.island.center_y(t)) < 0.1 and _room(sim, t) >= 6)
+		return here if near.is_empty() or sim.rng.below(3) > 0 else near[sim.rng.below(near.size())]
+	var steps := {here: 0}
+	var line: Array = [here]
+	var best := here
+	var best_score := INF
+	while not line.is_empty():
+		var t: int = line.pop_front()
+		var x := sim.island.center_x(t)
+		var y := sim.island.center_y(t)
+		var score := noise(sim, x, y) + int(steps[t]) * 0.02 - _room(sim, t) * 0.03
+		if hunt.pools.has(t):
+			score -= int(hunt.pools[t]) * (0.1 + maxf(0.0, -shy))
+			if int(hunt.pools[t]) != int(hunt.pool):
+				score += maxf(0.0, shy)
 		else:
-			_go_to(sim, int(hunt.pool) + 1, false)
+			score += maxf(0.0, shy) + 0.1  # it doesn't stop in a gap
+		if t == int(sim.island.pools.cage):  # it smells of fish in there
+			score += maxf(0.0, shy) + _room(sim, t) * 0.03 - 0.7 - noise(sim, x, y) * 0.6
+		if score < best_score:
+			best_score = score
+			best = t
+		if int(steps[t]) < 14:
+			for d in 4:
+				var next := sim.island.step_tile(t, d)
+				if hunt.water.has(next) and not steps.has(next):
+					steps[next] = int(steps[t]) + 1
+					line.append(next)
+	return best
 
 
-static func _at_the_way_out(sim: CoreSim, u: CoreUnit) -> bool:
-	var way: Array = sim.island.pools.gaps[int(sim.hunt.pool)] if int(sim.hunt.pool) < 3 else [sim.island.pools.cage]
-	return way.any(func(t: int) -> bool: return (sim.island.center_x(t) - u.x) ** 2 + (sim.island.center_y(t) - u.y) ** 2 < 2.6 * 2.6)
+## How many tiles round this one are water.
+static func _room(sim: CoreSim, t: int) -> int:
+	return range(9).filter(func(i: int) -> bool: return sim.hunt.water.has(t + (i / 3 - 1) * sim.island.size + i % 3 - 1)).size()
+
+
+## The next tile on the way there through the water.
+static func _toward(sim: CoreSim, here: int, goal: int) -> int:
+	var from := {goal: 0}
+	var line: Array = [goal]
+	while not line.is_empty() and not from.has(here):
+		var t: int = line.pop_front()
+		for d in 4:
+			var next := sim.island.step_tile(t, d)
+			if sim.hunt.water.has(next) and not from.has(next):
+				from[next] = int(from[t]) + 1
+				line.append(next)
+	for d in 4:
+		var next := sim.island.step_tile(here, d)
+		if from.has(next) and from.has(here) and int(from[next]) < int(from[here]):
+			return next
+	return here
 
 
 static func _swim(sim: CoreSim, u: CoreUnit, x: float, y: float, pace: float) -> void:
@@ -184,31 +211,29 @@ static func _swim(sim: CoreSim, u: CoreUnit, x: float, y: float, pace: float) ->
 	u.facing = atan2(dy, dx)
 
 
-static func _go_to(sim: CoreSim, pool: int, back: bool) -> void:
+## It swam into another pool by itself. The first time it gets that far, that is saved and pays.
+static func _reached(sim: CoreSim, pool: int) -> void:
 	var hunt := sim.hunt
-	var u := sim.kraken
-	hunt.fear = 0.0 if not back else needs(sim) * 0.3
-	hunt.quiet = 0.0
+	hunt.pool = pool
 	hunt.angry = 0.0
-	if pool > 3:
-		hunt.caged = true
-		var cage := int(sim.island.pools.cage)
-		u.x = sim.island.center_x(cage)
-		u.y = sim.island.center_y(cage)
-		sim._events.append({"e": "kraken_caged", "x": u.x, "y": u.y})
-	else:
-		hunt.pool = pool
-		if not back:
-			hunt.waves = 0
-			for p: Dictionary in sim.players.values():
-				p.supplies += int(sim.rules.pool_supplies)
-		var gap: Array = sim.island.pools.gaps[mini(2, pool - 1 if not back else pool)]
-		if not gap.is_empty():
-			u.x = sim.island.center_x(int(gap[0]))
-			u.y = sim.island.center_y(int(gap[0]))
-		sim._events.append({"e": "pool", "x": u.x, "y": u.y, "pool": pool, "back": back})
-	u.wait = 0.0
-	_show_fear(sim)
+	sim.meta_version += 1
+	if pool <= int(hunt.far):
+		return
+	hunt.far = pool
+	hunt.waves = 0
+	hunt.boss = str(sim.rules.kraken_bosses[pool])  # a big wrecker turns up in the next round. The kraken doesn't wait for him
+	for p: Dictionary in sim.players.values():
+		p.supplies += int(sim.rules.pool_supplies)
+	sim._events.append({"e": "pool", "x": sim.kraken.x, "y": sim.kraken.y, "pool": pool})
+
+
+## The door falls shut.
+static func _catch(sim: CoreSim) -> void:
+	var cage := int(sim.island.pools.cage)
+	sim.hunt.caged = true
+	sim.kraken.x = sim.island.center_x(cage)
+	sim.kraken.y = sim.island.center_y(cage)
+	sim._events.append({"e": "kraken_caged", "x": sim.kraken.x, "y": sim.kraken.y})
 	sim.meta_version += 1
 
 
@@ -237,34 +262,29 @@ static func _slap(sim: CoreSim, u: CoreUnit) -> void:
 			return
 
 
-## Which raiders come next: three kinds of round for each pool, over and over, and the boss when the pool is ready. Then the Queen.
+## Which raiders come next: three kinds of round for each pool, over and over, and a big one after it got further. Then the Queen.
 static func next_wave(sim: CoreSim) -> Array:
 	var hunt := sim.hunt
 	if hunt.caged:
 		hunt.final = true
 		return sim.waves[12]
-	var n := int(hunt.pool) * 3 + int(hunt.waves) % 3
+	var n := int(hunt.far) * 3 + int(hunt.waves) % 3
 	hunt.waves = int(hunt.waves) + 1
 	var out: Array = sim.waves[n].duplicate()
 	if hunt.boss != "":
 		out.append({"kind": hunt.boss, "count": 1, "delay": 8.0})
+		hunt.boss = ""
 	return out
 
 
-static func end_wave(sim: CoreSim) -> void:
-	if sim.hunt.boss != "" and not sim.hunt.caged:
-		sim.hunt.boss = ""
-		_go_to(sim, int(sim.hunt.pool) + 1, false)
-
-
-## The last chain of the story: when the Queen is nearly beaten, it trusts you, and pulls her ship under by itself.
+## When the Queen is nearly beaten it trusts you, and holds her ship still. Beating her is up to you: it never pulls a boss under (Dan).
 static func rescue(sim: CoreSim, queen: CoreUnit) -> void:
-	if queen.dead or queen.hp > queen.max_hp * float(sim.rules.kraken_helps):
+	if queen.dead or sim.hunt.get("helped", false) or queen.hp > queen.max_hp * float(sim.rules.kraken_helps):
 		return
-	sim.kraken.x = queen.x
-	sim.kraken.y = queen.y
-	queen.dead = true
-	sim._events.append({"e": "kraken_grab", "x": queen.x, "y": queen.y, "queen": true})
+	sim.hunt.helped = true
+	queen.stun = float(sim.rules.kraken_holds)
+	queen.hp -= queen.max_hp * float(sim.rules.kraken_squeeze)  # and it squeezes. The last blow is yours
+	sim._events.append({"e": "kraken_grab", "x": queen.x, "y": queen.y, "queen": true, "holds": true, "t": queen.stun})
 
 
 # ---------------------------------------------------------------- your own
@@ -280,17 +300,37 @@ static func hungry(sim: CoreSim) -> void:
 			sim.grabs += 1 if grown >= 4 and sim.rng.below(2) == 0 else 0
 
 
-## A boat on its way in: maybe this one. Never a boss's, and never the last raiders there are: a round is still a fight.
+## A boat on its way in: maybe this one. Never the last raiders there are: a round is still a fight. A boss may lose his boat too, but he
+## swims (Dan, 2026-12-25), see pull_under.
 static func choose(sim: CoreSim, boat: Dictionary) -> void:
-	if not sim.units.any(func(u: CoreUnit) -> bool: return not u.home) and not sim.boats.any(func(b: Dictionary) -> bool: return b != boat and not b.landed and not b.get("grabbed", false)):
+	if not sim.unit_specs[boat.kind].has("boss") and not sim.units.any(func(u: CoreUnit) -> bool: return not u.home) and not sim.boats.any(func(b: Dictionary) -> bool: return b != boat and not b.landed and not b.get("grabbed", false)):
 		return
-	if sim.grabs > 0 and not sim.unit_specs[boat.kind].has("boss") and sim.rng.below(100) < 45:
+	if sim.grabs > 0 and sim.tick >= sim._kraken_rests and sim.rng.below(100) < 45:
 		sim.grabs -= 1
+		# Full for a while. The more friends play, the longer: their raiders come in more boats (Dan, 2026-12-25).
+		sim._kraken_rests = sim.tick + roundi(float(sim.rules.kraken_rests[clampi(sim.players.size() - 1, 0, sim.rules.kraken_rests.size() - 1)]) / sim.dt)
 		boat.grabbed = true
 
 
+## The boat stops where it is and struggles, breaks in two, and goes down. It takes as long as it takes to enjoy.
 static func pull_under(sim: CoreSim, boat: Dictionary) -> void:
-	sim._events.append({"e": "kraken_grab", "x": boat.x, "y": boat.y, "queen": false})
+	if not boat.has("held"):
+		boat.held = 0.0
+		sim._events.append({"e": "kraken_grab", "x": boat.x, "y": boat.y, "queen": false, "boat": boat.id, "t": float(sim.rules.kraken_takes), "color": _whose(sim)})
+	boat.held += sim.dt
+	if boat.held < float(sim.rules.kraken_takes):
+		return
+	if sim.unit_specs[boat.kind].has("boss"):  # he comes up on the beach, soaked and sore
+		var x := sim.island.center_x(boat.tile)
+		var y := sim.island.center_y(boat.tile)
+		var boss := sim._add_unit(boat.kind, x, y)
+		boss.max_hp = boss.hp * float(boat.tough)
+		boss.hp = boss.max_hp * float(sim.rules.kraken_soaks)
+		boss.stun = 1.5
+		sim._events.append({"e": "swam", "x": x, "y": y, "kind": boat.kind})
+		sim.boats.erase(boat)
+		sim.meta_version += 1
+		return
 	var ghost := CoreUnit.new()
 	ghost.x = boat.x
 	ghost.y = boat.y
@@ -298,3 +338,29 @@ static func pull_under(sim: CoreSim, boat: Dictionary) -> void:
 		sim._pay_for_kill(ghost)
 	sim.boats.erase(boat)
 	sim.meta_version += 1
+
+
+static func _whose(sim: CoreSim) -> int:
+	for p: Dictionary in sim.players.values():
+		if not p.perks.get("kraken", {}).is_empty():
+			return int(p.color)
+	return 0
+
+
+## Your own kraken shows itself now and then: here, there, and then beside a boat.
+static func peek(sim: CoreSim) -> void:
+	if not sim.players.values().any(func(p: Dictionary) -> bool: return not p.perks.get("kraken", {}).is_empty()) or not sim.lawn.is_empty() or not sim.hunt.is_empty():
+		return
+	sim._peek -= sim.dt
+	if sim._peek > 0.0:
+		return
+	sim._peek = 6.0 + sim.rng.unit() * 5.0
+	if sim._lane.is_empty():
+		sim._lane = CoreShip.way_round(sim.island)
+	var at := CoreShip.spot(sim.island, sim._lane, sim.rng.unit() * TAU)
+	sim._events.append({"e": "kraken_peek", "x": at[0], "y": at[1], "color": _whose(sim)})
+
+
+## How brave it is. More friends bring more foghorns, so each one scares it less.
+static func nerve(sim: CoreSim) -> float:
+	return float(sim.rules.kraken_nerve[clampi(sim.players.size() - 1, 0, sim.rules.kraken_nerve.size() - 1)])

@@ -78,6 +78,7 @@ You can use these for free. Anything new costs building time.
 - *Rats:* rat (small and fast), Rat King
 - *Witches:* fog witch (shoots from far away), Witch Queen
 - *Hunters:* hunter, thief (grabs things and runs), netter (traps a squad), trapper (big and slow), Harpooner, Egg Snatcher, Net Master, Hunter King
+- *Ship and lumber raiders:* beavers that gnaw wood, Old Chompers and King Gnaw, gunboats, the Iron Lobster (a lobster-shaped iron ship)
 - *Siege raiders:* battering ram (ignores soldiers, breaks buildings), powder carrier (blows up), fire-pot thrower, Great Ram, Catapult Ship (circles at sea and throws boulders)
 - *The cove:* torch bearer (sets buildings alight), the Jailer, the Raider Admiral
 - *Zombies:* zombie, digger, bone thrower, wheelbarrow, the Gravedigger, the Bell Ringer
@@ -117,9 +118,9 @@ You can use these for free. Anything new costs building time.
 - Weather, or day and night, that changes the fight
 - Characters who talk back and forth
 
-**Already planned, so please don't design these:** bigger ships.
+**Already planned, so please don't design these:** gear and relics to trade, with the lost peddler, the Magpie Queen, the smith's volcano, the frozen lake, Thunder rock and the dragon's hoard.
 
-**Still open, if you want inspiration:** an ogre who smashes raiders for you, a friendly kraken, ghost guards, a lighthouse that calls lightning, a giant's drum, archer platforms on the water, a second dragon quest that makes your dragon better.
+**Still open, if you want inspiration:** an ogre who smashes raiders for you, ghost guards, a lighthouse that calls lightning, a giant's drum, archer platforms on the water, a second dragon quest that makes your dragon better.
 
 ## How much new stuff
 

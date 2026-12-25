@@ -33,6 +33,11 @@ var _smoke_wait := 0.0
 var _hall_color := -1
 var _ship_colors := {}  # tile -> whose ship lies there
 var _ghost: Node3D  # the outline of my ship, while I choose a beach
+var _ship_tiles := {}  # player -> the beach their ship lies on
+var _lane: Array = []  # the way round for ships
+var _turn := 0.0  # how far round they are, following the host's clock
+var _turn_goal := 0.0
+var _wake := 0.0
 var _sailing := {}  # player -> their ship, going round until they say where to land
 var _flame_wait := 0.0
 var _env: Environment
@@ -133,6 +138,7 @@ func show_island(p_island: CoreIsland, my_id: int) -> void:
 	for s: Dictionary in _sailing.values():
 		s.node.queue_free()
 	_sailing.clear()
+	_lane = CoreShip.way_round(island) if island != null else []
 	show_ghost(-1, Vector2.INF, 0)
 	units.clear()
 	effects.clear()
@@ -189,7 +195,7 @@ func show_meta(p_meta: Dictionary) -> void:
 	_hall_color = colors.get(int(meta.get("trip", {}).get("owner", 0)), -1)
 	_ship_colors.clear()
 	for b: Dictionary in meta.buildings:
-		if b.kind == "landed_ship":
+		if CoreShip.is_ship(b.kind):
 			_ship_colors[int(b.tile)] = colors.get(int(b.owner), -1)
 	_show_sailing()
 	var standing := {}
@@ -236,6 +242,95 @@ func _show_holes() -> void:
 			_holes[key] = node
 
 
+func _squid_skin(color: int) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://view/units.gdshader")
+	paint.set_shader_parameter("tint", Palette.player(color))
+	return paint
+
+
+## The team's own kraken looks out of the water, has a look round, and slips under again.
+func _peek(at: Vector3, color: int, seconds := 2.6) -> void:
+	var it := MeshInstance3D.new()
+	it.mesh = Models.get_mesh("tame_kraken")
+	it.material_override = _squid_skin(color)
+	it.position = at - Vector3(0, 1.3, 0)
+	it.scale = Vector3.ONE * 0.75
+	it.rotation.y = atan2(-(island.size / 2.0 - at.z), island.size / 2.0 - at.x)
+	add_child(it)
+	effects.puff(at + Vector3(0, 0.1, 0), Palette.FOAM, 12, 0.16)
+	var t := create_tween()
+	t.tween_property(it, "position:y", 0.02, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(it, "rotation:y", it.rotation.y + 0.5, seconds * 0.35).set_trans(Tween.TRANS_SINE)
+	t.tween_property(it, "rotation:y", it.rotation.y - 0.4, seconds * 0.4).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(func() -> void: effects.puff(at + Vector3(0, 0.1, 0), Palette.FOAM, 8, 0.14))
+	t.tween_property(it, "position:y", -1.5, 0.7).set_ease(Tween.EASE_IN)
+	t.tween_callback(it.queue_free)
+
+
+## Arms come up all round a boat, one after the other. It stops and struggles, breaks in two, and the arms pull the halves under.
+## A ship that is only held still gets the arms and nothing more.
+func _grab(e: Dictionary) -> void:
+	var seconds := float(e.get("t", 5.0))
+	var holds: bool = e.get("holds", false)
+	var at := Vector3(e.x, 0.0, e.y)
+	var big := 1.5 if holds else 1.0
+	var mesh := "my_tentacle" if e.has("color") else "tentacle"
+	var breaks := seconds * 0.58
+	if e.has("color"):
+		var middle := Vector3(island.size / 2.0, 0, island.size / 2.0)
+		_peek(at + (at - middle).normalized() * 1.7, int(e.color), seconds * 0.8)
+	for i in 6 if holds else 5:
+		var a := i * TAU / (6 if holds else 5) + 0.4
+		var foot := at + Vector3(cos(a), 0, sin(a)) * 0.95 * big
+		var arm := MeshInstance3D.new()
+		arm.mesh = Models.get_mesh(mesh)
+		arm.material_override = _squid_skin(int(e.color)) if e.has("color") else MeshKit.matte()
+		arm.scale = Vector3.ONE * big * 0.8
+		arm.position = foot - Vector3(0, 2.6 * big, 0)
+		arm.rotation.y = -a + PI  # it bends in over the boat
+		add_child(arm)
+		var up := create_tween()
+		up.tween_interval(i * 0.22)
+		up.tween_callback(func() -> void: effects.puff(foot + Vector3(0, 0.1, 0), Palette.FOAM, 8, 0.17))
+		up.tween_property(arm, "position:y", -0.35, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var left := seconds - i * 0.22 - 0.55 - 1.3
+		for n in 4:  # it squeezes and pulls
+			up.tween_property(arm, "rotation:z", -0.32 if n % 2 == 0 else -0.05, left / 4.0).set_trans(Tween.TRANS_SINE)
+		up.tween_property(arm, "position:y", -3.0 * big, 1.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		up.tween_callback(arm.queue_free)
+	rig.shake(0.1)
+	if not e.has("boat"):
+		return
+	var id := int(e.boat)
+	if _boats.has(id):
+		_boats[id].held = true
+	get_tree().create_timer(breaks).timeout.connect(func() -> void:
+		if not _boats.has(id):
+			return
+		var whole: Node3D = _boats[id].node
+		whole.visible = false
+		effects.words(at + Vector3(0, 0.7, 0), "CRACK!")
+		effects.puff(at + Vector3(0, 0.3, 0), Palette.WOOD_DARK, 18, 0.18)
+		effects.puff(at + Vector3(0, 0.1, 0), Palette.FOAM, 18, 0.24)
+		rig.shake(0.18)
+		for end: float in [1.0, -1.0]:
+			var half := MeshInstance3D.new()
+			half.mesh = Models.get_mesh("boat_bow" if end > 0 else "boat_stern")
+			half.material_override = MeshKit.matte()
+			half.rotation_order = EULER_ORDER_YXZ
+			half.position = whole.position
+			half.rotation.y = whole.rotation.y
+			add_child(half)
+			var way := Vector3(cos(-half.rotation.y), 0, sin(-half.rotation.y)) * end
+			var down := create_tween().set_parallel()
+			down.tween_property(half, "position", half.position + way * 0.45, 0.6).set_ease(Tween.EASE_OUT)
+			down.tween_property(half, "rotation:z", end * 0.95, seconds - breaks - 0.2).set_ease(Tween.EASE_IN)
+			down.tween_property(half, "position:y", -1.7, seconds - breaks - 0.5).set_delay(0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			down.chain().tween_callback(half.queue_free))
+	get_tree().create_timer(seconds).timeout.connect(func() -> void: effects.puff(at + Vector3(0, 0.1, 0), Palette.FOAM, 24, 0.24))
+
+
 ## A tentacle shoots up out of the water, bends over, and goes back down.
 func reach_up(at: Vector3, big: float) -> void:
 	for i in 3 if big > 1.1 else 1:
@@ -280,6 +375,9 @@ func show_my_kraken(berth: Array, color: int, grown: int) -> void:
 
 
 func show_snapshot(state: Dictionary) -> void:
+	_turn_goal = CoreShip.turned(GameData.all().rules, int(state.tick))
+	if absf(_turn_goal - _turn) > 0.3:
+		_turn = _turn_goal
 	units.apply(state.units)
 	var seen := {}
 	for b: Dictionary in state.boats:
@@ -303,8 +401,10 @@ func show_events(list: Array) -> void:
 	for e: Dictionary in list:
 		match str(e.e):
 			"shot":
-				var from := Vector3(e.x, terrain.ground(e.x, e.y) + float(e.h), e.y)
+				var from := Vector3(e.x, maxf(0.0, terrain.ground(e.x, e.y)) + float(e.h), e.y)
 				var target := func() -> Vector3: return units.where(int(e.to))
+				if e.has("boat"):
+					target = func() -> Vector3: return _boats[int(e.to)].node.position + Vector3(0, 0.2, 0) if _boats.has(int(e.to)) else Vector3.INF
 				if e.has("tile"):
 					target = func() -> Vector3: return terrain.tile_top(int(e.tile)) + Vector3(0, 0.25, 0)
 				var flight := maxf(0.05, float(e.t))
@@ -380,7 +480,12 @@ func show_events(list: Array) -> void:
 				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.15, e.y), Palette.CHALK, 10, 0.14)
 				rig.shake(0.06)
 			"kraken_grab":
-				reach_up(Vector3(e.x, -0.2, e.y), 2.2 if e.get("queen", false) else 1.25)
+				_grab(e)
+			"kraken_peek":
+				_peek(Vector3(e.x, 0.0, e.y), int(e.color))
+			"swam":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.3, e.y), Palette.FOAM, 26, 0.28)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 0.8, e.y), "Splash!")
 			"slam":
 				reach_up(Vector3(e.x, terrain.ground(e.x, e.y) - 0.5, e.y), 1.0)
 				rig.shake(0.12)
@@ -535,6 +640,23 @@ func show_events(list: Array) -> void:
 			"downed":
 				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), Palette.INK, 14, 0.24)
 				rig.shake(0.15)
+			"boat_hit":
+				effects.puff(Vector3(e.x, 0.25, e.y), Palette.WOOD_DARK, 5, 0.1)
+			"boat_sunk":
+				effects.puff(Vector3(e.x, 0.3, e.y), Palette.WOOD_DARK, 16, 0.2)
+				effects.puff(Vector3(e.x, 0.1, e.y), Palette.FOAM, 22, 0.28)
+				effects.words(Vector3(e.x, 0.3, e.y), "Sunk!")
+				rig.shake(0.1)
+			"cast_off":
+				effects.puff(terrain.tile_top(int(e.tile)), Palette.FOAM, 16, 0.22)
+			"fort_taken":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.7, 0), Palette.GOLD, 30, 0.28)
+				effects.words(terrain.tile_top(int(e.tile)), "Ours!")
+				rig.shake(0.12)
+			"wood_grows":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.5, 0), Palette.THATCH, 22, 0.2)
+			"timber":
+				_fell_tree(int(e.tile), int(e.dir), float(e.t))
 			"sunk":
 				effects.puff(Vector3(e.x, 0.2, e.y), Palette.WOOD_DARK, 10, 0.2)
 				effects.puff(Vector3(e.x, 0.1, e.y), Palette.FOAM, 10, 0.2)
@@ -641,14 +763,16 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 			node.rotation.y = 0.0
 		elif arms <= 0 and not kind in Models.FLAGS:  # a hall always shows its gate
 			node.rotation.y = (t * 7 % 4) * PI / 2.0 + (t * 13 % 7 - 3) * 0.04
-		if kind == "landed_ship":
+		if CoreShip.is_ship(kind):
 			_lay_ship(node, t, 0.0)
-		elif kind.begins_with("ship_frame"):  # half on the sand, half in the water, her stern to the sea
+		elif kind == "giant_tree":  # it leans to where it will fall
+			node.rotation.y = _falls_to(t)
+		elif kind.begins_with("ship_frame") or kind.begins_with("great_ship"):  # half on the sand, half in the water, her stern to the sea
 			for l: Array in island.landings:
 				if l[0] == t:
 					var out := Vector3(CoreIsland.DX[l[1]], 0, CoreIsland.DY[l[1]])
 					node.rotation.y = atan2(out.z, -out.x)
-					node.position += out * 0.25
+					node.position += out * (0.25 if kind.begins_with("ship") else 0.7)
 					break
 		add_child(node)
 		var bar := MeshInstance3D.new()
@@ -662,7 +786,7 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 		bar.position = terrain.tile_top(t) + Vector3(0, building_height(kind) + 0.18, 0)
 		add_child(bar)
 		node.tree_exiting.connect(bar.queue_free)
-		node.scale = Vector3.ONE * (0.9 if rejoined else 0.01)
+		node.scale = Vector3.ONE * (0.9 if rejoined else 1.0 if CoreShip.is_ship(kind) else 0.01)  # a ship has just glided in
 		var pop := create_tween()
 		pop.tween_property(node, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_buildings[t] = {"node": node, "kind": kind, "arm": node.get_node_or_null("Arm"), "aim": node.rotation.y, "fling": 9.0, "arms": arms, "dye": _dye_of(t), "door": node.get_node_or_null("Door"), "bar": bar, "gems": node.get_node("Gems").get_children(), "crew": node.get_node("Crew").get_children(), "flags": node.get_node("Flags").get_children(), "act": 1.0, "next": 0, "busy": {}, "hp": hp}
@@ -680,32 +804,62 @@ func _dye_of(t: int) -> int:
 	return _ship_colors.get(t, _hall_color)
 
 
-## Ships that have not landed yet go round and round the island.
+## Ships at sea and ships on their way in. "left": the beach one has just sailed from.
 func _show_sailing() -> void:
 	var out := {}
 	for p: Dictionary in meta.players:
-		if str(p.get("ship", "")) == "sailing":
-			out[int(p.id)] = int(p.color)
+		if str(p.get("ship", "")) in ["sailing", "landing"]:
+			out[int(p.id)] = p
 	for id: int in _sailing.keys():
-		if not out.has(id) or _sailing[id].color != out[id]:
+		if not out.has(id) or _sailing[id].color != int(out[id].color):
 			_sailing[id].node.queue_free()
 			_sailing.erase(id)
 	for id: int in out:
+		var p: Dictionary = out[id]
 		if not _sailing.has(id):
-			var node := make_building("landed_ship", -1, out[id])
+			var kind := CoreShip.kind_of(int(p.perks.ship.get("size", 1)))
+			var node := make_building(kind, -1, int(p.color))
 			add_child(node)
-			_sailing[id] = {"node": node, "color": out[id], "flags": node.get_node("Flags").get_children()}
+			_sailing[id] = {"node": node, "color": int(p.color), "flags": node.get_node("Flags").get_children(), "mode": "sea", "t": 1.0, "from": Transform3D.IDENTITY, "left": -1, "berth": -1, "course": float(p.course)}
+			for t: int in _buildings:  # she lay here a moment ago: off she goes, stern first
+				if CoreShip.is_ship(_buildings[t].kind) and _ship_tiles.get(id, -1) == t and p.ship == "sailing":
+					_sailing[id].left = t
+					_sailing[id].t = 0.0
+					_sailing[id].from = Transform3D(Basis.from_euler(Vector3(0, _buildings[t].node.rotation.y, 0)), _buildings[t].node.position)
+					node.transform = _sailing[id].from
+		var s: Dictionary = _sailing[id]
+		s.course = float(p.course)
+		if str(p.ship) == "landing" and s.mode == "sea":
+			s.mode = "in"
+			s.t = 0.0
+			s.berth = int(p.berth)
+			s.from = s.node.transform if s.node.position != Vector3.ZERO else _sea_pose(s.course)
+		elif str(p.ship) == "sailing" and s.mode == "in":  # no room after all
+			s.mode = "sea"
+			s.t = 0.0
+			s.from = s.node.transform
+	_ship_tiles.clear()
+	for b: Dictionary in meta.buildings:
+		if CoreShip.is_ship(b.kind):
+			_ship_tiles[int(b.owner)] = int(b.tile)
+
+
+func _sea_pose(course: float) -> Transform3D:
+	var a := course + _turn
+	var at := CoreShip.spot(island, _lane, a)
+	var next := CoreShip.spot(island, _lane, a + 0.06)
+	return Transform3D(Basis.from_euler(Vector3(0, atan2(-(next[1] - at[1]), next[0] - at[0]), 0)), Vector3(at[0], 0.04, at[1]))
 
 
 ## The ghost of my ship. berth: the beach she would lie on, or -1: then she floats at spot. spot INF puts her away.
-func show_ghost(berth: int, spot: Vector2, color: int) -> void:
+func show_ghost(berth: int, spot: Vector2, color: int, kind := "landed_ship") -> void:
 	if spot == Vector2.INF:
 		if _ghost != null:
 			_ghost.queue_free()
 			_ghost = null
 		return
 	if _ghost == null:
-		_ghost = make_building("landed_ship", -1, color)
+		_ghost = make_building(kind, -1, color)
 		var glass := StandardMaterial3D.new()
 		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -722,15 +876,16 @@ func show_ghost(berth: int, spot: Vector2, color: int) -> void:
 
 
 ## Half on the sand and half in the water, her stern to the sea.
-func _lay_ship(node: Node3D, t: int, turn: float) -> void:
-	node.position = terrain.tile_top(t)
-	node.rotation.y = turn
+func _lay_ship(node: Node3D, t: int, _turned: float) -> void:
+	node.transform = _berth_pose(t)
+
+
+func _berth_pose(t: int) -> Transform3D:
 	for l: Array in island.landings:
 		if l[0] == t:
 			var out := Vector3(CoreIsland.DX[l[1]], 0, CoreIsland.DY[l[1]])
-			node.rotation.y = atan2(out.z, -out.x)
-			node.position += out * 0.85 - Vector3(0, 0.1, 0)
-			return
+			return Transform3D(Basis.from_euler(Vector3(0, atan2(out.z, -out.x), 0)), terrain.tile_top(t) + out * 0.85 - Vector3(0, 0.1, 0))
+	return Transform3D(Basis.IDENTITY, terrain.tile_top(t))
 
 
 ## Where a point on the screen meets the sea, land or no land.
@@ -741,18 +896,91 @@ func flat_spot(at: Vector2) -> Vector2:
 	return Vector2(p.x, p.z)
 
 
+## At sea they follow the way round. Coming in they swing round to face the beach, glide, and ride up on the sand. Setting off they
+## back out, turn, and pick up speed.
 func _sail_on(now: float) -> void:
-	var middle := island.size / 2.0
+	if _sailing.is_empty():
+		return
+	var delta := get_process_delta_time()
+	var still: bool = meta.get("paused", false)
+	if not still:
+		_turn += delta * float(GameData.all().rules.ship_turns)
+	_turn = lerpf(_turn, _turn_goal, minf(1.0, delta * 1.5))
+	_wake -= delta
+	var foam := _wake <= 0.0 and not still
+	if foam:
+		_wake = 0.16
 	var n := 0
 	for id: int in _sailing:
-		var a := now * 0.2 + n * TAU / _sailing.size()
-		var far := middle + 1.3 + (n % 2) * 0.9
-		var node: Node3D = _sailing[id].node
-		node.position = Vector3(middle + cos(a) * far, 0.04 + sin(now * 1.7 + n) * 0.04, middle + sin(a) * far)
-		node.rotation = Vector3(sin(now * 1.3 + n) * 0.05, -a - PI / 2, 0)
-		for flag: Node3D in _sailing[id].flags:
-			flag.rotation.y = rig.yaw - node.rotation.y + sin(now * 2.4) * 0.18
+		var s: Dictionary = _sailing[id]
+		var node: Node3D = s.node
 		n += 1
+		var speed := 1.0
+		if s.mode == "in":
+			s.t = minf(1.0, s.t + (0.0 if still else delta / float(GameData.all().rules.ship_glides)))
+			var beach := _berth_pose(s.berth)
+			var way := beach.basis.x  # the way her bow points when she lies there
+			var k: float = 1.0 - pow(1.0 - s.t, 1.7)
+			var bend := beach.origin - way * 3.4
+			bend.y = 0.04
+			node.position = s.from.origin.lerp(bend, k).lerp(bend.lerp(beach.origin, k), k)
+			node.basis = Basis(s.from.basis.get_rotation_quaternion().slerp(beach.basis.get_rotation_quaternion(), smoothstep(0.0, 0.7, s.t)))
+			node.rotate_object_local(Vector3.FORWARD, -0.10 * sin(PI * smoothstep(0.7, 1.0, s.t)))  # her bow lifts as she runs up the sand
+			speed = 1.0 - s.t * 0.7
+		else:
+			var pose := _sea_pose(s.course)
+			if s.t < 1.0:
+				s.t = minf(1.0, s.t + (0.0 if still else delta / 3.2))
+				var k: float = smoothstep(0.0, 1.0, s.t)
+				var back: Vector3 = s.from.origin - s.from.basis.x * 2.2
+				back.y = 0.04
+				pose = Transform3D(Basis(s.from.basis.get_rotation_quaternion().slerp(pose.basis.get_rotation_quaternion(), smoothstep(0.25, 1.0, s.t))), s.from.origin.lerp(back, k).lerp(pose.origin, k))
+				if s.t > 0.3:
+					s.left = -1
+			node.transform = pose
+			node.position.y += sin(now * 1.7 + n) * 0.04
+			node.rotate_object_local(Vector3.RIGHT, sin(now * 1.3 + n) * 0.055)
+			node.rotate_object_local(Vector3.FORWARD, sin(now * 1.1 + n * 2.0) * 0.03)
+		if foam:
+			var stern: Vector3 = node.position - node.basis.x * 0.95
+			effects.puff(Vector3(stern.x, 0.12, stern.z), Palette.FOAM, 2, 0.16 if speed > 0.5 else 0.12)
+			if s.t > 0.75 and s.mode == "in":
+				var bow: Vector3 = node.position + node.basis.x * 0.9
+				effects.puff(Vector3(bow.x, 0.08, bow.z), Palette.FOAM, 4, 0.14)
+		for flag: Node3D in s.flags:
+			flag.rotation.y = rig.yaw - node.rotation.y + sin(now * 2.4) * 0.18
+
+
+## TIMBER! The stump stays behind, the rest comes down along its lane.
+func _fell_tree(t: int, dir: int, seconds: float) -> void:
+	var node := Node3D.new()
+	node.position = terrain.tile_top(t) + Vector3(0, 0.2, 0)
+	node.rotation.y = _falls_to(t, dir)
+	var tree := MeshInstance3D.new()
+	tree.mesh = Models.get_mesh("felled_tree")
+	tree.material_override = MeshKit.matte()
+	node.add_child(tree)
+	add_child(node)
+	effects.words(terrain.tile_top(t) + Vector3(0, 0.6, 0), "TIMBER!")
+	var way := Vector3(CoreIsland.DX[dir], 0, CoreIsland.DY[dir])
+	var fall := create_tween()
+	fall.tween_property(tree, "rotation:z", -PI / 2.0, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.tween_callback(func() -> void:
+		rig.shake(0.2)
+		for i in 5:
+			effects.puff(terrain.tile_top(t) + way * (0.6 + i * 0.6) + Vector3(0, 0.1, 0), Palette.THATCH if i % 2 else Palette.LEAF, 8, 0.18))
+	fall.tween_property(tree, "rotation:z", -PI / 2.0 + 0.07, 0.09)
+	fall.tween_property(tree, "rotation:z", -PI / 2.0, 0.1)
+	fall.tween_interval(1.6)
+	fall.tween_property(node, "position:y", node.position.y - 0.8, 0.8)
+	fall.tween_callback(node.queue_free)
+
+
+func _falls_to(t: int, dir := -1) -> float:
+	for spot: Array in meta.get("timber", []):
+		if int(spot[0]) == t:
+			dir = int(spot[1])
+	return atan2(-CoreIsland.DY[maxi(0, dir)], CoreIsland.DX[maxi(0, dir)])
 
 
 ## How tall a building stands, floating stones included.
@@ -806,17 +1034,18 @@ static func _flag(color: int) -> MeshInstance3D:
 
 
 ## My own boat, pulled up at the beach of my island. berth: [tile, direction out to sea], or [] for none.
-func show_my_boat(berth: Array, color: int, egg := false, ship := false) -> void:
+## ship: 0 for the rowboat, else the size of the ship.
+func show_my_boat(berth: Array, color: int, egg := false, ship := 0) -> void:
 	if _my_boat != null:
 		_my_boat.queue_free()
 		_my_boat = null
 	if berth.is_empty():
 		return
 	_my_boat = Node3D.new()
-	if ship:
-		_my_boat.add_child(make_building("landed_ship", -1, color))
+	if ship > 0:
+		_my_boat.add_child(make_building(CoreShip.kind_of(ship), -1, color))
 	var hull := MeshInstance3D.new()
-	hull.visible = not ship
+	hull.visible = ship == 0
 	hull.mesh = Models.get_mesh("my_boat")
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://view/units.gdshader")
@@ -831,7 +1060,7 @@ func show_my_boat(berth: Array, color: int, egg := false, ship := false) -> void
 		cargo.scale = Vector3.ONE * 2.6
 		_my_boat.add_child(cargo)
 	var out := Vector3(CoreIsland.DX[berth[1]], 0, CoreIsland.DY[berth[1]])
-	_my_boat.position = Vector3(island.center_x(berth[0]), 0.06, island.center_y(berth[0])) + out * (1.55 if ship else 1.25)
+	_my_boat.position = Vector3(island.center_x(berth[0]), 0.06, island.center_y(berth[0])) + out * (1.25 if ship == 0 else 1.4 + ship * 0.2)
 	_my_boat.rotation.y = atan2(out.z, -out.x) + 0.18
 	add_child(_my_boat)
 
@@ -987,7 +1216,11 @@ static func make_building(kind: String, arms := -1, color := -1) -> Node3D:
 
 func _topple(t: int) -> void:
 	var node: Node3D = _buildings[t].node
+	var kind: String = _buildings[t].kind
 	_buildings.erase(t)
+	if kind == "giant_tree" or (CoreShip.is_ship(kind) and _sailing.values().any(func(s: Dictionary) -> bool: return int(s.left) == t)):  # it falls by itself, or she sails away
+		node.queue_free()
+		return
 	var fall := create_tween().set_parallel()
 	fall.tween_property(node, "position:y", node.position.y - 0.9, 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	fall.tween_property(node, "rotation:z", 0.35, 0.6)
@@ -1029,6 +1262,11 @@ func _process(delta: float) -> void:
 	var k := 1.0 - exp(-delta * 10.0)
 	for b: Dictionary in _boats.values():
 		if b.get("leaving", false):
+			continue
+		if b.get("held", false):  # it shakes and rolls, and gets nowhere
+			b.node.position.y = 0.05 + sin(now * 9.0) * 0.07
+			b.node.rotation.z = sin(now * 13.0) * 0.17
+			b.node.rotation.x = sin(now * 10.3) * 0.2
 			continue
 		b.node.position.x = lerpf(b.node.position.x, b.goal.x, k)
 		b.node.position.z = lerpf(b.node.position.z, b.goal.y, k)
@@ -1137,7 +1375,7 @@ func _update_big_bars() -> void:
 		var big := float(GameData.all().units[GameData.all().units.keys()[look.kind]].get("big", 0.75 if units._flies[look.kind] else 0.0)) if int(look.kind) != units._mother or meta.get("mother", false) else 0.0
 		if meta.trip.get("kind", "") == "home":  # nobody gets hurt here
 			big = 0.0
-		if big == 0.0:
+		if big == 0.0 or units._swims[look.kind]:  # a kraken is herded, not beaten, so it has no bar
 			continue
 		if not _big_bars.has(look.id):
 			var bar := MeshInstance3D.new()

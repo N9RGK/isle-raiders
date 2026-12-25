@@ -17,7 +17,7 @@ func _init() -> void:
 				_play("quickplay", style, people, "")
 	if not "quickplay" in args:
 		for built: bool in [false, true]:
-			for choice: String in ["normal", "scary", "last", "attack", "giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "dragon:1", "dragon:2", "dragon:3", "siege:1", "boat:1"]:
+			for choice: String in ["normal", "scary", "last", "attack", "giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "dragon:1", "dragon:2", "dragon:3", "siege:1", "boat:1", "boat:2", "boat:3", "quick", "camp", "kraken:1"]:
 				if _skip(args, choice):
 					continue
 				for people: int in [1, 2, 4]:
@@ -46,7 +46,17 @@ func _play(where: String, style: String, people: int, choice: String) -> void:
 			if where == "good home":
 				_build_up(c, g)
 			c.home.quest.dragon = int(choice.right(1)) - 1 if choice.begins_with("dragon:") else 0
-			setup = c.attack_setup() if choice == "attack" else c.trip_setup(choice)
+			if choice.begins_with("boat:") and int(choice.right(1)) > 1:  # with the ship you have by then
+				c.home.quest.boat = int(choice.right(1)) - 1
+				c._launch_ship()
+				c.fill_boat()
+			if choice == "camp":
+				c.home.trips = maxi(4, int(c.home.trips))
+				c.home.units.spear = 1
+				c.home.dry = -99
+				c.book = c.book.duplicate()
+				c.book.camp_chance = 100
+			setup = c.trip_setup("scary") if choice == "camp" else c.attack_setup() if choice == "attack" else c.trip_setup(choice)
 			perks = c.perks()
 		var sim := CoreSim.new(GameData.all(), int(setup.get("seed", 100 + g)), setup)
 		var bots: Array[TestBot] = []

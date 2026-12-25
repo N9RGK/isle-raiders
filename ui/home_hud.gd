@@ -339,7 +339,7 @@ func show_roster() -> void:
 	stack.add_child(head)
 	if c.has_ship():
 		var called := UiKit.button("Your ship: %s" % c.home.ship.name, func() -> void: ask_ship(c))
-		called.icon = _portrait("landed_ship", color)
+		called.icon = _portrait(CoreShip.kind_of(c.ship_size()), color)
 		called.expand_icon = true
 		called.add_theme_constant_override("icon_max_width", 46)
 		called.add_theme_font_size_override("font_size", 18)
@@ -725,8 +725,8 @@ func ask_name(c: CoreCampaign, fresh := false) -> void:
 
 ## What is she called? Shown when you win her, and any time from the list of squads.
 func ask_ship(c: CoreCampaign, fresh := false) -> void:
-	var stack := _open_card("Your own ship!" if fresh else "A new name", "She carries three squads. Sail round an island, tap a beach, and she fights beside you there. What is she called?" if fresh else "")
-	stack.add_child(UiKit.big_picture(_portrait("landed_ship", maxi(0, Menu.saved_color())), 190))
+	var stack := _open_card(["", "Your own ship!", "A bigger ship!", "Your own warship!"][c.ship_size()] if fresh else "A new name", "She carries %s squads." % ["", "", "", "three", "four", "five"][c.boat_size()] + " Sail round an island, tap a beach, and she fights beside you there. What is she called?" if fresh else "")
+	stack.add_child(UiKit.big_picture(_portrait(CoreShip.kind_of(c.ship_size()), maxi(0, Menu.saved_color())), 190))
 	var line := LineEdit.new()
 	line.text = str(c.home.ship.name)
 	line.max_length = 16
@@ -875,7 +875,7 @@ func _show_treasures() -> void:
 		lines.append("Farm quest: you can build a farm up to level %d" % int(c.home.farm_size))
 		lines.append("")
 	if c.has_ship():
-		lines.append("Ship quest: the %s, with room for three squads" % c.home.ship.name)
+		lines.append("Ship quest: the %s, with room for %d squads" % [c.home.ship.name, c.boat_size()])
 		lines.append("")
 	if c.knows_siege():
 		lines.append("Siege quest: the engineer, trebuchets and catapults")

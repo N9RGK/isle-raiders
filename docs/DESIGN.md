@@ -7,6 +7,7 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 
 ## Decided (2026-12-23)
 
+- **The kraken is herded, not beaten** (Dan, 2026-12-25): no bar, no waiting for the end of a round. In the cage means caught.
 - **A ship lands only where her captain says** (Dan, 2026-12-25). She sails on through the fight until then. A landed ship never blocks troops.
 - **You get every upgrade you earn** (Dan, 2026-12-25). Hands you have not picked from wait in line; the game never picks for you.
 - **The network never costs anyone a soldier** (Dan, 2026-12-25). No deaths before the first wave, no squads taken away when friends arrive, and your squads wait for you if you drop out.
@@ -73,7 +74,7 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 - **New islands learn to build step by step, old ones keep everything** (Dan, 0.20). What one friend knows, the team can build. Never take a building away from an island that has it.
 - **An army never drops dead all at once** (Dan, 0.15.2). `crowd_blow` in `data/rules.json`: a blow that catches many (club, barrel, boulder, fire) takes at most half of a soldier's health, and at most three fall to such blows in half a second. Tougher bosses may hit more often, never wipe out several squads in one swing.
 - **No button may hold others up for as long as someone keeps tapping** (Dan, 0.15.1, "big trolling issue"). Anything that makes friends wait has a limit per player, and the others have a way on.
-- **Your own ship** (0.15): one squad more, a tower, and choosing where to start. Nobody can miss it (it lands by itself) or lose it (whole again at home).
+- **Your own ship** (0.15): one squad more, a tower, and choosing where to start. Nobody can lose it (whole again at home).
 - **Siege** (0.13, 2026-12-24): one island instead of a chain, since the plan asked for one. Catapults are a squad you turn into a crew at home, like the dragon, not something bought in
   battle. Trebuchets are shared by the team, so nobody is left out when one friend has them.
 - **Dragons are earned** (0.12, Dan 2026-12-24): nobody has one of any kind before beating the dragon quest. After that it is chosen **at home**, at the nest: one squad

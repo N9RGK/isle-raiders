@@ -65,6 +65,7 @@ func _init() -> void:
 	_test_sheep_island()
 	_test_old_keep()
 	_test_kraken()
+	_test_kraken_takes_boats()
 	_test_surprises()
 	_test_siege()
 	_test_cards()
@@ -80,6 +81,7 @@ func _init() -> void:
 	_test_crew_arrives()
 	_test_siege_ship()
 	_test_hiccups()
+	_test_bigger_ships()
 	_test_villages_and_cliffs()
 	_test_nets_and_eggs()
 	_test_mother()
@@ -911,7 +913,7 @@ func _test_bosses() -> void:
 	for choice: String in book.trip_waves:
 		ok(book.boss_power[choice].size() == book.trip_waves[choice].size(), "boss power for every stage of %s" % choice)
 		for list: Array in book.trip_waves[choice]:
-			ok(list.size() == 10, "ten waves")
+			ok(list.size() == (5 if choice == "quick" else 10), "ten waves, or five on a short trip")
 	for isle: Dictionary in book.islands.values() + [book.last] + [{"bosses": GameData.all().rules.quick_bosses}] + book.attack_bosses.map(func(b: Dictionary) -> Dictionary: return {"bosses": b}):
 		ok(not isle.bosses.is_empty() and isle.bosses.values().all(func(k: String) -> bool: return GameData.all().units[k].has("boss")), "every battle has a real boss")
 
@@ -1199,7 +1201,7 @@ func _test_data() -> void:
 		for layer: String in ["", ":cloth", ":light"]:
 			ok(Models.get_mesh(kind + layer).get_surface_count() == 1, "%s%s is drawn" % [kind, layer])
 		var box := Models.get_mesh(kind).get_aabb()
-		ok(kind == "landed_ship" or (box.size.x < 1.2 and box.size.z < 1.25), "%s stays on its own tile" % kind)
+		ok(CoreShip.is_ship(kind) or (box.size.x < 1.2 and box.size.z < 1.25), "%s stays on its own tile" % kind)
 	for card: String in data.training:
 		ok(Models.get_mesh(data.training[card].icon) != null, "card %s has a picture" % card)
 	for id: String in data.campaign.keepsakes:
@@ -1282,7 +1284,7 @@ func _test_campaign() -> void:
 			all_in = all_in and _home_build(c, kind) >= 0
 		ok(all_in, "room for everything on island %d" % n)
 	var c := _campaign()
-	ok(c.home.gold == 30 and c.level_of("keep") == 1 and c.choices() == ["normal", "scary"], "a campaign begins")
+	ok(c.home.gold == 30 and c.level_of("keep") == 1 and c.choices() == ["quick", "normal", "scary"], "a campaign begins")
 	var mine := _home_build(c, "mine1")
 	ok(mine >= 0 and c.home.gold == 10 and c.perks().supplies == 3, "the mine helps in battle")
 	ok(not c.shop().has("mine1") and c.shop().has("cottage"), "one of each main building, any number of others")
@@ -1349,7 +1351,7 @@ func _test_dragon_quest() -> void:
 	p.members[0] = {"id": 0, "name": "Ann", "trips": 1, "quest": {}, "vote": ""}
 	p.members[1] = {"id": 1, "name": "Ben", "trips": 5, "quest": {"dragon": 2, "siege": 1}, "met": ["boat"], "vote": ""}
 	p._make_choices()
-	ok(p.choices.map(func(o: Dictionary) -> String: return o.id) == ["normal", "scary", "dragon:3", "boat:1"], "only quests somebody has met are at the horn: %s" % [p.choices.map(func(o: Dictionary) -> String: return o.id)])
+	ok(p.choices.map(func(o: Dictionary) -> String: return o.id) == ["quick", "normal", "scary", "dragon:3", "boat:1"], "only quests somebody has met are at the horn: %s" % [p.choices.map(func(o: Dictionary) -> String: return o.id)])
 	p.free()
 	for stage in [1, 2, 3]:
 		var setup := c.trip_setup("dragon:%d" % stage)
@@ -1953,6 +1955,49 @@ func _test_old_keep() -> void:
 	sim.dispose()
 
 
+func _test_kraken_takes_boats() -> void:
+	var c := _campaign()
+	for many: int in [1, 4]:  # it rests between boats, longer with more friends
+		var s := CoreSim.new(GameData.all(), 5, c.trip_setup("normal"))
+		for p in many:
+			s.add_player(p, "P%d" % p, -1, {"kraken": {"name": "Inky", "grown": 4}})
+		s._start_wave()
+		s.grabs = 99
+		for i in 60:
+			s._launch_boat("raider", 3)
+		ok(s.boats.filter(func(b: Dictionary) -> bool: return b.get("grabbed", false)).size() == 1, "one boat at a time")
+		ok(s._kraken_rests == s.tick + (20 if many == 1 else 50) * 20, "then a rest, with %d players" % many)
+		s.dispose()
+	var sim := CoreSim.new(GameData.all(), 5, c.trip_setup("normal"))
+	sim.add_player(0, "Ann", -1, {"kraken": {"name": "Inky", "grown": 4}})
+	sim._start_wave()
+	sim._pending_boats.clear()
+	for kind: String in ["raider", "captain"]:
+		sim.boats.clear()
+		for u in sim.units:
+			u.dead = u.dead or not u.home
+		sim._sweep_dead()
+		sim._launch_boat(kind, 1 if kind == "captain" else 6)
+		var boat: Dictionary = sim.boats[0]
+		boat.grabbed = true
+		var stopped := 0
+		var at := Vector2.ZERO
+		for i in 20 * 14:
+			sim._pending_boats = [{"kind": "raider", "count": 1, "delay": 999.0, "tough": 1.0}]
+			sim._step_waves()
+			if boat.has("held") and boat in sim.boats:
+				stopped += 1
+				ok(at == Vector2.ZERO or at == Vector2(boat.x, boat.y), "it is stuck")
+				at = Vector2(boat.x, boat.y)
+		ok(stopped > 80 and sim.boats.is_empty(), "%s: the kraken takes its time" % kind)
+		var ashore := sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == kind)
+		if kind == "captain":
+			ok(ashore.size() == 1 and absf(ashore[0].hp / ashore[0].max_hp - 0.7) < 0.01, "a boss swims to the beach, soaked and sore")
+		else:
+			ok(ashore.is_empty(), "nobody else gets there")
+	sim.dispose()
+
+
 func _test_kraken() -> void:
 	for seed_value in range(1, 25):
 		var isle := CoreKraken.make_island(27, seed_value)
@@ -1970,47 +2015,53 @@ func _test_kraken() -> void:
 	ok(range(plain.island.level.size()).all(func(t: int) -> bool: return plain.apply(0, {"c": "build", "kind": "foghorn", "tile": t}) != ""), "foghorns are only for the atoll")
 	plain.dispose()
 	sim.players[0].supplies = 90
+	sim.players[0].horns = 4
 	var bot := TestBot.new(sim, 0)
 	for i in 8:
 		bot._horn()
 	ok(sim.buildings.values().filter(func(b: CoreBuilding) -> bool: return b.kind == "foghorn").size() == 4, "foghorns by the water")
 	sim.wave = 0
 	sim._start_wave()
-	var ran := false
-	for i in 20 * 240:
-		for s in sim.squads:
-			for m in s.members:
-				m.hp = m.max_hp
-		for b: CoreBuilding in sim.buildings.values():
-			b.hp = b.max_hp
-		sim.boats.clear()
-		sim.kraken.stun = 0.0
-		CoreKraken.step(sim)
-		if int(sim.hunt.pool) == 1:
-			ran = true
-			break
-	ok(ran and sim.take_events().any(func(e: Dictionary) -> bool: return e.e == "pool" and not e.back), "the noise drives it on to the next pool")
-	for t: int in sim.buildings.keys():
-		if sim.buildings[t].kind == "foghorn":
-			sim.buildings.erase(t)
+	ok(sim.apply(0, {"c": "build", "kind": "foghorn", "tile": 1}) == "one foghorn each round", "one foghorn each round")
+	var last := sim.kraken.x * 100.0 + sim.kraken.y
+	var jumped := false
+	sim.hunt.waves = 3
 	for i in 20 * 90:
+		var from := Vector2(sim.kraken.x, sim.kraken.y)
 		CoreKraken.step(sim)
-		if int(sim.hunt.pool) == 0:
+		jumped = jumped or from.distance_to(Vector2(sim.kraken.x, sim.kraken.y)) > 0.2
+		if int(sim.hunt.pool) == 1:
 			break
-	ok(int(sim.hunt.pool) == 0, "with every horn smashed it slips back")
-	sim.hunt.pool = 1
-	sim.hunt.boss = "old_pincher"
-	ok(CoreKraken.next_wave(sim).any(func(g: Dictionary) -> bool: return g.kind == "old_pincher"), "a boss in the way")
-	CoreKraken.end_wave(sim)
-	ok(int(sim.hunt.pool) == 2, "and once he is beaten it swims on")
-	CoreKraken._go_to(sim, 4, false)
-	ok(sim.hunt.caged and CoreKraken.next_wave(sim).any(func(g: Dictionary) -> bool: return g.kind == "wreck_queen"), "in the cage, here comes the Queen")
+	ok(int(sim.hunt.pool) == 1 and not jumped and sim.take_events().any(func(e: Dictionary) -> bool: return e.e == "pool"), "the noise drives it on to the next pool, and it swims there")
+	ok(sim.kraken.hp == sim.kraken.max_hp and last != 0.0, "and there is no health to run out")
+	sim._hurt(sim.kraken, 99999.0)
+	ok(not sim.kraken.dead, "nobody can hurt it")
+	CoreKraken._reached(sim, 2)
+	ok(CoreKraken.next_wave(sim).any(func(g: Dictionary) -> bool: return g.kind == "old_pincher") and not CoreKraken.next_wave(sim).any(func(g: Dictionary) -> bool: return g.kind == "old_pincher"), "a big one turns up once")
+	# With no horns at all it still gets there in the end.
+	var lazy := CoreSim.new(GameData.all(), int(setup.seed) + 3, setup)
+	lazy.add_player(0, "Ann", -1, {})
+	var rounds := 0
+	while not lazy.hunt.caged and rounds < 40:
+		CoreKraken.next_wave(lazy)
+		rounds += 1
+		for i in 20 * 45:
+			CoreKraken.step(lazy)
+	ok(lazy.hunt.caged and rounds >= 8 and rounds <= 24, "nobody waits 47 rounds for it: %d without a single horn" % rounds)
+	print("kraken without horns: %d rounds" % rounds)
+	lazy.dispose()
+	# Put it by the cage and it is caught, round or no round.
+	sim.phase = CoreSim.LULL
+	sim.kraken.x = sim.island.center_x(int(sim.island.pools.cage))
+	sim.kraken.y = sim.island.center_y(int(sim.island.pools.cage))
+	CoreKraken.step(sim)
+	ok(sim.hunt.caged and CoreKraken.next_wave(sim).any(func(g: Dictionary) -> bool: return g.kind == "wreck_queen"), "in the cage means caught, and here comes the Queen")
 	var queen := sim._add_unit("wreck_queen", 2.0, 2.0)
 	CoreKraken.step(sim)
 	ok(not queen.dead, "she is strong")
 	queen.hp = queen.max_hp * 0.2
 	CoreKraken.step(sim)
-	ok(queen.dead, "the kraken pulls her under")
+	ok(not queen.dead and queen.stun > 5.0, "the kraken holds her still, and beating her is up to you")
 	sim.dispose()
 	c.reached_pool(2)
 	ok(int(c.trip_setup("kraken:1").kraken.pool) == 2, "next time it starts from there")
@@ -2515,7 +2566,10 @@ func _test_ship() -> void:
 	var middle := sim.island.level.size() / 2
 	ok(sim.apply(0, {"c": "land", "tile": middle}) != "", "only on a beach")
 	var spot: int = sim.island.landings.filter(func(l: Array) -> bool: return sim.why_not_build(l[0], "landed_ship") == "")[0][0]
-	ok(sim.apply(0, {"c": "land", "tile": spot}) == "" and sim.buildings[spot].kind == "landed_ship" and sim.squads_of(0).size() == 3, "she lands, and three squads come ashore")
+	ok(sim.apply(0, {"c": "land", "tile": spot}) == "" and sim.players[0].ship == "landing" and not sim.buildings.has(spot), "she turns for the beach")
+	for i in 45:
+		sim.step()
+	ok(sim.buildings[spot].kind == "landed_ship" and sim.squads_of(0).size() == 3, "glides in, and three squads come ashore")
 	ok(sim.squads_of(0).all(func(s: CoreSquad) -> bool: return sim._far(s.tile, spot) <= 5) and sim.apply(0, {"c": "land", "tile": spot}) != "" and sim.apply(0, {"c": "sell", "tile": spot}) != "", "right beside her, once, and she is not for sale")
 	var foe := sim._add_unit("raider", sim.island.center_x(spot) + 1.0, sim.island.center_y(spot))
 	foe.max_hp = 999.0
@@ -2525,6 +2579,29 @@ func _test_ship() -> void:
 		sim._step_buildings()
 		sim._step_hits()
 	ok(foe.hp < 999.0, "she shoots")
+	foe.dead = true
+	sim.buildings[spot].hp *= 0.5
+	ok(sim.apply(1, {"c": "cast_off"}) != "" and sim.apply(0, {"c": "cast_off"}) == "" and not sim.buildings.has(spot) and sim.squads_of(0).size() == 3, "she sets sail again and leaves her squads ashore")
+	ok(sim.apply(0, {"c": "recruit"}) != "land your ship first", "who can still hire")
+	var hull: float = sim.players[0].hull
+	for i in 40:
+		sim.step()
+	ok(sim.players[0].hull > hull and hull < 0.51, "she mends at sea")
+	var other: int = sim.island.landings.filter(func(l: Array) -> bool: return l[0] != spot and sim.why_not_build(l[0], "landed_ship") == "")[0][0]
+	sim.apply(0, {"c": "land", "tile": other})
+	for i in 45:
+		sim.step()
+	ok(sim.buildings.has(other) and sim.buildings[other].hp < sim.buildings[other].max_hp * 0.7 and sim.squads_of(0).size() == 4, "and lands on another beach, without bringing new squads: only the one just hired")
+	sim.remove_player(0)
+	sim.add_player(8, "Ann", -1, c.perks())
+	ok(sim.players[8].ship == "landed" and sim.apply(8, {"c": "cast_off"}) == "", "still hers after a hiccup")
+	sim.apply(8, {"c": "land", "tile": spot})
+	for i in 45:
+		sim.step()
+	sim.add_player(0, "Dan", -1, c.perks())
+	sim.apply(0, {"c": "land", "tile": other})
+	for i in 45:
+		sim.step()
 	sim._hurt_building(sim.buildings[spot], 9999.0)
 	ok(sim.houses_lost == 0 and not sim.buildings.has(spot), "losing her loses no house")
 	sim.add_player(2, "Cat", -1, c.perks())
@@ -2533,9 +2610,13 @@ func _test_ship() -> void:
 		sim.step()
 	ok(sim.players[2].ship == "sailing" and sim.squads_of(2).is_empty(), "whoever has not chosen sails on through the fight")
 	var beach: int = sim.island.landings.filter(func(l: Array) -> bool: return sim.why_not_build(l[0], "landed_ship") == "")[0][0]
-	ok(sim.apply(2, {"c": "land", "tile": beach}) == "" and sim.buildings[beach].kind == "landed_ship" and not sim.squads_of(2).is_empty(), "and lands in the middle of it, where she is told")
+	ok(sim.apply(2, {"c": "land", "tile": beach}) == "", "she may land in the middle of it")
+	for i in 45:
+		sim.step()
+	ok(sim.buildings[beach].kind == "landed_ship" and not sim.squads_of(2).is_empty(), "and lands in the middle of it, where she is told")
 	ok(not sim.nav.blocked.has(beach), "troops walk past a ship on the beach")
 	sim.players[0].ship = "sailing"
+	sim.players[0].ashore = false
 	for l: Array in sim.island.landings:
 		if not sim.buildings.has(l[0]):
 			sim._add_building("wall", l[0])
@@ -2551,6 +2632,115 @@ func _test_ship() -> void:
 	c.start(77)
 	ok(c.has_ship() and c.boat_squads().size() == 3, "the wheel starts the next island with a ship")
 	ok("ship_wheel" in c._make_offer(), "and can be kept")
+
+
+func _test_bigger_ships() -> void:
+	var c := _campaign()
+	for n in 3:
+		c.finish(c.trip_setup("boat:%d" % (n + 1)).trip, {"won": true})
+		ok(c.ship_size() == n + 1 and c.boat_size() == n + 3 and c.perks().ship.size == n + 1, "ship %d is a size bigger" % (n + 1))
+	# Boats can be sunk, and those of bosses can't.
+	var sim := CoreSim.new(GameData.all(), 5, c.trip_setup("normal"))
+	sim.add_player(0, "Ann", -1, c.perks())
+	sim._start_wave()
+	sim._pending_boats.clear()
+	sim._launch_boat("raider", 5)
+	sim._launch_boat("captain", 1)
+	var boat: Dictionary = sim.boats[0]
+	boat.t = 0.5
+	CoreShip.hit_boat(sim, boat.id, 9999.0)
+	ok(not boat in sim.boats and sim.boats.size() == 1, "a raider boat goes down")
+	sim.boats[0].t = 0.5
+	ok(CoreShip.boat_near(sim, 8.0, 8.0, 99.0).is_empty(), "a boss's boat does not")
+	var sank := 0
+	var landed := 0
+	for n in 6:
+		var s := CoreSim.new(GameData.all(), 60 + n, c.trip_setup("normal"))
+		s.add_player(0, "Ann", -1, c.perks())
+		s._start_wave()
+		for i in 20 * 40:
+			s.step()
+			if s.phase == CoreSim.LOST:
+				break
+			for e: Dictionary in s.take_events():
+				sank += 1 if e.e == "boat_sunk" else 0
+				landed += 1 if e.e == "landed" else 0
+		s.dispose()
+	ok(sank > 0 and landed > 0, "a warship going round sinks some boats (%d) but not all (%d landed)" % [sank, landed])
+	print("warship at sea alone: %d sunk, %d landed" % [sank, landed])
+	sim.dispose()
+	# The lumber camp.
+	sim = CoreSim.new(GameData.all(), 9, c.trip_setup("boat:2"))
+	sim.add_player(0, "Ann", -1, {})
+	ok(sim.timber.spots.size() >= 5, "giant trees stand ready: %d" % sim.timber.spots.size())
+	var t: int = sim.timber.spots.keys()[0]
+	var way: int = sim.timber.spots[t]
+	sim._start_wave()
+	var under: Array = []
+	for i in 4:
+		under.append(sim._add_unit("raider", sim.island.center_x(t) + CoreIsland.DX[way] * (0.8 + i * 0.2), sim.island.center_y(t) + CoreIsland.DY[way] * (0.8 + i * 0.2)))
+	sim.tick = 3
+	for i in 2:
+		CoreTimber.step(sim)
+		sim.tick += 1
+	ok(not sim.buildings.has(t) and sim.timber.falling.size() == 1, "TIMBER!")
+	for i in 20:
+		CoreTimber.step(sim)
+	ok(under.all(func(u: CoreUnit) -> bool: return u.hp <= 0.0 or u.dead), "and it flattens whoever was under it")
+	CoreTimber.end_wave(sim)
+	ok(sim.buildings.has(t), "a new one next round")
+	var mill := sim._some_house()
+	for d in 4:  # walled in on every side: they chew through a wall, never at a tree
+		var wall := sim.island.step_tile(mill, d)
+		if wall >= 0 and sim.island.level[wall] > 0 and not sim.buildings.has(wall):
+			sim._add_building("tower", wall)
+	var trunk: float = sim.buildings[t].hp
+	var chewer := sim._add_unit("beaver", sim.island.center_x(t) + 0.6, sim.island.center_y(t))
+	sim.units = sim.units.filter(func(u: CoreUnit) -> bool: return u == chewer)
+	for i in 20 * 40:
+		chewer.hp = chewer.max_hp
+		sim._step_foe_only()
+	ok(sim.buildings[t].hp == trunk and sim._far(sim.island.tile_at(chewer.x, chewer.y), mill) <= 3, "nobody gets stuck on a giant tree")
+	sim.dispose()
+	# The raiders' fort.
+	var fort: Dictionary = {}
+	c.home.trips = 4
+	c.home.units.spear = 1
+	for n in 60:
+		c.home.seed = n
+		c.home.dry = -99
+		if c.next_island("scary") == "raider_camp":
+			fort = c.trip_setup("scary")
+			break
+	ok(fort.get("trip", {}).get("island", "") == "raider_camp", "the raider camp turns up on scary trips")
+	ok(range(60).all(func(n: int) -> bool:
+		c.home.seed = n
+		return c.next_island("normal") != "raider_camp" and c.next_island("quick") != "raider_camp"), "and only there")
+	sim = CoreSim.new(GameData.all(), int(fort.seed), fort)
+	sim.add_player(0, "Ann", -1, {})
+	ok(sim.buildings[sim.cage].kind == "raider_fort" and sim.houses_standing() == 1, "their fort, and our camp on the beach")
+	sim._start_wave()
+	var hurt := false
+	var beside: int = range(sim.island.level.size()).filter(func(q: int) -> bool: return sim.can_stand(q) and sim._far(q, sim.cage) == 1)[0]
+	for sq in sim.squads:
+		sq.tile = beside
+	for u in sim.units:
+		if u.home:
+			u.x = sim.island.center_x(sim.cage) + 1.0
+			u.y = sim.island.center_y(sim.cage)
+		else:
+			u.dead = true
+	for i in 200:
+		sim.step()
+		hurt = hurt or sim.units.any(func(u: CoreUnit) -> bool: return u.home and u.hp < u.max_hp)
+	ok(hurt and sim.captive == "" and sim.buildings[sim.cage].kind == "captured_fort", "it shoots until it is taken, and then it is ours")
+	sim.dispose()
+	c.home.trips = 4
+	var short := c.trip_setup("quick")
+	ok(short.waves.size() == 5 and short.bosses.has("5") and c.surprise("quick", false, {"boat": 1}) == "", "a short trip has five waves, a boss at the end and no surprises")
+	var had: int = c.home.gold
+	c.finish(short.trip, {"won": true})
+	ok(c.home.gold >= had + 18 and c.home.trips == 5, "and it pays")
 
 
 func _test_new_squads() -> void:

@@ -344,6 +344,7 @@ func _make_choices() -> void:
 	var final := int(campaign.book.trips) - 1
 	choices = []
 	if members.values().any(func(m: Dictionary) -> bool: return int(m.get("trips", 0)) < final):
+		choices.append({"id": "quick", "title": "Short trip", "about": "Only five waves. Win %d gold and %d Star Heart" % [int(gold.quick), int(hearts.quick)], "icon": "my_boat"})
 		choices.append({"id": "normal", "title": "Normal trip", "about": "Win %d gold and %d Star Heart" % [int(gold.normal), int(hearts.normal)], "icon": "boat"})
 		choices.append({"id": "scary", "title": "Super scary trip", "about": "Win %d gold and %d Star Hearts" % [int(gold.scary), int(hearts.scary)], "icon": "witch"})
 	if members.values().any(func(m: Dictionary) -> bool: return int(m.get("trips", 0)) >= final):

@@ -178,6 +178,26 @@ func _make_top() -> void:
 	_corner(Control.PRESET_CENTER_TOP, panel)
 
 
+signal ship_tapped
+var _ship_card: Button
+var _ship_shown := ""
+var landing_her := false
+
+## My ship's card, once my squads are ashore: her picture, and what a tap does.
+func _show_ship(me: Dictionary, over: bool) -> void:
+	var state := str(me.get("ship", ""))
+	_ship_card.visible = state in ["landed", "sailing", "landing"] and me.get("ashore", false) and not over and not me.get("perks", {}).get("ship", {}).is_empty()
+	if not _ship_card.visible:
+		return
+	var kind := CoreShip.kind_of(int(me.perks.ship.get("size", 1)))
+	if _ship_shown != kind + str(me.color):
+		_ship_shown = kind + str(me.color)
+		_ship_card.icon = _portrait(kind, int(me.color))
+	_ship_card.text = {"landed": "Set sail", "landing": "Coming in", "sailing": "Pick a beach" if landing_her else "Land her"}[state]
+	_ship_card.disabled = state == "landing"
+	_ship_card.tooltip_text = "Your squads stay here. She shoots while she sails, sinks raider boats, and mends herself."
+
+
 func _make_bottom() -> void:
 	_squads.add_theme_constant_override("separation", 8)
 	var army := HBoxContainer.new()
@@ -188,6 +208,14 @@ func _make_bottom() -> void:
 	_recruit.custom_minimum_size = Vector2(98, 112)
 	_recruit.add_theme_font_size_override("font_size", 20)
 	army.add_child(_recruit)
+	_ship_card = UiKit.button("", func() -> void: ship_tapped.emit())
+	_ship_card.custom_minimum_size = Vector2(112, 112)
+	_ship_card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ship_card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	_ship_card.expand_icon = true
+	_ship_card.add_theme_font_size_override("font_size", 18)
+	_ship_card.visible = false
+	army.add_child(_ship_card)
 	_reinforce = UiKit.button("Reinforce", func() -> void: reinforce.emit(_reinforce_id), true)
 	_reinforce.custom_minimum_size = Vector2(112, 112)
 	_reinforce.add_theme_font_size_override("font_size", 20)
@@ -378,7 +406,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			_go.text = "Bring them on" + ("  +%d" % int(meta.early) if int(meta.early) > 0 else "")
 		"fight":
 			_wave.text = "Wave " + count
-			_sub.text = {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Guard the great crystal" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("great_crystal")) else "Guard the flock:  %d sheep" % int(meta.flock.count) if not meta.get("flock", {}).is_empty() else ["Scare it on to the next pool", "Scare it on to the next pool", "Scare it on to the last pool", "Drive it into the cage!"][int(meta.hunt.pool)] if not meta.get("hunt", {}).is_empty() and not meta.hunt.caged else "Guard the fields" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else "Hold the old keep" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "old_hall") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Guard the great tree" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_tree") else "Guard the giant's door" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "giant_hill") else "Protect the houses"
+			_sub.text = "Take the raiders' fort!" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "raider_fort") else "Guard the sawmill" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("sawmill")) else "Guard the great ship" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("great_ship")) else "Hold our camp" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "war_camp") else {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Guard the great crystal" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("great_crystal")) else "Guard the flock:  %d sheep" % int(meta.flock.count) if not meta.get("flock", {}).is_empty() else ["Scare the kraken on to the next pool", "Scare the kraken on to the next pool", "Scare the kraken on to the last pool", "Drive the kraken into the cage!"][int(meta.hunt.pool)] if not meta.get("hunt", {}).is_empty() and not meta.hunt.caged else "Guard the fields" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else "Hold the old keep" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "old_hall") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Guard the great tree" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_tree") else "Guard the giant's door" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "giant_hill") else "Protect the houses"
 		_:
 			_wave.text = "Wave " + count
 			_sub.text = ""
@@ -402,15 +430,20 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			_recruit.disabled = waiting.is_empty() and int(p.supplies) < int(GameData.all().rules.recruit_cost)
 			for kind: String in _tools:
 				var tool: Dictionary = _tools[kind]
-				tool.button.disabled = int(p.supplies) < tool.cost and not tool.button.button_pressed
+				tool.button.disabled = (int(p.supplies) < tool.cost or (kind == "foghorn" and int(p.get("horns", 1)) < 1)) and not tool.button.button_pressed
+				if kind == "foghorn":
+					tool.button.text = "Foghorn  %d" % tool.cost if int(p.get("horns", 1)) > 0 else "Next round"
 	_show_squads(meta.squads, selected, color)
 	var leading: int = meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == _my_id).size()
 	_show_votes(meta)
 	_show_reinforce(meta, selected)
-	var at_sea: bool = meta.players.any(func(p: Dictionary) -> bool: return int(p.id) == _my_id and str(p.get("ship", "")) == "sailing")
+	var at_sea: bool = meta.players.any(func(p: Dictionary) -> bool: return int(p.id) == _my_id and not p.get("ashore", true))
+	for p: Dictionary in meta.players:
+		if int(p.id) == _my_id:
+			_show_ship(p, phase in ["won", "lost"])
 	_recruit.visible = leading < int(meta.squad_cap) and not phase in ["won", "lost"] and not at_sea
 	if at_sea and not phase in ["won", "lost"]:
-		_sub.text = "Tap a golden beach to land"
+		_sub.text = "Coming in to land" if meta.players.any(func(p: Dictionary) -> bool: return int(p.id) == _my_id and str(p.get("ship", "")) == "landing") else "Tap a golden beach to land"
 
 
 ## Names and scores. Yours has your portrait: tap it to change your color.

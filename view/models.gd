@@ -29,6 +29,10 @@ const ARM_THROWN := 1.0
 const FLAGS := {
 	"keep1": [Vector3(-0.1, 0.92, -0.42)],
 	"landed_ship": [Vector3(0.05, 1.45, 0)],
+	"landed_ship2": [Vector3(0.06, 1.77, 0)],
+	"landed_ship3": [Vector3(0.07, 2.08, 0), Vector3(-0.72, 1.75, 0)],
+	"war_camp": [Vector3(-0.3, 1.1, -0.3)],
+	"captured_fort": [Vector3(-0.36, 1.25, -0.36), Vector3(0.36, 1.25, 0.36)],
 	"keep2": [Vector3(0, 1.4, -0.16)],
 	"keep3": [Vector3(-0.41, 1.42, -0.41), Vector3(0.41, 1.42, -0.41)],
 	"keep4": [Vector3(-0.43, 1.8, -0.43), Vector3(0.43, 1.8, -0.43), Vector3(-0.43, 1.8, 0.43), Vector3(0.43, 1.8, 0.43)],
@@ -125,6 +129,9 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"wild_kraken": _kraken(k, Color("f2b8a6"))
 			"tame_kraken": _kraken(k, MeshKit.TINT)
 			"tentacle": _tentacle(k, Color("e88f7c"))
+			"my_tentacle": _tentacle(k, MeshKit.TINT)
+			"boat_bow": _boat_half(k, 1.0)
+			"boat_stern": _boat_half(k, -1.0)
 			"wrecker": _wrecker(k)
 			"diver": _diver(k)
 			"hooker": _hooker(k)
@@ -226,6 +233,20 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"net": _net(k)
 			"catapult": _catapult(k)
 			"landed_ship": _landed_ship(k, "stone" if parts.size() < 2 else parts[1])
+			"landed_ship2": _big_ship(k, "stone" if parts.size() < 2 else parts[1])
+			"landed_ship3": _warship(k, "stone" if parts.size() < 2 else parts[1])
+			"sawmill1", "sawmill2", "sawmill3", "sawmill4": _sawmill(k, int(parts[0].right(1)))
+			"great_ship1", "great_ship2", "great_ship3", "great_ship4": _great_ship(k, int(parts[0].right(1)))
+			"giant_tree": _giant_tree(k, true)
+			"felled_tree": _giant_tree(k, false)
+			"war_camp": _war_camp(k, "stone" if parts.size() < 2 else parts[1])
+			"raider_fort": _raider_fort(k, "theirs")
+			"captured_fort": _raider_fort(k, "stone" if parts.size() < 2 else parts[1])
+			"beaver": _beaver(k, 1.0)
+			"big_beaver": _beaver(k, 2.6)
+			"king_gnaw": _beaver(k, 3.7, true)
+			"gunboat": _gunboat(k)
+			"iron_lobster": _iron_lobster(k)
 			"ship_frame1": _ship_frame(k, 1)
 			"ship_frame2": _ship_frame(k, 2)
 			"ship_frame3": _ship_frame(k, 3)
@@ -1829,6 +1850,218 @@ static func _landed_ship(k: MeshKit, layer: String) -> void:
 			k.box(Vector3(0.022, 0.08, 0.08), Vector3(-0.553, 0.41, z), Palette.GOLD)
 
 
+## One size up, with a stone tower amidships.
+static func _big_ship(k: MeshKit, layer: String) -> void:
+	k.size = 1.22
+	_landed_ship(k, layer)
+	if layer == "stone":
+		k.cone(0.2, 0.17, 0.62, Vector3(-0.33, 0.55, 0), Palette.STONE, 10)
+		k.cone(0.23, 0.23, 0.05, Vector3(-0.33, 0.88, 0), Palette.STONE_DARK, 10)
+		for i in 7:
+			var a := i * TAU / 7
+			k.box(Vector3(0.07, 0.09, 0.07), Vector3(-0.33 + cos(a) * 0.2, 0.94, sin(a) * 0.2), Palette.STONE, Vector3(0, -a, 0))
+		k.box(Vector3(0.02, 0.12, 0.05), Vector3(-0.15, 0.6, 0), Palette.INK)
+	k.size = 1.0
+
+
+## The warship: two masts, a golden ram, and rock throwers fore and aft.
+static func _warship(k: MeshKit, layer: String) -> void:
+	k.size = 1.44
+	_landed_ship(k, layer)
+	if layer == "stone":
+		k.cone(0.03, 0.02, 1.1, Vector3(-0.5, 0.8, 0), Palette.WOOD_DARK, 7)
+		k.box(Vector3(0.03, 0.03, 0.72), Vector3(-0.5, 1.2, 0), Palette.WOOD_DARK)
+		k.cone(0.08, 0.0, 0.42, Vector3(1.3, 0.3, 0), Palette.GOLD, 7, Vector3(0, 0, -PI / 2))
+		for x: float in [0.55, -0.2]:
+			for z: float in [-0.1, 0.1]:
+				k.box(Vector3(0.3, 0.045, 0.04), Vector3(x, 0.29, z), Palette.WOOD_DARK)
+				k.box(Vector3(0.04, 0.2, 0.04), Vector3(x + 0.03, 0.38, z), Palette.WOOD)
+			k.box(Vector3(0.3, 0.04, 0.045), Vector3(x - 0.07, 0.4, 0), TIMBER, Vector3(0, 0, -0.45))
+			k.ball(0.075, Vector3(x - 0.2, 0.5, 0), Palette.STONE_DARK, Vector3.ONE, 7)
+		for side: float in [1.0, -1.0]:  # plates along her sides
+			for i in 5:
+				k.box(Vector3(0.2, 0.09, 0.02), Vector3(-0.62 + i * 0.25, 0.14, side * (0.29 - absf(i - 2) * 0.012)), Palette.STEEL, Vector3(side * 0.3, 0, 0))
+	elif layer == "cloth":
+		for i in 4:
+			var at := (i + 0.5) / 4.0
+			k.box(Vector3(0.02, 0.15, 0.66 - at * 0.05), Vector3(-0.47 + sin(at * PI) * 0.12, 0.66 + at * 0.54, 0), Color.WHITE if i % 2 == 0 else Color(0.86, 0.86, 0.86), Vector3(0, 0, cos(at * PI) * -0.45))
+	k.size = 1.0
+
+
+static func _great_ship(k: MeshKit, stage: int) -> void:
+	k.size = 1.5
+	_ship_frame(k, stage)
+	if stage == 4:
+		k.from(Vector3(0, 0.2, 0))
+		k.cone(0.03, 0.02, 1.1, Vector3(-0.42, 0.8, 0), Palette.WOOD_DARK, 7)
+		for x: float in [0.55, -0.2]:
+			for z: float in [-0.1, 0.1]:
+				k.box(Vector3(0.3, 0.045, 0.04), Vector3(x, 0.29, z), Palette.WOOD_DARK)
+				k.box(Vector3(0.04, 0.2, 0.04), Vector3(x + 0.03, 0.38, z), Palette.WOOD)
+			k.box(Vector3(0.3, 0.04, 0.045), Vector3(x - 0.07, 0.4, 0), TIMBER, Vector3(0, 0, -0.45))
+			k.ball(0.075, Vector3(x - 0.2, 0.5, 0), Palette.STONE_DARK, Vector3.ONE, 7)
+		k.from(Vector3.ZERO)
+	k.size = 1.0
+
+
+## A long shed with a saw as tall as a man, and more and more planks outside.
+static func _sawmill(k: MeshKit, stage: int) -> void:
+	k.box(Vector3(0.92, 0.05, 0.66), Vector3(0, 0.025, -0.08), TIMBER_DARK)
+	for x: float in [-0.4, 0.0, 0.4]:
+		for z: float in [-0.36, 0.18]:
+			k.box(Vector3(0.06, 0.52, 0.06), Vector3(x, 0.3, z), TIMBER_DARK)
+	k.box(Vector3(0.86, 0.4, 0.04), Vector3(0, 0.25, -0.37), TIMBER)
+	k.roof(Vector3(0.78, 0.32, 1.06), Vector3(0, 0.72, -0.09), Palette.THATCH.darkened(0.1), Vector3(0, PI / 2, 0))
+	k.cone(0.24, 0.24, 0.02, Vector3(0.08, 0.3, 0.0), Palette.STEEL, 16, Vector3(PI / 2, 0, 0))
+	for i in 12:
+		var a := i * TAU / 12
+		k.cone(0.035, 0.0, 0.07, Vector3(0.08 + cos(a) * 0.25, 0.3 + sin(a) * 0.25, 0), Palette.STEEL.darkened(0.2), 4, Vector3(0, 0, a - PI / 2))
+	k.cone(0.04, 0.04, 0.05, Vector3(0.08, 0.3, 0), Palette.GOLD, 8, Vector3(PI / 2, 0, 0))
+	k.cone(0.08, 0.08, 0.6, Vector3(-0.2, 0.17, 0.02), TIMBER.lightened(0.1), 8, Vector3(0, 0, PI / 2))
+	for heap in stage:  # planks, sorted by nobody
+		for i in 3 + heap:
+			k.box(Vector3(0.36, 0.035, 0.085), Vector3(-0.32 + (heap % 2) * 0.62 + (i % 2) * 0.03, 0.02 + i * 0.037, 0.32 + (heap / 2) * 0.13), TIMBER.lightened(0.05 * (i % 3)))
+	_hand(k, Vector3(0.36, 0.03, 0.08), Color("b8483c"), Color("3f5f52"))
+
+
+## Taller than anything on the island, with a wedge cut out of the side it will fall to (+X), and sawdust where it will land.
+static func _giant_tree(k: MeshKit, standing: bool) -> void:
+	if standing:
+		for i in 7:
+			k.cone(0.2 - i * 0.012, 0.2 - i * 0.012, 0.012, Vector3(0.45 + i * 0.3, 0.008, sin(i * 2.3) * 0.07), ROPE.lightened(0.12), 7)
+		k.cone(0.19, 0.16, 0.2, Vector3(0, 0.1, 0), TIMBER_DARK, 9)
+		k.box(Vector3(0.05, 0.1, 0.02), Vector3(0.16, 0.24, 0.1), Palette.STEEL, Vector3(0, 0.4, 0.3))
+		k.box(Vector3(0.26, 0.022, 0.022), Vector3(0.28, 0.27, 0.13), TIMBER, Vector3(0, -0.3, 0.25))
+	else:
+		k.from(Vector3(0, -0.2, 0))
+	k.cone(0.07, 0.15, 0.1, Vector3(-0.03, 0.25, 0), TIMBER.lightened(0.22), 9)
+	k.cone(0.155, 0.08, 1.5, Vector3(0, 1.05, 0), TIMBER_DARK.lightened(0.04), 9)
+	for i in 4:
+		k.cone(0.52 - i * 0.1, 0.06, 0.62 - i * 0.05, Vector3(0, 1.15 + i * 0.4, 0), [Palette.LEAF.darkened(0.18), Palette.LEAF.darkened(0.08), Palette.LEAF, Palette.LEAF_LIGHT][i], 9)
+	k.from(Vector3.ZERO)
+
+
+static func _war_camp(k: MeshKit, layer: String) -> void:
+	if layer == "stone":
+		for at: Array in [[Vector3(-0.22, 0, -0.18), 0.4], [Vector3(0.26, 0, -0.2), 0.3]]:
+			k.cone(0.02, 0.02, at[1] * 1.5, at[0] + Vector3(0, at[1] * 0.8, 0), Palette.WOOD_DARK, 5)
+			k.box(Vector3(0.09, at[1] * 0.6, 0.12), at[0] + Vector3(0.02, at[1] * 0.3, at[1] * 0.56), Palette.INK, Vector3(-0.45, 0, 0))
+		for i in 5:
+			var a := i * TAU / 5
+			k.ball(0.04, Vector3(0.12 + cos(a) * 0.1, 0.02, 0.28 + sin(a) * 0.1), Palette.STONE_DARK, Vector3.ONE, 6)
+		k.box(Vector3(0.22, 0.16, 0.16), Vector3(-0.3, 0.08, 0.28), Palette.WOOD)
+		k.box(Vector3(0.23, 0.03, 0.17), Vector3(-0.3, 0.12, 0.28), Palette.GOLD)
+	elif layer == "cloth":
+		k.cone(0.34, 0.0, 0.62, Vector3(-0.22, 0.31, -0.18), Color.WHITE, 8)
+		k.cone(0.24, 0.0, 0.46, Vector3(0.26, 0.23, -0.2), Color(0.88, 0.88, 0.88), 8)
+	else:
+		k.cone(0.07, 0.0, 0.2, Vector3(0.12, 0.12, 0.28), Palette.EMBER, 6)
+
+
+## Sharp logs all round, and a lookout in the middle.
+static func _raider_fort(k: MeshKit, layer: String) -> void:
+	if layer in ["stone", "theirs"]:
+		for i in 18:
+			var a := i * TAU / 18
+			if i != 0:
+				k.cone(0.06, 0.055, 0.42 + (i % 3) * 0.05, Vector3(cos(a) * 0.44, 0.2, sin(a) * 0.44), TIMBER if i % 2 else TIMBER_DARK, 6)
+				k.cone(0.055, 0.0, 0.12, Vector3(cos(a) * 0.44, 0.47 + (i % 3) * 0.025, sin(a) * 0.44), TIMBER.lightened(0.15), 6)
+		for x: float in [-0.17, 0.17]:
+			for z: float in [-0.17, 0.17]:
+				k.box(Vector3(0.06, 1.1, 0.06), Vector3(x, 0.55, z), TIMBER_DARK)
+		k.box(Vector3(0.5, 0.05, 0.5), Vector3(0, 1.1, 0), TIMBER)
+		for side: float in [-0.24, 0.24]:
+			k.box(Vector3(0.5, 0.12, 0.03), Vector3(0, 1.18, side), TIMBER_DARK)
+			k.box(Vector3(0.03, 0.12, 0.5), Vector3(side, 1.18, 0), TIMBER_DARK)
+	if layer == "theirs":
+		_hand(k, Vector3(0, 1.12, 0), Palette.FOE, Palette.PLAYERS[0].darkened(0.2))
+		for side: float in [-1.0, 1.0]:
+			k.cone(0.02, 0.02, 0.9, Vector3(0.36 * side, 0.8, 0.36 * side), TIMBER_DARK, 5)
+			k.box(Vector3(0.26, 0.2, 0.014), Vector3(0.36 * side - 0.13, 1.12, 0.36 * side), Palette.PLAYERS[0].darkened(0.25))
+			k.ball(0.05, Vector3(0.36 * side - 0.13, 1.12, 0.36 * side + 0.012), Palette.FOE_MASK, Vector3(1, 1, 0.3), 7)
+	elif layer == "cloth":
+		for side: float in [-1.0, 1.0]:
+			k.box(Vector3(0.3, 0.26, 0.012), Vector3(0, 0.98, 0.26 * side), Color.WHITE)
+	elif layer == "light":
+		k.ball(0.05, Vector3(0.24, 1.32, 0.24), Palette.GOLD, Vector3.ONE, 7)
+
+
+## A flat tail, very good teeth, and no manners. With a crown he is their king.
+static func _beaver(k: MeshKit, s := 1.0, king := false) -> void:
+	k.size = s
+	var fur := Color("c98d5e")
+	_legs(k, 0.06, 0.05, 0.06, 0.024, fur.darkened(0.3))
+	k.ball(0.105, Vector3(-0.01, 0.14, 0), fur, Vector3(1.25, 1.05, 0.95), 9)
+	k.ball(0.075, Vector3(0.05, 0.12, 0), fur.lightened(0.25), Vector3(1.1, 1.0, 0.85), 8)
+	k.ball(0.075, Vector3(0.11, 0.24, 0), fur, Vector3(1.05, 0.95, 1.0), 9)
+	k.ball(0.042, Vector3(0.175, 0.222, 0), fur.lightened(0.3), Vector3(0.9, 0.8, 1.2), 7)
+	k.ball(0.017, Vector3(0.212, 0.243, 0), Palette.INK, Vector3.ONE, 5)
+	k.box(Vector3(0.012, 0.045, 0.036), Vector3(0.202, 0.178, 0), Color.WHITE)
+	_eyes(k, Vector3(0.165, 0.272, 0), 0.036, 0.012)
+	for z: float in [0.055, -0.055]:
+		k.ball(0.022, Vector3(0.075, 0.305, z), fur.darkened(0.2), Vector3.ONE, 6)
+	k.part(4, 0.09).ball(0.075, Vector3(-0.2, 0.09, 0), Color("7d6258"), Vector3(1.55, 0.22, 0.95), 8)
+	k.part(0)
+	if king:
+		k.cone(0.052, 0.058, 0.035, Vector3(0.095, 0.325, 0), Palette.GOLD, 9)
+		for i in 5:
+			var a := i * TAU / 5
+			k.cone(0.013, 0.0, 0.04, Vector3(0.095 + cos(a) * 0.05, 0.36, sin(a) * 0.05), Palette.GOLD, 4)
+	k.size = 1.0
+
+
+static func _gunboat(k: MeshKit) -> void:
+	var hull := Color("75607e")
+	k.size = 1.25
+	k.box(Vector3(1.0, 0.22, 0.42), Vector3(-0.05, 0.1, 0), hull)
+	k.box(Vector3(1.06, 0.05, 0.48), Vector3(-0.05, 0.22, 0), PLANK_DARK)
+	for side: float in [-1.0, 1.0]:
+		k.box(Vector3(0.36, 0.23, 0.05), Vector3(0.56, 0.13, side * 0.12), hull, Vector3(0, side * 0.62, 0))
+	k.cone(0.03, 0.02, 0.95, Vector3(-0.12, 0.68, 0), PLANK_DARK, 6)
+	for i in 3:
+		k.box(Vector3(0.02, 0.18, 0.6), Vector3(-0.08 + sin((i + 0.5) / 3.0 * PI) * 0.1, 0.62 + i * 0.17, 0), Palette.PLAYERS[0].darkened(0.28) if i % 2 else Palette.FOE.lightened(0.12))
+	for z: float in [-0.08, 0.08]:
+		k.box(Vector3(0.26, 0.04, 0.035), Vector3(0.3, 0.27, z), PLANK)
+	k.box(Vector3(0.26, 0.035, 0.04), Vector3(0.24, 0.35, 0), PLANK, Vector3(0, 0, -0.4))
+	k.ball(0.07, Vector3(0.12, 0.43, 0), Palette.STONE_DARK, Vector3.ONE, 7)
+	_hand(k, Vector3(-0.38, 0.24, 0), Palette.FOE, Palette.PLAYERS[0].darkened(0.2))
+	k.size = 1.0
+
+
+## A ship built like a lobster, all red iron plates. Two great claws in front, a chimney, and a catapult on its back.
+static func _iron_lobster(k: MeshKit) -> void:
+	var iron := Color("ee5a48")
+	var dark := iron.darkened(0.25)
+	k.ball(0.5, Vector3(0.45, 0.22, 0), iron, Vector3(1.5, 0.72, 0.95), 12)
+	for i in 5:  # the tail, plate behind plate
+		var w := 0.45 - i * 0.055
+		k.ball(w, Vector3(-0.2 - i * 0.27, 0.2 + i * 0.015, 0), iron if i % 2 else dark, Vector3(0.62, 0.62, 1.0), 10)
+	for a: float in [-0.7, -0.35, 0.0, 0.35, 0.7]:
+		k.box(Vector3(0.42, 0.04, 0.16), Vector3(-1.62 - cos(a) * 0.08, 0.26, sin(a) * 0.3), iron if absf(a) != 0.35 else dark, Vector3(0, a, 0.12))
+	for side: float in [-1.0, 1.0]:
+		k.cone(0.09, 0.08, 0.62, Vector3(1.05, 0.24, side * 0.52), dark, 8, Vector3(0, side * -0.35, -PI / 2))
+		k.ball(0.27, Vector3(1.52, 0.3, side * 0.62), iron, Vector3(1.35, 0.62, 0.8), 10)  # claws
+		k.cone(0.13, 0.0, 0.5, Vector3(1.92, 0.33, side * 0.74), iron, 7, Vector3(0, side * -0.12, -PI / 2))
+		k.cone(0.09, 0.0, 0.42, Vector3(1.88, 0.33, side * 0.5), Palette.CHALK, 7, Vector3(0, side * 0.2, -PI / 2))
+		k.cone(0.03, 0.03, 0.3, Vector3(1.0, 0.62, side * 0.17), dark, 6, Vector3(0, 0, -0.3))
+		k.ball(0.1, Vector3(1.05, 0.8, side * 0.17), Palette.GOLD, Vector3.ONE, 8)
+		k.ball(0.05, Vector3(1.12, 0.81, side * 0.17), Palette.INK, Vector3.ONE, 6)
+		k.cone(0.015, 0.005, 1.1, Vector3(1.5, 0.95, side * 0.3), dark, 5, Vector3(0, side * -0.3, -1.05))
+		for i in 4:  # legs that are really oars
+			k.cone(0.025, 0.02, 0.6, Vector3(0.55 - i * 0.3, 0.12, side * 0.62), dark, 5, Vector3(side * 1.1, 0, 0))
+		for i in 6:
+			k.ball(0.025, Vector3(0.95 - i * 0.2, 0.4, side * 0.33), Palette.GOLD, Vector3.ONE, 5)
+	k.cone(0.13, 0.1, 0.62, Vector3(-0.28, 0.75, 0), Palette.INK.lightened(0.12), 9)
+	k.cone(0.14, 0.14, 0.07, Vector3(-0.28, 1.05, 0), Palette.GOLD, 9)
+	k.box(Vector3(0.5, 0.05, 0.44), Vector3(0.36, 0.6, 0), PLANK)
+	for z: float in [-0.12, 0.12]:
+		k.box(Vector3(0.42, 0.05, 0.045), Vector3(0.38, 0.65, z), PLANK_DARK)
+		k.box(Vector3(0.045, 0.26, 0.045), Vector3(0.42, 0.76, z), PLANK_DARK)
+	k.box(Vector3(0.42, 0.045, 0.05), Vector3(0.28, 0.77, 0), PLANK, Vector3(0, 0, -0.4))
+	k.ball(0.12, Vector3(0.09, 0.9, 0), Palette.STONE_DARK, Vector3.ONE, 7)
+	_hand(k, Vector3(0.6, 0.6, 0.16), Palette.FOE, Palette.PLAYERS[0].darkened(0.2))
+
+
 static func _cage(k: MeshKit) -> void:
 	k.box(Vector3(0.76, 0.08, 0.76), Vector3(0, 0.04, 0), TIMBER_DARK)
 	k.box(Vector3(0.8, 0.07, 0.8), Vector3(0, 0.8, 0), TIMBER_DARK)
@@ -1958,6 +2191,10 @@ static func _sentry(k: MeshKit) -> void:
 static func crew(kind: String, arms: int) -> Array:
 	match kind:
 		"landed_ship": return [["crossbow", Vector3(0.62, 0.34, 0)]]
+		"landed_ship2": return [["crossbow", Vector3(0.78, 0.42, 0)], ["crossbow", Vector3(-0.4, 1.18, 0)]]
+		"great_ship2": return [["crossbow", Vector3(0.6, 0.72, 0)]]
+		"great_ship3": return [["crossbow", Vector3(0.6, 0.72, 0)], ["crossbow", Vector3(-0.6, 0.72, 0)]]
+		"captured_fort": return [["crossbow", Vector3(0, 1.22, 0)]]
 		"cage": return [["shipwright", Vector3(0, 0.08, 0)]]
 		"siege_workshop": return [["engineer", Vector3(0.02, 0.1, 0.24)]]
 		"great_workshop": return [["engineer", Vector3(0.02, 0.1, 0.24)]]
@@ -2031,6 +2268,22 @@ static func gate_door(arms: int) -> ArrayMesh:
 			k.box(Vector3(0.48, 0.045, 0.07), Vector3(0, h, 0), Palette.INK, turn)
 		_cache[key] = k.build()
 	return _cache[key]
+
+
+## Half of a raider boat, after the kraken is done with it. end: 1 for the bow, -1 for the stern.
+static func _boat_half(k: MeshKit, end: float) -> void:
+	var ribs: Array = [[0.0, 0.28, 0.22, -0.1], [0.3, 0.27, 0.23, -0.08], [0.65, 0.18, 0.34, 0.0], [0.95, 0.02, 0.7, 0.48]]
+	for i in 3:
+		for side: float in [1.0, -1.0]:
+			var a: Array = ribs[i]
+			var b: Array = ribs[i + 1]
+			var p := [Vector3(a[0] * end, a[2], a[1] * side), Vector3(b[0] * end, b[2], b[1] * side), Vector3(b[0] * end, b[3], 0), Vector3(a[0] * end, a[3], 0)]
+			k.quad(p[0], p[1], p[2], p[3], Palette.WOOD_DARK)
+			k.quad(p[3], p[2], p[1], p[0], Palette.WOOD)
+	for i in 5:  # splinters where it broke
+		k.box(Vector3(0.16, 0.03, 0.05), Vector3(-0.05 * end, 0.02 + (i % 3) * 0.08, -0.2 + i * 0.1), Palette.WOOD if i % 2 else Palette.THATCH, Vector3(0, i * 0.5 - 1.0, 0.25 * end))
+	if end < 0:
+		k.cone(0.022, 0.018, 0.7, Vector3(-0.2, 0.45, 0), Palette.WOOD_DARK, 5, Vector3(0, 0, 0.5))
 
 
 static func _boat(k: MeshKit) -> void:
@@ -2999,39 +3252,50 @@ static func _crenellator(k: MeshKit) -> void:
 # ---------------------------------------------------------------- the ship graveyard
 
 ## A big round head and eight curling arms. Its middle is at the water line.
+## A giant squid. Its long pointed body lies in the water behind it with only the top showing, two big eyes look out in front, and ten arms
+## snake over the water: eight long ones, and two much longer ones with a paddle at the end. Y 0 is the surface.
 static func _kraken(k: MeshKit, skin: Color) -> void:
 	var belly := Color("ffd8c4")
-	k.part(0).ball(0.55, Vector3(-0.12, 0.62, 0), skin, Vector3(1, 1.15, 1), 14)
-	k.ball(0.42, Vector3(0.06, 0.28, 0), skin, Vector3(1.1, 0.8, 1.15), 12)
-	for i in 5:
-		k.ball(0.07, Vector3(-0.35 + (i % 3) * 0.12, 1.02 - (i % 2) * 0.12, -0.28 + i * 0.14), belly, Vector3(1, 0.5, 1), 6)
-	for z: float in [0.23, -0.23]:
-		k.ball(0.17, Vector3(0.34, 0.5, z), Color.WHITE, Vector3(0.8, 1.05, 1), 10)
-		k.ball(0.09, Vector3(0.45, 0.51, z * 0.92), Palette.INK, Vector3(0.6, 1.15, 1), 8)
-		k.ball(0.03, Vector3(0.5, 0.56, z * 0.85), Color.WHITE, Vector3.ONE, 5)
-	k.box(Vector3(0.03, 0.03, 0.16), Vector3(0.49, 0.27, 0), Palette.INK)
-	for i in 8:
-		var a := i * TAU / 8 + 0.2
-		k.part(1 if i % 2 else 2, 0.3)
-		for n in 13:
-			var f := n / 12.0
-			var out := 0.42 + f * 1.0
-			var up := 0.1 - sin(f * 2.6) * 0.14 + f * f * 0.42
-			var at := Vector3(cos(a + f * 0.6) * out, up, sin(a + f * 0.6) * out)
-			k.ball(0.15 - f * 0.105, at, skin, Vector3.ONE, 7)
-			if n > 5 and n % 2:
-				k.ball(0.05 - f * 0.025, at + Vector3(-cos(a) * 0.07, 0.03, -sin(a) * 0.07), belly, Vector3.ONE, 5)
+	for i in 9:  # the body, from the head back to the tip
+		var f := i / 8.0
+		k.part(0).ball(0.44 * (1.0 - f * f * 0.86), Vector3(-0.15 - f * 1.55, -0.12 - f * 0.02, 0), skin, Vector3(1.0, 0.72, 0.9), 12)
+	for side: float in [1.0, -1.0]:  # two fins at the back, like an arrow head
+		for i in 5:
+			k.ball(0.2 - i * 0.03, Vector3(-1.42 - i * 0.02, 0.0 + i * 0.03, side * (0.16 + i * 0.1)), skin, Vector3(1.35, 0.22, 0.9), 8)
+	for i in 6:
+		k.ball(0.06, Vector3(-0.3 - i * 0.17, 0.19 - i * 0.04, sin(i * 2.4) * 0.13), belly, Vector3(1, 0.4, 1), 6)
+	k.ball(0.36, Vector3(0.2, 0.04, 0), skin, Vector3(1.05, 0.85, 1.05), 12)  # the head
+	for z: float in [0.25, -0.25]:
+		k.ball(0.17, Vector3(0.3, 0.3, z), Color.WHITE, Vector3(0.9, 1.05, 0.8), 10)
+		k.ball(0.095, Vector3(0.4, 0.32, z * 1.08), Palette.INK, Vector3(0.7, 1.15, 0.8), 8)
+		k.ball(0.032, Vector3(0.45, 0.37, z * 1.0), Color.WHITE, Vector3.ONE, 5)
+	for i in 10:
+		var feeler := i in [4, 5]
+		var a := (i - 4.5) * 0.42
+		var long := 3.0 if feeler else 2.15 - absf(i - 4.5) * 0.06
+		k.part(1 if i % 2 else 2, 0.1)
+		var many := 52 if feeler else 38
+		for n in many:
+			var f := n / float(many - 1)
+			var bend := a + sin(f * 5.2 + i * 1.7) * 0.2 * f + a * f * 0.35
+			var at := Vector3(0.3 + cos(bend) * f * long, 0.05 + sin(f * 9.0 + i * 2.1) * 0.13 * f + maxf(0.0, f - 0.72) * (1.5 if i % 3 == 0 else 0.5), sin(bend) * f * long)
+			var thick := 0.12 - f * 0.075
+			if feeler:
+				thick = 0.075 - f * 0.02 if f < 0.86 else 0.11 - absf(f - 0.93) * 0.8  # a paddle at the end
+			k.ball(thick, at, skin, Vector3.ONE, 6)
+			if n > 12 and n % 5 == 0:
+				k.ball(thick * 0.5, at + Vector3(0, thick * 0.75, 0), belly, Vector3.ONE, 5)
 
 
 ## One arm out of the water, reaching up and over.
 static func _tentacle(k: MeshKit, skin: Color) -> void:
 	k.part(0)
-	for n in 11:
-		var f := n / 10.0
-		var at := Vector3(sin(f * 2.6) * 0.6 * f, sin(f * 1.9) * 1.6, 0)
-		k.ball(0.2 - f * 0.14, at, skin, Vector3(1, 1.15, 1), 9)
-		if n > 1:
-			k.ball(0.075 - f * 0.045, at + Vector3(cos(f * 2.6) * (0.17 - f * 0.1), -0.03, 0), Color("ffd8c4"), Vector3.ONE, 6)
+	for n in 30:  # long and thin
+		var f := n / 29.0
+		var at := Vector3(sin(f * 2.6) * 0.95 * f, sin(f * 1.8) * 2.3, 0)
+		k.ball(0.17 - f * 0.125, at, skin, Vector3(1, 1.15, 1), 9)
+		if n > 3 and n % 3 == 0:
+			k.ball(0.075 - f * 0.045, at + Vector3(cos(f * 2.6) * (0.14 - f * 0.09), -0.03, 0), Color("ffd8c4"), Vector3.ONE, 6)
 
 
 static func _wrecker_body(k: MeshKit, coat: Color) -> void:

@@ -13,6 +13,7 @@ var _u := PackedVector2Array()
 var _part := 0
 var _pivot := 0.0
 var _from := Vector3.ZERO
+var size := 1.0  # everything after this is drawn this many times bigger
 
 
 func part(number: int, pivot := 0.0) -> MeshKit:
@@ -39,7 +40,7 @@ func add(mesh: PrimitiveMesh, at: Vector3, color: Color, turn := Vector3.ZERO, s
 
 
 func _push(v: Vector3, n: Vector3, c: Color) -> void:
-	_v.append(v + _from)
+	_v.append((v + _from) * size)
 	_n.append(n)
 	_c.append(c)
 	_u.append(Vector2(_part, _pivot))

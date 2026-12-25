@@ -1,4 +1,4 @@
-# Network protocol, version 26
+# Network protocol, version 27
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
 The first byte of each payload is its type. For types 2 to 6 the second byte is the number of the battle (1 to 255, new with every FULL): anything that
@@ -11,7 +11,7 @@ carries another number is late news from an earlier battle and is thrown away. J
 | 3 META | host | `CoreSim.meta()`, whenever it changes |
 | 4 SNAP | host | snapshot, 10 a second |
 | 5 EVENTS | host | `{list: [{e, ...}]}` after the snapshot of the same tick. Only `died` means a unit died, and only when the snapshot before it no longer has that unit: one that is just missing from a snapshot leaves quietly |
-| 6 CMD | guest | `{c: "move", squad, tile}`, `{c: "build", kind, tile}`, `{c: "sheep", tile}`, `{c: "recruit"}`, `{c: "reinforce", squad}`, `{c: "stomp", squad}` (your giant), `{c: "rebuild", tile}` (a ruin of the old keep), `{c: "shift", squad}` (into animals and back), `{c: "vote", for: "stay" or "sail"}`, `{c: "repair", tile}`, `{c: "sell", tile}`, `{c: "claim", tile}`, `{c: "upgrade", tile, kind}`, `{c: "gear", item}`, `{c: "color", color}`, `{c: "land", tile}` (where my ship comes ashore), `{c: "auto", squad, on}` (may this dragon choose its own FOOMs), `{c: "pause"}` (stops or restarts, anyone may), `{c: "card", card}`, `{c: "next_wave"}` |
+| 6 CMD | guest | `{c: "move", squad, tile}`, `{c: "build", kind, tile}`, `{c: "sheep", tile}`, `{c: "recruit"}`, `{c: "cast_off"}` (your ship leaves the beach), `{c: "reinforce", squad}`, `{c: "stomp", squad}` (your giant), `{c: "rebuild", tile}` (a ruin of the old keep), `{c: "shift", squad}` (into animals and back), `{c: "vote", for: "stay" or "sail"}`, `{c: "repair", tile}`, `{c: "sell", tile}`, `{c: "claim", tile}`, `{c: "upgrade", tile, kind}`, `{c: "gear", item}`, `{c: "color", color}`, `{c: "land", tile}` (where my ship comes ashore), `{c: "auto", squad, on}` (may this dragon choose its own FOOMs), `{c: "pause"}` (stops or restarts, anyone may), `{c: "card", card}`, `{c: "next_wave"}` |
 | 7 NOTICE | host | `{text}` why a command was refused |
 | 8 BYE | host | `{text}` to someone kicked, or back too soon; the relay's own `kick` follows |
 
@@ -75,3 +75,10 @@ ignores because they hold children's names. On the public site none of this exis
 `meta.locked` lists buildings nobody on the team has learned yet, `meta.flock` is {meadow, few, count} on sheep island, and a building's `hushed` is true while a husher keeps it quiet. A rustler's flag 8 means it carries a sheep. Perks also carry `knows` (learned buildings) and `fold` (sheep farm level, 0 to 3).
 
 `meta` also has `works` (ruins: [{tile, kind, asked}]; a player's `builds` is how many they may still ask for), `burrows` and `doors` ([[tile, tile]]), `lawn` (rows whose boulder has been rolled, "row:side"), and for each squad `animal`, `shifted` and `hp` (a giant's). On the atoll `hunt` ({pool, fear 0 to 1, caged, boss}; `waves` is 0, since it takes as long as it takes) and the island itself has `pools` ({tiles: [[tile, pool]], gaps, cage}).
+
+## Ships at sea (version 27)
+
+`meta.players[].ship` is `""`, `sailing`, `landing` (for `ship_glides` seconds, toward `berth`), `landed` or `sunk`; `ashore` says whether their squads have come ashore yet. Where a sailing ship is follows from
+`course` and the snapshot's tick (`core/ship.gd`: `spot(way_round(island), course + turned(rules, tick))`), so it is never sent. Events: `shot` with `boat: true` flies at a boat id, `boat_hit`, `boat_sunk {count}`,
+`cast_off`, `gunboat`, `timber {tile, dir, t}`, `wood_grows`, `fort_taken`. `kraken_grab {boat, t, color}` starts a grab that takes `t` seconds; `holds: true` only holds a ship still. `kraken_peek`, `swam {kind}`.
+`meta.timber` is `[[tile, direction it falls], ...]`. `meta.players[].horns`: foghorns they may still build. `meta.hunt` is `{pool, caged}`.

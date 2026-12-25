@@ -67,7 +67,7 @@ func start(seed_value: int) -> void:
 				_giant_joins()
 			"siege_plans": home.quest.siege = book.quests.siege.islands.size()
 			"ship_wheel":
-				home.quest.boat = book.quests.boat.islands.size()
+				home.quest.boat = maxi(1, int(home.quest.boat))  # the first ship. Bigger ones you win yourself
 				_launch_ship()
 				fill_boat()
 
@@ -335,11 +335,16 @@ func squad(sid: int) -> Dictionary:
 
 ## How many squads sail with you: two in a rowboat, three in a ship.
 func boat_size() -> int:
-	return int(book.ship_size if has_ship() else book.boat_size)
+	return int(book.ship_sizes[ship_size()])
 
 
 func has_ship() -> bool:
-	return int(home.quest.boat) >= book.quests.boat.islands.size()
+	return int(home.quest.boat) > 0
+
+
+## 0 a rowboat, 1 the ship, 2 the big ship, 3 the warship.
+func ship_size() -> int:
+	return clampi(int(home.quest.boat), 0, 3)
 
 
 ## Who sails under what name. {} in a rowboat.
@@ -798,7 +803,7 @@ func perks() -> Dictionary:
 	for s: Dictionary in aboard + [{"kind": "guard"}, {"kind": "archer"}]:
 		if not s.kind in kinds and kinds.size() < 2 and not data.units[s.kind].get("special", false):
 			kinds.append(s.kind)
-	var out := {"squads": aboard, "picks": kinds, "supplies": 0, "soldiers": 0, "sky": int(home.quest.dragon) >= 1, "cloaks": int(home.quest.dragon) >= 2, "boots": int(home.quest.giant) >= 1, "paw": int(home.quest.fox) >= 1, "lantern": int(home.quest.fox) >= 2, "siege": knows_siege(), "ship": home.ship.duplicate(), "fold": level_of("fold"), "knows": home.knows.duplicate()}
+	var out := {"squads": aboard, "picks": kinds, "supplies": 0, "soldiers": 0, "sky": int(home.quest.dragon) >= 1, "cloaks": int(home.quest.dragon) >= 2, "boots": int(home.quest.giant) >= 1, "paw": int(home.quest.fox) >= 1, "lantern": int(home.quest.fox) >= 2, "siege": knows_siege(), "ship": home.ship.merged({"size": ship_size()}) if has_ship() else {}, "fold": level_of("fold"), "knows": home.knows.duplicate()}
 	if not home.kraken.is_empty():
 		out.kraken = home.kraken.duplicate()
 	if level_of("mine") > 0:
@@ -814,7 +819,7 @@ func last_trip_next() -> bool:
 
 ## The horn's choices.
 func choices() -> Array:
-	return ["last"] if last_trip_next() else ["normal", "scary"]
+	return ["last"] if last_trip_next() else ["quick", "normal", "scary"]
 
 
 ## Where the next horn leads. The first island is always the village; after that the campaign's own mix.
@@ -823,7 +828,9 @@ func next_island(choice: String, someone_new := false) -> String:
 		return "last"
 	if someone_new or (int(home.trips) < 3 and not home.units.has("spear")):
 		return "village"
-	var names: Array = book.islands.keys()
+	var names: Array = book.islands.keys().filter(func(n: String) -> bool: return book.islands[n].get("only", choice) == choice)
+	if choice == "scary" and _roll(97) % 100 < int(book.camp_chance):
+		return "raider_camp"
 	return names[_roll(3 if choice == "scary" else 1) % names.size()]
 
 
@@ -858,6 +865,11 @@ func trip_setup(choice: String, someone_new := false, needs := {}) -> Dictionary
 		"trip": {"kind": "trip", "island": where, "title": isle.title, "story": isle.story, "danger": choice, "last": where == "last"}, "cliffs": where != "last" and _roll(71) % 1000 < float(book.sea_cliffs) * 1000.0}
 	if isle.has("supplies"):
 		out.supplies = int(isle.supplies)
+	for more: String in ["look", "homes", "captive"]:
+		if isle.has(more):
+			out[more] = isle[more]
+	if choice == "quick" and not isle.get("bosses", {}).is_empty():  # half as many waves, with the first of its bosses at the end
+		out.bosses = {str(out.waves.size()): isle.bosses.values()[0]}
 	if isle.has("villagers"):  # every village has a name of its own. The first is always home to spearmen, after that it could be anyone
 		var folk := str(isle.villagers)
 		if not someone_new and home.units.has(folk):
@@ -869,7 +881,7 @@ func trip_setup(choice: String, someone_new := false, needs := {}) -> Dictionary
 		out.trip.story = str(isle.story) % str(data.units[folk].name).to_lower()
 	elif where != "last" and _roll(83) % 1000 < float(book.joins_chance) * 1000.0:  # any other place may have someone who wants to come along. A surprise
 		out.trip.joins = true
-	if not maps.is_empty() and not where in ["village", "last"] and _roll(13) % 1000 < float(data.maps.trip_chance) * 1000.0:
+	if not maps.is_empty() and not where in ["village", "last", "raider_camp"] and _roll(13) % 1000 < float(data.maps.trip_chance) * 1000.0:
 		_land_on(maps[_roll(17) % maps.size()], out)
 	return out
 
@@ -911,7 +923,7 @@ func quest_setup(quest: String, stage: int) -> Dictionary:
 	var isle: Dictionary = book.quests[quest].islands[clampi(stage, 1, book.quests[quest].islands.size()) - 1]
 	var out := {"seed": _roll(31 + stage) % 900000 + 1, "waves": isle.waves, "scale": isle.scale, "fierce": isle.get("fierce", 1.0), "bosses": isle.bosses, "boss_power": isle.boss_power, "visits": isle.get("visits", {}), "look": isle.look,
 		"trip": {"kind": "quest", "quest": quest, "stage": stage, "island": isle.island, "title": isle.title, "story": isle.story, "danger": "normal", "last": false}}
-	for more: String in ["homes", "supplies", "siege", "extras", "captive", "lawn", "giant", "volleys", "fox", "doors", "brambles", "oldkeep", "size", "kraken", "villagers", "flock"]:
+	for more: String in ["homes", "supplies", "siege", "extras", "captive", "lawn", "giant", "volleys", "fox", "doors", "brambles", "oldkeep", "size", "kraken", "villagers", "flock", "timber"]:
 		if isle.has(more):
 			out[more] = isle[more]
 	if quest == "kraken":
@@ -1106,6 +1118,12 @@ func _finish_quest(quest: String, stage: int, won: bool, said: Array[Dictionary]
 			"egg":
 				home.egg = true
 				said.append({"icon": "egg", "text": "A dragon egg of your very own! Build its nest at home"})
+			"ship2", "ship3":
+				if home.ship.is_empty():
+					_launch_ship()
+				home["ship_new"] = true
+				fill_boat()
+				said.append({"icon": CoreShip.kind_of(stage), "text": "A bigger ship! She has a tower on deck and room for %s squads" % ["", "", "", "three", "four", "five"][boat_size()] if stage == 2 else "The warship is yours! She throws rocks while she sails, and carries %s squads" % ["", "", "", "three", "four", "five"][boat_size()]})
 			"ship":
 				_launch_ship()
 				home["ship_new"] = true
@@ -1122,7 +1140,7 @@ func _earned(needs: String) -> bool:
 		"unit": return home.units.has(parts[1])
 		"main": return level_of(parts[1]) > 0
 		"hearts": return int(home.hearts_won) > 0
-		"quest": return int(home.quest[parts[1]]) >= book.quests[parts[1]].islands.size()
+		"quest": return int(home.quest[parts[1]]) >= (int(parts[2]) if parts.size() > 2 else book.quests[parts[1]].islands.size())
 	return true
 
 
