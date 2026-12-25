@@ -16,5 +16,11 @@
        "beach": {"rock": 0.18, "log_pile": 0.08}, "inland": {"stone_blocks": 0.13, "log_pile": 0.09, "tree": 0.12, "bush": 0.12, "old_wheel": 0.05}, "tall": {"crane": 3}, "around": {}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
   "cove": {"grass": ["93b45c", "aec468", "cbd37c"], "sand": "f6dfae", "wet": "e0c290", "cliff": "f3e2c6", "cliff_low": "cfa88a", "path": "e6cb97", "sea": "2f9aa0", "deep": "237684", "foam": "fff8ea", "sky": "f2cfae",
        "shade": "b6a6dc", "shade_power": 0.42, "sun": "fff2d4", "sun_power": 0.76,
-       "beach": {"palm": 0.2, "barrel": 0.08, "rock": 0.08}, "inland": {"palm": 0.24, "bush": 0.24, "barrel": 0.05, "tree": 0.06}, "tall": {"anchor": 2}, "around": {"wreck": 3, "sea_rock": 5}, "spikes": 0.0, "cracks": 0.0, "drift": ""}
+       "beach": {"palm": 0.2, "barrel": 0.08, "rock": 0.08}, "inland": {"palm": 0.24, "bush": 0.24, "barrel": 0.05, "tree": 0.06}, "tall": {"anchor": 2}, "around": {"wreck": 3, "sea_rock": 5}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
+  "smashed": {"grass": ["8aa65e", "a0b468", "b8c278"], "sand": "e6cda0", "wet": "c9b28a", "cliff": "eedfc8", "cliff_low": "c4a08a", "path": "c9ae82", "sea": "2f7c86", "deep": "27606c", "foam": "f8ecdc", "sky": "dcb9a8",
+       "shade": "b4a4d2", "shade_power": 0.43, "sun": "ffeccc", "sun_power": 0.7,
+       "beach": {"rock": 0.2}, "inland": {"ruin": 0.2, "tree": 0.12, "stump": 0.1, "bush": 0.16, "footprint": 0.12}, "tall": {}, "around": {"sea_rock": 4}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
+  "lawn": {"grass": ["7fa05c", "94b066", "a8bc74"], "sand": "c9b594", "wet": "a3917a", "cliff": "cfc4c0", "cliff_low": "8f8292", "path": "9c8a72", "sea": "3a6478", "deep": "2c4c60", "foam": "e4e0e6", "sky": "a596b4",
+       "shade": "a79cd0", "shade_power": 0.5, "sun": "ffe2bc", "sun_power": 0.64,
+       "beach": {"bare_tree": 0.1, "old_lantern": 0.08, "gravestone": 0.14}, "inland": {"bare_tree": 0.16, "gravestone": 0.12, "old_lantern": 0.08}, "tall": {}, "around": {"sea_rock": 5}, "spikes": 0.0, "cracks": 0.0, "drift": ""}
 }

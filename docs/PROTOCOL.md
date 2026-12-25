@@ -10,17 +10,17 @@ The first byte of each payload is its type. JSON is UTF-8. Numbers are little-en
 | 3 META | host | `CoreSim.meta()`, whenever it changes |
 | 4 SNAP | host | snapshot, 10 a second |
 | 5 EVENTS | host | `{list: [{e, ...}]}` after the snapshot of the same tick. Only `died` means a unit died: one that is just missing from a snapshot leaves quietly |
-| 6 CMD | guest | `{c: "move", squad, tile}`, `{c: "build", kind, tile}`, `{c: "sheep", tile}`, `{c: "recruit"}`, `{c: "reinforce", squad}`, `{c: "vote", for: "stay" or "sail"}`, `{c: "repair", tile}`, `{c: "sell", tile}`, `{c: "claim", tile}`, `{c: "upgrade", tile, kind}`, `{c: "gear", item}`, `{c: "color", color}`, `{c: "land", tile}` (where my ship comes ashore), `{c: "auto", squad, on}` (may this dragon choose its own FOOMs), `{c: "pause"}` (stops or restarts, anyone may), `{c: "card", card}`, `{c: "next_wave"}` |
+| 6 CMD | guest | `{c: "move", squad, tile}`, `{c: "build", kind, tile}`, `{c: "sheep", tile}`, `{c: "recruit"}`, `{c: "reinforce", squad}`, `{c: "stomp", squad}` (your giant), `{c: "vote", for: "stay" or "sail"}`, `{c: "repair", tile}`, `{c: "sell", tile}`, `{c: "claim", tile}`, `{c: "upgrade", tile, kind}`, `{c: "gear", item}`, `{c: "color", color}`, `{c: "land", tile}` (where my ship comes ashore), `{c: "auto", squad, on}` (may this dragon choose its own FOOMs), `{c: "pause"}` (stops or restarts, anyone may), `{c: "card", card}`, `{c: "next_wave"}` |
 | 7 NOTICE | host | `{text}` why a command was refused |
 | 8 BYE | host | `{text}` to someone kicked, or back too soon; the relay's own `kick` follows |
 
 **Snapshot:** tick u32, unit count u16, then per unit (12 bytes): id u16, kind u8 (place in `data/units.json`), squad u8
 (place in `meta.squads`, 255 for none), x u16, y u16 (1/2048 tile), health u8 (255 is full), flags u8 (1 moving,
-2 fighting, 4 leads a named squad, 8 carries an egg, 16 a dragon on the ground, 32 in a net), facing u16 (65535 is a full turn). Then boat count u8, and per boat (10 bytes): id u16, kind u8, crew u8,
+2 fighting, 4 leads a named squad, 8 carries an egg, 16 a dragon on the ground, 32 in a net, 64 digging under the ground, 128 knocked over), facing u16 (65535 is a full turn). Then boat count u8, and per boat (10 bytes): id u16, kind u8, crew u8,
 x i16, y i16 (1/256 tile), facing u16.
 
 Events: `shot` (`k`: rock, arrow, bolt, fire or hex; aimed at a unit `to` or a building `tile`), `beam`
-(`n` is which crystal), and `loot level trained bought downed early sold claimed foom sunk repaired block sheltered swing boom built upgraded geared knock fell boat landed sheep recruit boss called relic found died gone mother glow roar mother_lands calmed ship aim burning lucky ambush freed aboard hammer ship_grows alight ashore net unnet egg_taken egg_gone egg_back wave
+(`n` is which crystal), and `loot level trained bought downed early sold claimed foom sunk repaired block sheltered swing boom built upgraded geared knock fell boat landed sheep recruit boss called relic found died gone mother glow roar mother_lands calmed grave risen held digs roll spring crash bell stomp giant giant_tired giant_calm giant_helps ship aim burning lucky ambush freed aboard hammer ship_grows alight ashore net unnet egg_taken egg_gone egg_back wave
 cleared won lost`.
 
 `meta.paused` stops the clock for everyone; orders still work. While paused the host only sends when something changed.

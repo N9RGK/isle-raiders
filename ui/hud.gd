@@ -18,6 +18,7 @@ signal leave
 signal sail_home
 signal card(id: String)
 signal auto_foom(squad: int, on: bool)
+signal stomp(squad: int)
 signal color(index: int)
 signal pause
 signal kick(id: int)
@@ -205,7 +206,7 @@ func _make_bottom() -> void:
 	bar.add_child(purse)
 	var data := GameData.all()
 	for kind: String in data.buildings:
-		if data.buildings[kind].get("buildable", false):
+		if data.buildings[kind].get("buildable", false) or data.buildings[kind].family == "garden":
 			_add_tool(bar, kind, data.buildings[kind].name, int(data.buildings[kind].cost))
 	_add_tool(bar, "sheep", "Sheep", int(data.rules.sheep_cost))
 	_corner(Control.PRESET_BOTTOM_RIGHT, bar)
@@ -231,7 +232,7 @@ func _make_bottom() -> void:
 
 
 func _add_tool(bar: Control, kind: String, title: String, cost: int) -> void:
-	var b := UiKit.button("%s  %d" % [title.replace("Rock tower", "Tower").replace("Gatehouse", "Gate"), cost], func() -> void: pass)
+	var b := UiKit.button("%s  %d" % [title.replace("Rock tower", "Tower").replace("Gatehouse", "Gate").replace("Garden gate", "Gate").replace("Compost heap", "Compost"), cost], func() -> void: pass)
 	b.toggle_mode = true
 	b.tooltip_text = "Sheep\nWalks to the enemy, then goes boom.\nTap it, then tap where to drop it." if kind == "sheep" else UiKit.building_tip(kind)
 	b.icon = UiKit.portrait(self, kind)
@@ -370,7 +371,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			_go.text = "Bring them on" + ("  +%d" % int(meta.early) if int(meta.early) > 0 else "")
 		"fight":
 			_wave.text = "Wave " + count
-			_sub.text = {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Protect the houses"
+			_sub.text = {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Guard the giant's door" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "giant_hill") else "Protect the houses"
 		_:
 			_wave.text = "Wave " + count
 			_sub.text = ""
@@ -527,6 +528,13 @@ func _show_reinforce(meta: Dictionary, selected: int) -> void:
 		if int(p.id) == _my_id:
 			purse = int(p.supplies)
 	_reinforce.visible = false
+	for s: Dictionary in meta.squads:
+		if int(s.id) == selected and s.kind == "my_giant" and int(s.count) > 0 and float(s.get("hp", 1.0)) < 0.97:
+			_reinforce_id = selected
+			_reinforce.visible = true
+			_reinforce.disabled = false
+			_reinforce.text = "A snack\n(by a house)"
+			return
 	var fallen: Array = []
 	for s: Dictionary in meta.squads:
 		var missing := int(s.max) - int(s.count)
@@ -579,6 +587,15 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 			made.set_meta("kind", s.kind)
 			_squads.add_child(made)
 			_cards[id] = made
+			if s.kind == "my_giant":
+				var foot := UiKit.button("Stomp!", func() -> void: stomp.emit(id), true)
+				foot.name = "Stomp"
+				foot.add_theme_font_size_override("font_size", 18)
+				foot.position = Vector2(0, -60)
+				foot.size = Vector2(98, 54)
+				foot.custom_minimum_size = Vector2(98, 54)
+				foot.tooltip_text = "Everyone around him falls over.\nHe also does it by himself when a crowd is near."
+				made.add_child(foot)
 			if s.kind == "dragon":  # a switch just above its card
 				var switch := UiKit.button("", func() -> void: auto_foom.emit(id, not _autos.get(id, true)))
 				switch.name = "Auto"
@@ -599,6 +616,11 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 			card.text = called + ("\nFallen" if int(s.count) == 0 else ("\nFOOM in %d" % int(s.wait) if int(s.wait) > 0 else "\nFOOM ready"))
 		else:
 			card.text = "%s  %d%s" % [str(s.leader) if str(s.leader) != "" else str(GameData.all().units[s.kind].name), int(s.count), "\nLevel %d" % int(s.level) if int(s.level) > 1 else ""] if int(s.count) > 0 else "Fallen"
+		if s.kind == "my_giant":
+			card.text = "%s\n%s" % [s.leader if str(s.leader) != "" else "Giant", "Fallen" if int(s.count) == 0 else ("Level %d" % int(s.level) if int(s.level) > 1 else "Giant")]
+			var foot: Button = card.get_node("Stomp")
+			foot.disabled = int(s.wait) > 0 or int(s.count) == 0
+			foot.text = "Stomp in %d" % int(s.wait) if int(s.wait) > 0 else "Stomp!"
 		if s.get("netted", false):
 			card.text = "In a net!\nSend help"
 		var look := UiKit.color_card(Palette.player(tint), id == selected)
@@ -624,6 +646,21 @@ func point_out(text: String, at: Vector2) -> void:
 		_tip.text = text
 		_tip.reset_size()
 		_tip.position = (at + Vector2(18, 14)).min(_root.size - _tip.size - Vector2(8, 8))
+
+
+## On the giant's lawn there are garden helpers to build, and fewer of the usual things, so they all fit.
+func show_garden(on: bool) -> void:
+	for kind: String in _tools:
+		var garden: bool = GameData.all().buildings.get(kind, {}).get("family", "") == "garden"
+		_tools[kind].button.visible = garden or kind == "tower" if on else not garden
+	for kind: String in _tools:  # seven of them, next to as many as five squads
+		_tools[kind].button.custom_minimum_size.x = 70.0 if on else 88.0
+		_tools[kind].button.add_theme_font_size_override("font_size", 16 if on else 20)
+	var corner: Control = _tools["tower"].button.get_parent().get_parent()  # fewer buttons: pull the row back into its corner
+	await get_tree().process_frame
+	corner.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE)
+	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
 func drop_tool() -> void:

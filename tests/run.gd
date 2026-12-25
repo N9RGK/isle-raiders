@@ -56,6 +56,8 @@ func _init() -> void:
 	_test_campaign()
 	_test_lasting_squads()
 	_test_dragon_quest()
+	_test_giant_quest()
+	_test_surprises()
 	_test_siege()
 	_test_cards()
 	_test_auto_foom()
@@ -1189,7 +1191,7 @@ func _test_data() -> void:
 			for n: Variant in list:
 				ok(int(n) >= 1 and int(n) <= data.waves.size(), "campaign wave %d exists" % int(n))
 	var quest_waves: Array = []
-	for isle: Dictionary in data.campaign.quests.dragon.islands + data.campaign.quests.siege.islands + data.campaign.quests.boat.islands:
+	for isle: Dictionary in data.campaign.quests.values().reduce(func(all: Array, q: Dictionary) -> Array: return all + q.islands, []):
 		quest_waves += isle.waves
 		ok(data.looks.has(isle.look), "%s has a look" % isle.title)
 		for list: Dictionary in [data.looks[isle.look].beach, data.looks[isle.look].inland, data.looks[isle.look].tall, data.looks[isle.look].around]:
@@ -1321,9 +1323,9 @@ func _test_dragon_quest() -> void:
 	var p := Party.new()
 	p.campaign = c
 	p.members[0] = {"id": 0, "name": "Ann", "trips": 1, "quest": {}, "vote": ""}
-	p.members[1] = {"id": 1, "name": "Ben", "trips": 5, "quest": {"dragon": 2, "siege": 1}, "vote": ""}
+	p.members[1] = {"id": 1, "name": "Ben", "trips": 5, "quest": {"dragon": 2, "siege": 1}, "met": ["boat"], "vote": ""}
 	p._make_choices()
-	ok(p.choices.map(func(o: Dictionary) -> String: return o.id) == ["normal", "scary", "dragon:1", "dragon:3", "boat:1"], "everyone can go on where they are: %s" % [p.choices.map(func(o: Dictionary) -> String: return o.id)])
+	ok(p.choices.map(func(o: Dictionary) -> String: return o.id) == ["normal", "scary", "dragon:3", "boat:1"], "only quests somebody has met are at the horn: %s" % [p.choices.map(func(o: Dictionary) -> String: return o.id)])
 	p.free()
 	for stage in [1, 2, 3]:
 		var setup := c.trip_setup("dragon:%d" % stage)
@@ -1374,6 +1376,146 @@ func _test_dragon_quest() -> void:
 	c.home.offer = ["dragon_egg"]
 	c.keep_forever("dragon_egg", 77)
 	ok(c.home.egg and c.home.quest.dragon == 3 and c.home.dragon.is_empty(), "and the next island starts with one")
+
+
+func _test_giant_quest() -> void:
+	var c := _campaign()
+	var setup := c.trip_setup("giant:1")
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, c.perks())
+	sim._start_wave()
+	ok(sim.volleys == 2 and sim.giant == null, "first there are only boulders from over the hill")
+	sim.wave = 2
+	sim._start_wave()
+	sim._pending_boats.clear()
+	var u := sim.giant
+	ok(u != null and not u.angry, "then he drops by")
+	u.hp = u.max_hp * 0.5
+	for i in 20 * 60:
+		if sim.phase == CoreSim.FIGHT:
+			sim.step()
+	ok(sim.giant == null and not sim.units.has(u) and sim.phase != CoreSim.FIGHT, "tired, he goes away, and the round ends")
+	sim.phase = CoreSim.LULL
+	sim.wave = 5
+	sim._start_wave()
+	sim._pending_boats.clear()
+	u = sim.giant
+	u.hurt_room = 99999.0
+	sim._hurt(u, 999999.0)
+	ok(u.home and u.down and not u.dead and sim.units.has(u), "beaten, he sits down")
+	for i in 20 * 8:
+		sim.step()
+	ok(sim.phase == CoreSim.WON, "and it is over")
+	sim.dispose()
+	# The lawn
+	setup = c.trip_setup("giant:2")
+	sim = CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, c.perks())
+	var n := sim.island.size
+	var mid := int(sim.island.lawn.mound)
+	var copy := CoreIsland.from_dict(JSON.parse_string(JSON.stringify(sim.island.to_dict())))
+	ok(str(copy.lawn) == str(sim.island.lawn), "friends see the same lawn")
+	sim.players[0].supplies = 200
+	var clutter := int(sim.island.lawn.clutter[0][0])
+	ok(sim.apply(0, {"c": "build", "kind": "tower", "tile": clutter}) == "something is in the way" and sim.can_stand(clutter), "clutter stops builders, not walkers")
+	ok(sim.apply(0, {"c": "build", "kind": "beehive", "tile": mid + (mid - 4) * n}) != "", "only in the rows")
+	ok(sim.apply(0, {"c": "move", "squad": sim.squads_of(0)[0].id, "tile": mid + (mid - 4) * n}) == "stand in one of the rows", "squads stand in rows too")
+	ok(not sim.can_stand(mid * n + mid), "nobody stands on the hill")
+	for y: int in sim.island.lawn.rows:
+		for side: int in [-1, 1]:
+			var free := range(2, 6).filter(func(d: int) -> bool: return sim.why_not_build(y * n + mid + side * d, "beehive") == "").size()
+			ok(free >= 1, "every row has room to build")
+	sim.wave = 3
+	sim._start_wave()
+	sim._pending_boats.clear()
+	for s in sim.squads:
+		s.tile = int(sim.island.lawn.rows[4]) * n + mid + 1
+		for m in s.members:
+			m.x = mid + 1.5
+			m.y = sim.island.lawn.rows[4] + 0.5
+	var row := int(clutter / n)
+	var side := 1 if clutter % n > mid else -1
+	CoreLawn.shake(sim, "zombie", 1.0, [row, side])
+	for i in 60:
+		sim.step()
+	var z: CoreUnit = sim.units.filter(func(f: CoreUnit) -> bool: return f.kind == "zombie")[0]
+	var strayed := false
+	var passed := false
+	for i in 20 * 40:
+		sim.step()
+		strayed = strayed or absf(z.y - row - 0.5) > 0.5
+		passed = passed or sim.island.tile_at(z.x, z.y) == clutter
+	ok(not strayed and (passed or row == int(sim.island.lawn.rows[4])), "a zombie walks through clutter and keeps to its row")
+	ok(sim.lawn.boulders.size() <= 1, "one boulder for each row")
+	var digger := sim._add_unit("digger", mid + 5.5, row + 0.5)
+	digger.row = row
+	digger.side = 1
+	sim._add_building("scarecrow", row * n + mid + 3)
+	var dug := false
+	for i in 20 * 14:
+		sim.step()
+		dug = dug or digger.under
+	ok(dug and not digger.under, "a digger goes under and comes up again")
+	sim.lawn.helped = false
+	sim.wave = 9
+	sim._start_wave()
+	var friend: CoreSquad = sim.squads.filter(func(s: CoreSquad) -> bool: return s.kind == "my_giant")[0]
+	ok(friend.owner == -1 and sim.apply(0, {"c": "move", "squad": friend.id, "tile": int(sim.island.lawn.rows[1]) * n + mid + 2}) == "", "in the last round anyone may lead him")
+	ok(sim.apply(0, {"c": "stomp", "squad": friend.id}) == "" and sim.apply(0, {"c": "stomp", "squad": friend.id}) != "", "a stomp, then a rest")
+	sim.dispose()
+	# He joins
+	c.finish(c.trip_setup("giant:1").trip, {"won": true})
+	ok(c.my_giant().is_empty() and c.perks().boots, "boots first")
+	var before: int = c.home.squads.size()
+	c.finish(c.trip_setup("giant:2").trip, {"won": true})
+	c.finish(c.trip_setup("giant:2").trip, {"won": true})
+	ok(c.home.squads.size() == before + 1 and c.home.squads.filter(func(s: Dictionary) -> bool: return s.kind == "my_giant").size() == 1, "one giant, a unit of his own, and nobody turned into him")
+	c.name_giant("  Mister Thunderfoot the Big ")
+	var sid: int = c.my_giant().sid
+	ok(c.my_giant().name == "Mister Thunder" and c.ride(sid) != "" or c.home.dragon.is_empty(), "he has a name")
+	if not c.my_giant().aboard:
+		c.swap_squad(sid)
+	ok(c.boat_squads().size() == c.boat_size() and c.my_giant().aboard, "he takes one place on the boat")
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.my_giant().name == c.my_giant().name and again.home.met == ["giant"], "all of it is saved")
+	var trip := c.trip_setup("last")
+	sim = CoreSim.new(GameData.all(), 4, trip)
+	sim.add_player(0, "Ann", -1, c.perks())
+	var mine: Array = sim.squads_of(0).filter(func(s: CoreSquad) -> bool: return s.kind == "my_giant")
+	ok(mine.size() == 1 and mine[0].members.size() == 1 and mine[0].leader == c.my_giant().name, "and he comes ashore")
+	for i in 100:
+		sim.step()
+	mine[0].members[0].dead = true
+	sim.step()
+	sim.players[0].supplies = 50
+	ok(sim.apply(0, {"c": "reinforce", "squad": mine[0].id}) == "" and mine[0].members.size() == 1, "he can be brought back")
+	sim.dispose()
+	var cheat := CoreCampaign.new(GameData.all())
+	var fake: Dictionary = c.to_dict().duplicate(true)
+	fake.home.quest.giant = 0
+	ok(cheat.from_dict(fake) and cheat.my_giant().is_empty(), "no giant without the quest")
+
+
+func _test_surprises() -> void:
+	var c := _campaign()
+	ok(c.surprise("normal", false, c.my_needs()) == "", "the first trip is just a trip")
+	var seen := {}
+	for seed_value in range(1, 60):
+		c = _campaign(seed_value)
+		c.home.trips = 3
+		for choice: String in ["normal", "scary"]:
+			var found := c.surprise(choice, false, c.my_needs())
+			if found != "":
+				seen[found] = choice
+				ok(str(c.book.quests[found.get_slice(":", 0)].trip) == choice, "%s belongs to %s trips" % [found, choice])
+	ok(seen.has("giant:1") and seen.has("dragon:1") and seen.has("siege:1") and seen.has("boat:1"), "every quest turns up: %s" % [seen.keys()])
+	c.home.dry = 9
+	ok(c.surprise("normal", false, c.my_needs()) != "", "nobody waits for ever")
+	c.home.met = ["giant", "siege", "boat"]
+	ok(c.surprise("normal", false, c.my_needs()) == "", "a quest you have met is at the horn instead")
+	var trips: int = c.home.trips
+	c.finish(c.trip_setup("giant:1").trip, {"won": false})
+	ok(c.home.dry == 0 and c.home.trips == trips and "giant" in c.home.met, "lost or won, you know about it now")
 
 
 func _test_cards() -> void:

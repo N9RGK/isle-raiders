@@ -240,6 +240,25 @@ Islands 1 and 2 have a smaller hunter boss around round 5.
 - Its own choice at the horn. Winning opens the next island; losing means trying the same one again. Whoever helps win the crags gets an egg.
 - Until a player has beaten it, the nest is shown nowhere, not even locked.
 
+## Quests are surprises (Dan, 2026-12-24; built in 0.16)
+
+You sail on an ordinary trip and sometimes it turns out to be a quest; nothing at the horn gives it away. `trip` in `quests` says which kind of trip: kraken and dragon on
+scary ones, everything else on normal ones. `CoreCampaign.surprise` rolls it: `quest_chance`, plus `quest_sooner` for every trip since the last quest. `home.met` lists the quests
+you have been to: from then on the next island (or another try) is a choice at the horn. Won quests stop turning up unless a friend on the trip still needs one.
+
+## Giant quest (built in 0.16; Dan, 2026-12-24)
+
+1. **The smashed village, 6 rounds.** Boulders come over the hill, then a giant drops by three times and wanders off tired, then fights. Beaten, he sits down and cries: zombies took over his lawn.
+2. **The giant's lawn, 10 rounds.** A tribute to the classic zombies-on-the-lawn game, in our own style: no names, looks, music or words from it. `core/lawn.gd`.
+   - Rows. Zombies climb out of graves (a grave shakes first; a squad standing on it keeps it shut) and never leave their row. **Squads stand in rows too** and mind their own row.
+   - Clutter keeps you from building, and never stops a zombie.
+   - Garden helpers only here: beehive, scarecrow, sprinkler, compost, garden gate. Rock towers work too.
+   - One boulder for each row and side when a zombie reaches the end; after that they pound on his door.
+   - Gravedigger in round 5, Bell Ringer in round 10, when the giant bursts out and anyone may lead him.
+- **The prize:** heavy boots after island 1. Then the giant: **one named unit of his own, not a squad turned into him** (Dan), who **takes one squad's spot on the boat** (Dan). Swings at
+  everybody in front of him, steps over walls, stomps, eats a snack beside a house to heal. One each. Ogres are something else, smaller, for later.
+- Keepsake: the giant's flower.
+
 ## Siege quest (built in 0.13)
 
 One island, ten rounds, open from the third trip on. An old quarry: raiders want the engineer's machines. **Keep her workshop standing.** A trebuchet already stands there and everyone

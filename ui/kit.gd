@@ -278,7 +278,7 @@ static func portrait(parent: Node, kind: String, tint := Palette.PLAYERS[0]) -> 
 		mat.shader = load("res://view/units.gdshader")
 		mat.set_shader_parameter("tint", tint)
 		node.material_override = mat
-		tall = {"catapult": 0.62, "ram": 0.8, "siege_ship": 3.0, "engineer": 0.5, "dragon": 1.5, "boat": 1.7, "mother": 3.6, "egg": 0.3}.get(kind.get_slice(":", 0), 0.5)
+		tall = {"my_giant": 1.7, "hill_giant": 1.7, "catapult": 0.62, "ram": 0.8, "siege_ship": 3.0, "engineer": 0.5, "dragon": 1.5, "boat": 1.7, "mother": 3.6, "egg": 0.3}.get(kind.get_slice(":", 0), 0.5)
 		if kind == "mother":
 			node.position.y = 1.4
 		if kind == "dragon":

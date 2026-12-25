@@ -43,6 +43,8 @@ func setup(p_island: CoreIsland) -> void:
 	_scatter()
 	_big_things()
 	_cracks()
+	if not island.lawn.is_empty():
+		_mow()
 
 
 static func tones(from: Dictionary) -> Dictionary:
@@ -285,6 +287,8 @@ func _scatter() -> void:
 		if island.level[t] == 0 or island.ramp[t] >= 0:
 			continue
 		_plants[t] = []
+		if not island.lawn.is_empty() and t / island.size in island.lawn.rows:  # the lawn is mown: only what is in the rules stands there
+			continue
 		var beach := false
 		for dir in 4:
 			var b := island.step_tile(t, dir)
@@ -398,6 +402,30 @@ func _cracks() -> void:
 		else:
 			body.material_override = MeshKit.matte()
 		add_child(body)
+
+
+## Striped rows, a grave at each end, and the clutter that keeps you from building.
+func _mow() -> void:
+	var k := MeshKit.new()
+	var rows: Array = island.lawn.rows
+	for n in rows.size():
+		for x in range(1, island.size - 1):
+			var t: int = int(rows[n]) * island.size + x
+			var green: Color = tone.grass[0].lightened(0.13) if (n + x / 2) % 2 else tone.grass[0].darkened(0.06)
+			k.box(Vector3(1.0, 0.012, 0.93), tile_top(t) + Vector3(0, 0.004, 0), green)
+		for x: float in [1.5, island.size - 1.5]:
+			var side := 1.0 if x > island.size / 2.0 else -1.0
+			var top := Vector3(x, ground(x, rows[n] + 0.5), rows[n] + 0.5)
+			k.ball(0.36, top, Color("6b5140"), Vector3(1.15, 0.22, 0.85), 10)
+			_stand("gravestone", top + Vector3(side * 0.38, 0, 0), 0.0 if side < 0 else PI, 1.25)
+	var stripes := MeshInstance3D.new()
+	stripes.mesh = k.build()
+	stripes.material_override = MeshKit.matte()
+	add_child(stripes)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = island.seed_value + 5
+	for c: Array in island.lawn.clutter:
+		_stand(str(c[1]), tile_top(int(c[0])), rng.randf_range(-0.6, 0.6) + (PI if rng.randf() < 0.5 else 0.0), 1.15)
 
 
 static var _plant_mat: StandardMaterial3D

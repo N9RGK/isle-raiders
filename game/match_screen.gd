@@ -59,6 +59,7 @@ func _ready() -> void:
 	hud.auto_foom.connect(func(id: int, on: bool) -> void:
 		sfx.play("tap", -8.0)
 		session.command({"c": "auto", "squad": id, "on": on}))
+	hud.stomp.connect(func(id: int) -> void: session.command({"c": "stomp", "squad": id}))
 	hud.pause.connect(func() -> void: session.command({"c": "pause"}))
 	hud.card.connect(func(id: String) -> void: session.command({"c": "card", "card": id}))
 	hud.sail_home.connect(func() -> void: finished.emit(""))
@@ -92,6 +93,7 @@ func _on_island(d: Dictionary, my_id: int) -> void:
 	hud.setup(my_id, session.hosting)
 	hud.hint("Tap a squad, then tap where it should stand")
 	world.show_island(island, my_id)
+	hud.show_garden(not island.lawn.is_empty())
 
 
 func _on_meta(meta: Dictionary) -> void:
@@ -186,7 +188,7 @@ func _on_events(list: Array) -> void:
 						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
 			"fell":
 				if GameData.all().buildings[e.kind].family == "house" and not GameData.all().buildings[e.kind].has("eggs") and _meta.trip.get("kind", "") != "attack":
-					hud.banner({"great_workshop": "The workshop fell!"}.get(e.kind, "They wrecked the ship!" if str(e.kind).begins_with("ship_frame") else "A house fell!"))
+					hud.banner({"great_workshop": "The workshop fell!", "giant_hill": "They broke down his door!"}.get(e.kind, "They wrecked the ship!" if str(e.kind).begins_with("ship_frame") else "A house fell!"))
 				elif e.kind == "landed_ship":
 					hud.toast("A ship is sinking! She will be as good as new at home", 5.0)
 			"sold":
@@ -212,6 +214,20 @@ func _on_events(list: Array) -> void:
 			"calmed":
 				hud.banner("She sees her eggs are safe")
 				hud.toast("The mother dragon stops fighting. You did it!", 8.0)
+			"giant":
+				hud.banner("Here he comes!" if e.angry else "THUMP! A giant!")
+				if e.angry:
+					hud.toast("Step out of the red circles, and spread out before he stomps", 7.0)
+			"giant_tired":
+				hud.banner("He's worn out. Off he goes")
+			"giant_calm":
+				hud.banner("The giant sits down and cries")
+				hud.toast("\"I'm sorry! Zombies took over my lawn, and I had to leave my island...\"", 9.0)
+			"giant_helps":
+				hud.banner("The giant has had enough!")
+				hud.toast("He bursts out of his hill to help. Anyone can lead him", 8.0)
+			"roll":
+				hud.toast("The giant rolled his boulder down that row. He has only one for each row!", 4.0)
 			"ambush":
 				hud.banner("It's an ambush!")
 				hud.toast("Beat the guards, then stand beside the cage to open it", 8.0)
@@ -236,7 +252,7 @@ func _on_events(list: Array) -> void:
 			"egg_gone":
 				hud.banner("They got away with an egg!")
 			"cleared":
-				hud.banner(("The ship is safe!  +%d supplies" % int(e.pay)) if str(_meta.get("captive", "")) != "" else ("The workshop stands!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else ("The eggs are safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
+				hud.banner(("The hill is safe!  +%d supplies" % int(e.pay)) if not world.island.lawn.is_empty() else ("The ship is safe!  +%d supplies" % int(e.pay)) if str(_meta.get("captive", "")) != "" else ("The workshop stands!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else ("The eggs are safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
 				if str(_meta.get("boss_next", "")) != "":
 					hud.toast("Next: the mother dragon herself. Get your archers and towers ready!" if str(_meta.boss_next) == "The mother dragon" else "Something big is rowing this way: %s!" % str(_meta.boss_next).replace("The ", "the "), 8.0)
 			"boss":

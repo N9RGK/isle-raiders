@@ -24,7 +24,11 @@ class Look:
 	var carries := false  # an egg
 	var down := false  # a dragon on the ground
 	var netted := false
+	var under := false  # digging: only the dirt shows
+	var dazed := false
 	var unseen := 0.0  # seconds since the host last mentioned it
+	var sunk := 0.0
+	var lean := 0.0
 	var quiet := false  # it left; nobody said it died
 
 const ROOM := 400
@@ -41,6 +45,7 @@ var _groups := {}
 var _flies: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("flying", false))
 var _sizes: Array = GameData.all().units.values().map(func(s: Dictionary) -> float: return float(s.get("size", 1.0)))
 var _afloat: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("afloat", false))
+var _my_giant: int = GameData.all().units.keys().find("my_giant")
 var _mother: int = GameData.all().units.keys().find("mother")
 var _aims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("ranged", false))
 
@@ -77,6 +82,8 @@ func apply(units: Array) -> void:
 		look.carries = u.flags & 8
 		look.down = u.flags & 16
 		look.netted = u.flags & 32
+		look.under = u.flags & 64
+		look.dazed = u.flags & 128
 		if u.hp < look.hp - 0.001:
 			look.flash = 1.0
 		look.hp = u.hp
@@ -188,7 +195,9 @@ func _process(delta: float) -> void:
 			if look.act >= 1.0:
 				look.act = 0.0
 				look.acting = false
-		_put(look, used, Basis(Vector3.UP, -look.facing), 0.0)
+		look.sunk = lerpf(look.sunk, 1.0 if look.under else 0.0, minf(1.0, delta * 9.0))
+		look.lean = lerpf(look.lean, 1.0 if look.dazed else 0.0, minf(1.0, delta * 9.0))
+		_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), look.lean * 1.1), -0.46 * look.sunk + 0.05 * look.lean)
 		if look.carries:
 			_wear("egg:0", Transform3D(Basis(Vector3.UP, -look.facing), look.at + Vector3(0, 0.42 * _sizes[look.kind], 0)))
 		if look.netted:
@@ -248,5 +257,5 @@ func _put(look: Look, used: Dictionary, turn: Basis, lift: float) -> void:
 	if i >= ROOM:
 		return
 	used[key] = i + 1
-	node.multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * _sizes[look.kind] * (squad_sizes[look.squad] if look.squad < squad_sizes.size() and _flies[look.kind] else (1.28 if look.leads else 1.0))), look.at + Vector3(0, lift, 0)))
+	node.multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * _sizes[look.kind] * (squad_sizes[look.squad] if look.squad < squad_sizes.size() and _flies[look.kind] else (1.28 if look.leads and look.kind != _my_giant else 1.0))), look.at + Vector3(0, lift, 0)))
 	node.multimesh.set_instance_custom_data(i, Color(fmod(look.phase, TAU * 2.0), look.walk, look.act, look.flash))

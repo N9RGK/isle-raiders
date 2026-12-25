@@ -47,9 +47,41 @@
   "last": {"bosses": {"4": "captain", "7": "rat_king", "9": "witch_queen", "10": "giant"}, "title": "The last battle", "story": "Every raider ship there is, and their king. Hold out through all ten waves."},
   "dragon_names": ["Ember", "Pepper", "Biscuit", "Storm", "Clawdia", "Sizzle", "Moss", "Comet", "Waffle", "Thunder", "Cinder", "Pickle"],
   "nest_back": 24,
+  "quest_chance": 0.3,
+  "quest_sooner": 0.25,
+  "giant_names": ["Boulder", "Gus", "Bramble", "Tiny", "Hugo", "Mossy", "Thud", "Barnaby", "Clover", "Humphrey"],
   "quests": {
+    "giant": {"from_trip": 1, "trip": "normal", "name": "Giant quest", "icon": "my_giant", "islands": [
+        {"island": "smashed", "look": "smashed", "title": "The smashed village", "story": "Thump. Thump. THUMP. Somebody very big is very angry.", "about": "Who is stomping about?", "gold": 40, "hearts": 1, "gives": "boots",
+         "scale": 0.95, "fierce": 1.0, "boss_power": 0.7, "bosses": {}, "supplies": 6,
+         "volleys": {"1": 2, "2": 4}, "giant": {"3": {"leaves": 0.22, "stays": 40}, "4": {"leaves": 0.3, "stays": 50}, "5": {"leaves": 0.38, "stays": 60}, "6": {}},
+         "waves": [
+          [{"kind": "soggy", "count": 4, "delay": 0}],
+          [{"kind": "soggy", "count": 6, "delay": 4}],
+          [{"kind": "soggy", "count": 5, "delay": 6}],
+          [{"kind": "soggy", "count": 8, "delay": 2}],
+          [{"kind": "soggy", "count": 9, "delay": 2}],
+          [{"kind": "soggy", "count": 6, "delay": 8}]
+         ]},
+        {"island": "lawn", "look": "lawn", "title": "The giant's lawn", "story": "There are zombies on his lawn! Guard his front door, row by row.", "about": "Help the giant get his lawn back!", "gold": 70, "hearts": 2, "gives": "giant",
+         "scale": 1.0, "fierce": 1.0, "boss_power": 0.9, "bosses": {"5": "gravedigger", "10": "bell_ringer"}, "supplies": 6,
+         "lawn": {"clutter": {"gravestone": 6, "stump": 3, "broken_fence": 3, "old_urn": 2}, "wide_from": 3, "back_from": 6, "helper_wave": 10},
+         "waves": [
+          [{"kind": "zombie", "count": 6, "delay": 0}],
+          [{"kind": "zombie", "count": 9, "delay": 0}],
+          [{"kind": "zombie", "count": 10, "delay": 0}, {"kind": "digger", "count": 2, "delay": 8}],
+          [{"kind": "zombie", "count": 11, "delay": 0}, {"kind": "bone_thrower", "count": 3, "delay": 6}],
+          [{"kind": "zombie", "count": 9, "delay": 0}, {"kind": "wheelbarrow", "count": 1, "delay": 9}],
+          [{"kind": "zombie", "count": 14, "delay": 0}, {"kind": "digger", "count": 3, "delay": 8}],
+          [{"kind": "wheelbarrow", "count": 3, "delay": 0}, {"kind": "zombie", "count": 13, "delay": 3}, {"kind": "bone_thrower", "count": 4, "delay": 9}],
+          [{"kind": "digger", "count": 6, "delay": 0}, {"kind": "zombie", "count": 16, "delay": 3}],
+          [{"kind": "zombie", "count": 18, "delay": 0}, {"kind": "wheelbarrow", "count": 4, "delay": 6}, {"kind": "bone_thrower", "count": 5, "delay": 12}],
+          [{"kind": "zombie", "count": 18, "delay": 0}, {"kind": "digger", "count": 5, "delay": 8}, {"kind": "wheelbarrow", "count": 4, "delay": 16}]
+         ]}
+      ]
+    },
     "dragon": {
-      "from_trip": 1, "name": "Dragon quest", "icon": "egg", "last_icon": "mother",
+      "from_trip": 1, "trip": "scary", "name": "Dragon quest", "icon": "egg", "last_icon": "mother",
       "islands": [
         {"island": "burned", "look": "burned", "title": "The burned village", "story": "Something huge burned this village. Now hunters are landing. Watch the sky!",
          "about": "What is burning islands?", "gold": 40, "hearts": 1, "gives": "sky", "scale": 1.1, "fierce": 1.3, "boss_power": 1.0,
@@ -99,7 +131,7 @@
           [{"kind": "hunter", "count": 8, "delay": 0}, {"kind": "trapper", "count": 3, "delay": 16}, {"kind": "hunter", "count": 9, "delay": 30}, {"kind": "thief", "count": 5, "delay": 34}, {"kind": "trapper", "count": 4, "delay": 46}]]}
       ]
     },
-    "siege": {"from_trip": 2, "name": "Siege quest", "icon": "trebuchet", "islands": [
+    "siege": {"from_trip": 2, "trip": "normal", "name": "Siege quest", "icon": "trebuchet", "islands": [
         {"island": "quarry", "look": "quarry", "title": "The siege engineer", "story": "Raiders want her machines! Keep the workshop standing. You can build trebuchets here.",
          "about": "Somebody is throwing rocks. Big ones.", "gold": 60, "hearts": 2, "gives": "siege", "scale": 1.1, "fierce": 1.35, "boss_power": 0.75, "supplies": 8,
          "homes": {"kind": "great_workshop", "count": 1, "middle": true}, "siege": true, "extras": ["trebuchet"], "bosses": {"5": "great_ram", "10": "siege_ship"},
@@ -117,7 +149,7 @@
          ]}
       ]
     },
-    "boat": {"from_trip": 2, "name": "Ship quest", "icon": "landed_ship", "islands": [
+    "boat": {"from_trip": 2, "trip": "normal", "name": "Ship quest", "icon": "landed_ship", "islands": [
         {"island": "cove", "look": "cove", "title": "The shipwright", "story": "Raiders locked him up! Break him out, bring him to the beach, and guard the ship he builds.",
          "about": "Somebody is hammering on the bars.", "gold": 60, "hearts": 2, "gives": "ship", "scale": 1.15, "fierce": 2.0, "boss_power": 1.7, "supplies": 6,
          "homes": {"kind": "ship_frame1", "count": 1, "shore": true, "grows": [3, 6, 9]}, "captive": {"guards": [{"kind": "raider", "count": 5}, {"kind": "shield", "count": 1}]},
@@ -138,6 +170,7 @@
     }
   },
   "keepsakes": {
+    "giant_flower": {"name": "Giant's flower", "blurb": "A giant is waiting for you on your next island.", "needs": "quest:giant", "icon": "my_giant"},
     "dragon_egg": {"name": "Dragon egg", "blurb": "Your next island starts with a dragon egg.", "needs": "quest:dragon", "icon": "egg"},
     "siege_plans": {"name": "Siege plans", "blurb": "The engineer is waiting on your next island.", "needs": "quest:siege", "icon": "trebuchet"},
     "ship_wheel": {"name": "Ship's wheel", "blurb": "Your next island starts with a ship of your own.", "needs": "quest:boat", "icon": "landed_ship"},

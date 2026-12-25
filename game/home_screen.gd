@@ -113,6 +113,10 @@ func _ready() -> void:
 		campaign.name_ship(called)
 		_done("horn")
 		hud.banner("The %s!" % campaign.home.ship.name))
+	hud.giant_named.connect(func(called: String) -> void:
+		campaign.name_giant(called)
+		_done("horn")
+		hud.banner("Welcome, %s!" % campaign.my_giant().name))
 	hud.crew_picked.connect(func(sid: int, on: bool) -> void:
 		var why := campaign.set_crew(sid, on)
 		if why != "":
@@ -162,6 +166,10 @@ func _arrive() -> void:
 		changed.emit()
 		hud.banner("%s!" % GameData.all().buildings[campaign.home.buildings[0].kind].name)
 		world.effects.fireworks(world.terrain.tile_top(int(campaign.home.buildings[0].tile)), 6)
+	elif campaign.home.get("giant_new", false):
+		campaign.home.erase("giant_new")
+		changed.emit()
+		hud.ask_giant(campaign, true)
 	elif campaign.home.get("ship_new", false):
 		campaign.home.erase("ship_new")
 		changed.emit()

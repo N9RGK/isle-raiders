@@ -24,6 +24,7 @@ signal keep_going
 signal dragon_named(called: String)
 signal rider_picked(sid: int)
 signal ship_named(called: String)
+signal giant_named(called: String)
 signal crew_picked(sid: int, on: bool)
 signal restore(code: String)
 
@@ -328,6 +329,8 @@ func show_roster() -> void:
 		called.add_theme_font_size_override("font_size", 18)
 		called.tooltip_text = "Tap to change her name"
 		stack.add_child(called)
+	if not c.my_giant().is_empty():
+		stack.add_child(_small("Give %s a new name" % c.my_giant().name, func() -> void: ask_giant(c)))
 	stack.add_child(UiKit.label("Tap to bring them along or leave them home", 17))
 	var list := _stack()
 	list.add_theme_constant_override("separation", 5)
@@ -491,7 +494,7 @@ func _ask_horn() -> void:
 	if _party == null:
 		var alone := Party.new()  # nobody else here, but the choices are the same
 		alone.campaign = c
-		alone.members[0] = {"id": 0, "name": Menu.player_name(), "trips": int(c.home.trips), "quest": c.home.quest, "vote": ""}
+		alone.members[0] = {"id": 0, "name": Menu.player_name(), "trips": int(c.home.trips), "quest": c.home.quest, "met": c.home.met, "vote": ""}
 		alone._make_choices()
 		_open_horn(alone.choices, "The island is a surprise.")
 		alone.free()
@@ -710,12 +713,30 @@ func ask_ship(c: CoreCampaign, fresh := false) -> void:
 	_choice(stack, "That's the one!", done, true)
 
 
+## A giant has come to live here. What is he called?
+func ask_giant(c: CoreCampaign, fresh := false) -> void:
+	var stack := _open_card("Your own giant!" if fresh else "A new name", "He is one of a kind, and he takes one squad's place on the boat. What is he called?" if fresh else "")
+	stack.add_child(UiKit.big_picture(_portrait("my_giant", maxi(0, Menu.saved_color())), 190))
+	var line := LineEdit.new()
+	line.text = str(c.my_giant().name)
+	line.max_length = 14
+	line.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.custom_minimum_size.y = 50
+	stack.add_child(line)
+	_choice(stack, "Another idea", func() -> void: line.text = str(c.book.giant_names.pick_random()))
+	var done := func() -> void:
+		close_card()
+		giant_named.emit(line.text)
+	line.text_submitted.connect(func(_text: String) -> void: done.call())
+	_choice(stack, "That's the one!", done, true)
+
+
 ## Whoever rides stays a dragon for the whole trip, and every trip after, until someone else is picked.
 func ask_rider(c: CoreCampaign) -> void:
 	var stack := _open_card("Who rides %s?" % c.home.dragon.name, "That squad turns into your dragon for the whole trip.")
 	var row := _row(stack)
 	for s: Dictionary in c.home.squads:
-		if int(s.rest) > 0:
+		if int(s.rest) > 0 or s.kind == "my_giant":
 			continue
 		row.add_child(UiKit.picture_card(_portrait(str(s.kind), maxi(0, Menu.saved_color())), str(s.name), ("Riding now. " if c.rider() == int(s.sid) else "") + "%s, level %d" % [c.data.units[s.kind].name, int(s.level)], func() -> void:
 			close_card()
@@ -732,7 +753,7 @@ func ask_crews(c: CoreCampaign) -> void:
 	var stack := _open_card("Catapult crews", "Tap a squad to give them catapults. They keep them on every trip, until you tap again.")
 	var row := _row(stack)
 	for s: Dictionary in c.home.squads:
-		if c.rider() == int(s.sid):
+		if c.rider() == int(s.sid) or s.kind == "my_giant":
 			continue
 		if row.get_child_count() == 4:
 			row = _row(stack)
@@ -753,6 +774,9 @@ func _show_treasures() -> void:
 	var far := int(c.home.quest.dragon)
 	if far > 0:
 		lines.append("Dragon quest: " + ", ".join(["sky bows", "dragon-scale cloaks", "a dragon egg"].slice(0, far)))
+		lines.append("")
+	if not c.my_giant().is_empty():
+		lines.append("Giant quest: heavy boots, and %s the giant" % c.my_giant().name)
 		lines.append("")
 	if c.has_ship():
 		lines.append("Ship quest: the %s, with room for three squads" % c.home.ship.name)

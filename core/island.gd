@@ -12,6 +12,8 @@ var seed_value: int
 var level := PackedInt32Array()
 var ramp := PackedInt32Array()
 var look := ""  # which set of colors, plants and rocks it is drawn with: data/looks.json. "" is the usual green
+## The giant's lawn only: {rows: [y], mound: x, clutter: [[tile, model]]}, see core/lawn.gd.
+var lawn := {}
 ## Boats land here: [tile, direction out to sea]
 var landings: Array = []
 
@@ -42,6 +44,8 @@ static func from_dict(d: Dictionary) -> CoreIsland:
 	for v: Variant in d.ramp:
 		isle.ramp.append(int(v))
 	isle.look = str(d.get("look", ""))
+	if d.get("lawn") is Dictionary and not d.lawn.is_empty():
+		isle.lawn = {"rows": d.lawn.rows.map(func(n: Variant) -> int: return int(n)), "mound": int(d.lawn.mound), "clutter": d.lawn.clutter.map(func(c: Array) -> Array: return [int(c[0]), str(c[1])])}
 	isle._find_landings()
 	return isle
 
@@ -50,6 +54,8 @@ func to_dict() -> Dictionary:
 	var out := {"size": size, "seed": seed_value, "level": Array(level), "ramp": Array(ramp)}
 	if look != "":
 		out.look = look
+	if not lawn.is_empty():
+		out.lawn = lawn
 	return out
 
 

@@ -1,6 +1,6 @@
 {
   "app": "isle-raiders",
-  "version": "20",
-  "release": "0.15.2",
+  "version": "21",
+  "release": "0.16.0",
   "site_relay": "wss://games.julicher.net/v1/ws"
 }

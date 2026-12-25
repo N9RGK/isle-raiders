@@ -48,6 +48,28 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"raider": _raider(k)
 			"rat": _rat(k)
 			"sheep": _sheep(k)
+			"hill_giant": _giant(k, Color("a9c178"))
+			"my_giant": _giant(k, MeshKit.TINT)
+			"zombie": _zombie(k, Color("93a8cc"))
+			"soggy": _zombie(k, Color("7fbcc0"), "weed")
+			"digger": _zombie(k, Color("cba676"), "spade")
+			"bone_thrower": _zombie(k, Color("c09aca"), "bones")
+			"wheelbarrow": _wheelbarrow(k)
+			"gravedigger": _gravedigger(k)
+			"bell_ringer": _bell_ringer(k)
+			"giant_hill": _giant_hill(k)
+			"beehive": _beehive(k)
+			"scarecrow": _scarecrow(k)
+			"sprinkler": _sprinkler(k)
+			"compost": _compost(k)
+			"garden_gate": _garden_gate(k)
+			"gravestone": _gravestone(k)
+			"stump": _stump(k)
+			"broken_fence": _broken_fence(k)
+			"old_urn": _old_urn(k)
+			"bare_tree": _bare_tree(k)
+			"old_lantern": _old_lantern(k)
+			"footprint": _footprint(k)
 			"house": _house(k)
 			"stone_house": _stone_house(k)
 			"hall": _hall(k)
@@ -1971,3 +1993,294 @@ static func _rubble(k: MeshKit) -> void:
 		var a := i * 2.4
 		k.box(Vector3(0.14, 0.08, 0.1), Vector3(cos(a) * i * 0.03, 0.04, sin(a) * i * 0.03),
 			[Palette.STONE_DARK, Palette.WOOD_DARK, Palette.INK][i % 3], Vector3(0.2 * i, a, 0.3))
+
+
+# ---------------------------------------------------------------- the giant and his lawn
+
+const ROT := Color("c3dc9c")
+const DIRT := Color("6b5140")
+
+
+## Gentle, grumpy, and as tall as a tower: a big nose, a mossy beard, a daisy on his head. shirt is his color, or his owner's.
+static func _giant(k: MeshKit, shirt: Color) -> void:
+	var skin := Color("f0c4a2")
+	for side: float in [1.0, -1.0]:
+		k.part(1 if side > 0 else 2, 0.5).cone(0.15, 0.17, 0.46, Vector3(0, 0.29, 0.17 * side), Color("b98a6c"), 9)
+		k.ball(0.16, Vector3(0.06, 0.07, 0.17 * side), Palette.WOOD_DARK, Vector3(1.4, 0.62, 0.95), 9)
+	k.part(0).ball(0.4, Vector3(0, 0.82, 0), shirt, Vector3(0.95, 1.02, 1.08), 12)
+	k.cone(0.39, 0.4, 0.13, Vector3(0, 0.6, 0), Palette.WOOD_DARK, 12)
+	k.box(Vector3(0.05, 0.11, 0.15), Vector3(0.39, 0.6, 0), Palette.GOLD)
+	k.box(Vector3(0.03, 0.15, 0.15), Vector3(0.33, 0.92, 0.17), Palette.THATCH, Vector3(0.2, 0, 0.35))  # a patch
+	k.ball(0.25, Vector3(0.09, 1.3, 0), skin, Vector3(0.95, 1.02, 1.0), 12)
+	k.ball(0.085, Vector3(0.34, 1.27, 0), skin.darkened(0.12), Vector3(1.1, 0.95, 0.95), 8)
+	k.ball(0.24, Vector3(0.12, 1.14, 0), Color("8fae6a"), Vector3(0.95, 0.8, 0.98), 10)
+	k.cone(0.0, 0.13, 0.26, Vector3(0.2, 0.98, 0), Color("8fae6a"), 8)
+	k.ball(0.26, Vector3(0.0, 1.4, 0), Color("9dbd74"), Vector3(0.95, 0.62, 1.02), 10)
+	for z: float in [0.1, -0.1]:
+		k.ball(0.036, Vector3(0.31, 1.36, z), Palette.INK, Vector3.ONE, 7)
+		k.ball(0.012, Vector3(0.342, 1.372, z), Color.WHITE, Vector3.ONE, 5)
+		k.box(Vector3(0.05, 0.03, 0.12), Vector3(0.31, 1.43, z), Color("6f8a50"), Vector3(-signf(z) * 0.35, 0, 0))
+		k.ball(0.07, Vector3(0.06, 1.29, z * 2.6), skin.darkened(0.06), Vector3(0.7, 1.1, 0.6), 7)
+	for i in 6:  # the daisy
+		k.ball(0.032, Vector3(-0.02 + cos(i * TAU / 6) * 0.05, 1.58, sin(i * TAU / 6) * 0.05), Color.WHITE, Vector3(1, 0.5, 1), 5)
+	k.ball(0.03, Vector3(-0.02, 1.59, 0), Palette.GOLD, Vector3.ONE, 6)
+	k.part(4, 1.02).cone(0.1, 0.12, 0.5, Vector3(0.04, 0.78, -0.46), shirt, 8)
+	k.ball(0.12, Vector3(0.05, 0.5, -0.47), skin, Vector3.ONE, 8)
+	k.part(3, 1.02).cone(0.1, 0.12, 0.5, Vector3(0.04, 0.78, 0.46), shirt, 8)
+	k.ball(0.12, Vector3(0.05, 0.5, 0.47), skin, Vector3.ONE, 8)
+	k.cone(0.055, 0.15, 0.86, Vector3(0.36, 0.52, 0.47), Palette.WOOD_DARK, 8, Vector3(0, 0, -PI / 2 + 0.15))  # half a tree for a club
+	k.ball(0.1, Vector3(0.66, 0.66, 0.5), Palette.LEAF_LIGHT, Vector3.ONE, 6)
+
+
+## Mossy and clumsy. Arms out in front, one eye bigger than the other.
+static func _zombie(k: MeshKit, cloth: Color, extra := "") -> void:
+	k.part(1, 0.12).box(Vector3(0.055, 0.12, 0.05), Vector3(0, 0.06, 0.045), cloth.darkened(0.35))
+	k.part(2, 0.12).box(Vector3(0.055, 0.1, 0.05), Vector3(0, 0.07, -0.045), ROT.darkened(0.15))
+	k.part(0).cone(0.1, 0.07, 0.2, Vector3(0.005, 0.21, 0), cloth, 7, Vector3(0, 0, -0.12))
+	k.box(Vector3(0.05, 0.07, 0.05), Vector3(0.07, 0.17, 0.05), cloth.lightened(0.25), Vector3(0.2, 0, 0.2))
+	k.ball(0.074, Vector3(0.045, 0.36, 0), ROT, Vector3(0.95, 1.08, 0.95), 8)
+	k.ball(0.024, Vector3(0.108, 0.378, 0.03), Palette.PAPER, Vector3.ONE, 6)
+	k.ball(0.016, Vector3(0.11, 0.372, -0.03), Palette.PAPER, Vector3.ONE, 6)
+	for z: float in [0.03, -0.03]:
+		k.ball(0.008, Vector3(0.13, 0.376, z), Palette.INK, Vector3.ONE, 4)
+	k.box(Vector3(0.012, 0.014, 0.05), Vector3(0.113, 0.325, 0), Palette.INK, Vector3(0.15, 0, 0))
+	k.ball(0.05, Vector3(0.02, 0.425, -0.02), Palette.LEAF, Vector3(1.1, 0.45, 1.1), 6)
+	k.part(4, 0.28).box(Vector3(0.17, 0.036, 0.036), Vector3(0.12, 0.265, -0.07), ROT)
+	k.part(3, 0.28).box(Vector3(0.17, 0.036, 0.036), Vector3(0.12, 0.285, 0.07), ROT)
+	match extra:
+		"weed":
+			k.part(0).cone(0.09, 0.05, 0.03, Vector3(0.03, 0.42, 0), Color("2f8f72"), 6)
+			for z: float in [-0.05, 0.0, 0.06]:
+				k.box(Vector3(0.014, 0.13, 0.02), Vector3(-0.04, 0.35, z), Color("2f8f72"), Vector3(0, 0, 0.15))
+		"spade":
+			k.box(Vector3(0.3, 0.022, 0.022), Vector3(0.2, 0.3, 0.09), Palette.WOOD_DARK)
+			k.box(Vector3(0.1, 0.016, 0.08), Vector3(0.38, 0.3, 0.09), Palette.STEEL)
+			k.part(0).cone(0.085, 0.07, 0.05, Vector3(0.03, 0.43, 0), Palette.GOLD, 8)
+			k.ball(0.022, Vector3(0.1, 0.44, 0), Palette.FOAM, Vector3.ONE, 5)
+		"bones":
+			k.cone(0.012, 0.012, 0.13, Vector3(0.2, 0.33, 0.07), Palette.CHALK, 5, Vector3(0.3, 0, 0))
+			k.ball(0.02, Vector3(0.2, 0.395, 0.09), Palette.CHALK, Vector3.ONE, 5)
+			k.ball(0.02, Vector3(0.2, 0.265, 0.05), Palette.CHALK, Vector3.ONE, 5)
+			k.part(0).cone(0.07, 0.08, 0.14, Vector3(-0.1, 0.24, 0), Palette.WOOD, 7)
+			for z: float in [-0.03, 0.03]:
+				k.cone(0.012, 0.012, 0.12, Vector3(-0.1, 0.34, z), Palette.CHALK, 5, Vector3(z * 6.0, 0, 0))
+
+
+static func _wheelbarrow(k: MeshKit) -> void:
+	k.part(0).box(Vector3(0.34, 0.12, 0.24), Vector3(0.12, 0.2, 0), Palette.WOOD)
+	k.box(Vector3(0.38, 0.03, 0.28), Vector3(0.12, 0.27, 0), Palette.WOOD_DARK)
+	k.cone(0.09, 0.09, 0.05, Vector3(0.34, 0.09, 0), Palette.WOOD_DARK, 10, Vector3(PI / 2, 0, 0))
+	for z: float in [0.1, -0.1]:
+		k.box(Vector3(0.36, 0.025, 0.025), Vector3(-0.15, 0.23, z), Palette.WOOD_DARK, Vector3(0, 0, -0.15))
+	k.ball(0.085, Vector3(0.14, 0.4, 0), ROT, Vector3(0.95, 1.08, 0.95), 8)  # the lucky one, riding
+	k.cone(0.09, 0.07, 0.12, Vector3(0.12, 0.3, 0), Color("a8644e"), 7)
+	for z: float in [0.035, -0.035]:
+		k.ball(0.022, Vector3(0.21, 0.42, z), Palette.PAPER, Vector3.ONE, 6)
+		k.ball(0.008, Vector3(0.23, 0.42, z), Palette.INK, Vector3.ONE, 4)
+	k.from(Vector3(-0.36, 0, 0))
+	_zombie(k, Color("93a8cc"))
+	k.from(Vector3.ZERO)
+
+
+static func _big_zombie(k: MeshKit, s: float, cloth: Color) -> void:
+	for side: float in [1.0, -1.0]:
+		k.part(1 if side > 0 else 2, 0.2 * s).box(Vector3(0.12, 0.2, 0.11) * s, Vector3(0, 0.1, 0.09 * side) * s, cloth.darkened(0.4))
+	k.part(0).ball(0.22 * s, Vector3(0, 0.4, 0) * s, cloth, Vector3(0.95, 1.1, 1.1), 10)
+	k.ball(0.13 * s, Vector3(0.1, 0.7, 0) * s, ROT, Vector3(0.95, 1.08, 0.98), 9)
+	k.ball(0.04 * s, Vector3(0.21, 0.73, 0.05) * s, Palette.PAPER, Vector3.ONE, 7)
+	k.ball(0.028 * s, Vector3(0.215, 0.72, -0.05) * s, Palette.PAPER, Vector3.ONE, 7)
+	for z: float in [0.05, -0.05]:
+		k.ball(0.013 * s, Vector3(0.245, 0.727, z) * s, Palette.INK, Vector3.ONE, 5)
+	k.box(Vector3(0.02, 0.022, 0.1) * s, Vector3(0.22, 0.64, 0) * s, Palette.INK)
+	k.part(4, 0.5 * s).cone(0.05 * s, 0.065 * s, 0.3 * s, Vector3(0.05, 0.38, -0.25) * s, cloth, 7)
+	k.ball(0.06 * s, Vector3(0.06, 0.23, -0.25) * s, ROT, Vector3.ONE, 7)
+	k.part(3, 0.5 * s).cone(0.05 * s, 0.065 * s, 0.3 * s, Vector3(0.05, 0.38, 0.25) * s, cloth, 7)
+	k.ball(0.06 * s, Vector3(0.06, 0.23, 0.25) * s, ROT, Vector3.ONE, 7)
+
+
+static func _gravedigger(k: MeshKit) -> void:
+	var s := 1.5
+	_big_zombie(k, s, Color("b08a68"))
+	k.box(Vector3(0.72, 0.035, 0.035) * s, Vector3(0.28, 0.25, 0.25) * s, Palette.WOOD_DARK)
+	k.box(Vector3(0.2, 0.025, 0.17) * s, Vector3(0.7, 0.25, 0.25) * s, Palette.STEEL)
+	k.part(0).cone(0.24 * s, 0.24 * s, 0.025 * s, Vector3(0.08, 0.8, 0) * s, Color("7a6a92"), 11)
+	k.cone(0.13 * s, 0.11 * s, 0.16 * s, Vector3(0.07, 0.88, 0) * s, Color("7a6a92"), 9)
+	k.cone(0.133 * s, 0.13 * s, 0.03 * s, Vector3(0.07, 0.83, 0) * s, Palette.PLAYERS[0], 9)
+
+
+static func _bell_ringer(k: MeshKit) -> void:
+	var s := 2.0
+	_big_zombie(k, s, Color("9a88c8"))
+	k.cone(0.045 * s, 0.12 * s, 0.05 * s, Vector3(0.12, 0.05, 0.25) * s, Palette.GOLD, 10)
+	k.cone(0.13 * s, 0.06 * s, 0.17 * s, Vector3(0.12, 0.13, 0.25) * s, Palette.GOLD, 11)
+	k.ball(0.03 * s, Vector3(0.12, 0.035, 0.25) * s, Palette.WOOD_DARK, Vector3.ONE, 6)
+	k.part(0).cone(0.26 * s, 0.19 * s, 0.34 * s, Vector3(-0.05, 0.36, 0) * s, Color("7565a8"), 9)
+	k.cone(0.15 * s, 0.0, 0.34 * s, Vector3(0.05, 0.9, 0) * s, Color("7565a8"), 9, Vector3(0, 0, 0.25))
+	k.ball(0.04 * s, Vector3(-0.01, 1.07, 0) * s, Palette.GOLD, Vector3.ONE, 7)
+	k.cone(0.05 * s, 0.05 * s, 0.02 * s, Vector3(0.18, 0.48, 0) * s, Palette.GOLD, 9, Vector3(0, 0, PI / 2))
+
+
+## As long as the lawn is wide. A round door on both sides, a chimney, and what is left of his flowers.
+static func _giant_hill(k: MeshKit) -> void:
+	var green := Color("86a95a")
+	k.ball(1.0, Vector3(0, -0.05, 0), green, Vector3(0.72, 1.45, 2.35), 20)
+	k.ball(0.7, Vector3(0, -0.05, -1.75), green.darkened(0.05), Vector3(0.85, 1.05, 1.2), 14)
+	k.ball(0.7, Vector3(0, -0.05, 1.75), green.lightened(0.05), Vector3(0.85, 1.05, 1.2), 14)
+	for side: float in [1.0, -1.0]:
+		k.cone(0.5, 0.5, 0.16, Vector3(0.6 * side, 0.46, 0), Palette.STONE, 16, Vector3(0, 0, PI / 2))
+		k.cone(0.41, 0.41, 0.2, Vector3(0.61 * side, 0.45, 0), Palette.WOOD, 16, Vector3(0, 0, PI / 2))
+		for z: float in [-0.2, 0.0, 0.2]:
+			k.box(Vector3(0.02, 0.7, 0.02), Vector3(0.715 * side, 0.45, z), Palette.WOOD_DARK)
+		k.ball(0.05, Vector3(0.73 * side, 0.45, 0.28 * side), Palette.GOLD, Vector3.ONE, 7)
+		for z: float in [-0.95, 0.95]:  # round windows, all lit up
+			k.cone(0.19, 0.19, 0.1, Vector3(0.6 * side, 0.62, z), Palette.STONE_DARK, 12, Vector3(0, 0, PI / 2))
+			k.cone(0.14, 0.14, 0.12, Vector3(0.61 * side, 0.62, z), Palette.GOLD, 12, Vector3(0, 0, PI / 2))
+			k.box(Vector3(0.02, 0.27, 0.025), Vector3(0.68 * side, 0.62, z), Palette.WOOD_DARK)
+	k.cone(0.13, 0.1, 0.42, Vector3(-0.1, 1.42, -0.6), Palette.STONE_DARK, 8)
+	k.cone(0.13, 0.13, 0.06, Vector3(-0.1, 1.63, -0.6), Palette.STONE, 8)
+	for i in 16:
+		var z := -2.0 + i * 0.27
+		var side := 1.0 if i % 2 else -1.0
+		var x := side * (0.45 + 0.14 * sin(i * 2.1))
+		var high := 1.35 * sqrt(maxf(0.0, 1.0 - (x / 0.72) ** 2 - (z / 2.35) ** 2))
+		var bloom: Color = [Palette.PLAYERS[4], Palette.GOLD, Color.WHITE, Palette.PLAYERS[0]][i % 4]
+		k.cone(0.012, 0.012, 0.14, Vector3(x, high + 0.03, z), Palette.LEAF, 4)
+		k.ball(0.05, Vector3(x, high + 0.11, z), bloom, Vector3(1, 0.6, 1), 6)
+
+
+static func _beehive(k: MeshKit) -> void:
+	for x: float in [-0.13, 0.13]:
+		for z: float in [-0.13, 0.13]:
+			k.cone(0.02, 0.02, 0.18, Vector3(x, 0.09, z), Palette.WOOD_DARK, 5)
+	k.box(Vector3(0.36, 0.04, 0.36), Vector3(0, 0.19, 0), Palette.WOOD)
+	for i in 5:
+		var wide: float = [0.17, 0.19, 0.18, 0.14, 0.08][i]
+		k.ball(wide, Vector3(0, 0.27 + i * 0.075, 0), Palette.THATCH if i % 2 else Palette.THATCH.lightened(0.18), Vector3(1, 0.45, 1), 10)
+	k.ball(0.04, Vector3(0.17, 0.31, 0), Palette.INK, Vector3(0.5, 1, 1), 7)
+	for i in 5:
+		var a := i * TAU / 5
+		var at := Vector3(cos(a) * 0.3, 0.4 + 0.08 * sin(i * 2.3), sin(a) * 0.3)
+		k.ball(0.022, at, Palette.GOLD, Vector3(1.4, 1, 1), 5)
+		k.box(Vector3(0.012, 0.03, 0.045), at, Palette.INK)
+		k.box(Vector3(0.02, 0.006, 0.08), at + Vector3(0, 0.024, 0), Color.WHITE)
+
+
+static func _scarecrow(k: MeshKit) -> void:
+	k.cone(0.03, 0.03, 0.6, Vector3(0, 0.3, 0), Palette.WOOD_DARK, 6)
+	k.box(Vector3(0.04, 0.04, 0.72), Vector3(0, 0.46, 0), Palette.WOOD_DARK)
+	k.cone(0.16, 0.1, 0.3, Vector3(0, 0.39, 0), Palette.PLAYERS[0].lightened(0.1), 8)
+	k.box(Vector3(0.03, 0.09, 0.09), Vector3(0.12, 0.36, 0.03), Palette.GOLD, Vector3(0.3, 0, 0.2))
+	for z: float in [0.27, -0.27]:
+		k.cone(0.06, 0.05, 0.22, Vector3(0, 0.46, z * 0.85), Palette.PLAYERS[0].lightened(0.1), 7, Vector3(PI / 2, 0, 0))
+		for i in 3:
+			k.box(Vector3(0.012, 0.012, 0.12), Vector3((i - 1) * 0.025, 0.45, signf(z) * 0.38), Palette.THATCH, Vector3((i - 1) * 0.3, 0, 0))
+	k.ball(0.12, Vector3(0, 0.66, 0), Palette.SAND, Vector3.ONE, 9)
+	for z: float in [0.04, -0.04]:
+		k.ball(0.02, Vector3(0.105, 0.68, z), Palette.INK, Vector3.ONE, 5)
+	k.box(Vector3(0.012, 0.015, 0.09), Vector3(0.112, 0.62, 0), Palette.INK)
+	k.cone(0.21, 0.19, 0.025, Vector3(0, 0.745, 0), Palette.THATCH, 10)
+	k.cone(0.12, 0.05, 0.14, Vector3(0, 0.82, 0), Palette.THATCH, 8)
+
+
+static func _sprinkler(k: MeshKit) -> void:
+	k.cone(0.3, 0.3, 0.012, Vector3(0, 0.008, 0), DIRT, 12)
+	k.cone(0.14, 0.12, 0.22, Vector3(0, 0.12, 0), Palette.WOOD, 9)
+	for y: float in [0.06, 0.18]:
+		k.cone(0.143, 0.14, 0.022, Vector3(0, y, 0), Palette.STEEL, 9)
+	k.cone(0.025, 0.02, 0.2, Vector3(0, 0.32, 0), Palette.STEEL, 6)
+	k.box(Vector3(0.24, 0.025, 0.025), Vector3(0, 0.42, 0), Palette.STEEL)
+	for i in 12:
+		var a := i * TAU / 6
+		var out := 0.14 + (i / 6) * 0.13
+		k.ball(0.018, Vector3(cos(a + i / 6 * 0.4) * out, 0.47 - (i / 6) * 0.1, sin(a + i / 6 * 0.4) * out), Color("9fdcec"), Vector3.ONE, 5)
+
+
+static func _compost(k: MeshKit) -> void:
+	for side: float in [1.0, -1.0]:
+		for y: float in [0.05, 0.14, 0.23]:
+			k.box(Vector3(0.52, 0.055, 0.025), Vector3(0, y, 0.24 * side), Palette.WOOD)
+			k.box(Vector3(0.025, 0.055, 0.52), Vector3(0.24 * side, y, 0), Palette.WOOD.lightened(0.08))
+	k.ball(0.25, Vector3(0, 0.2, 0), DIRT, Vector3(1, 0.7, 1), 9)
+	for i in 6:
+		var a := i * 2.4
+		k.ball(0.05, Vector3(cos(a) * 0.13, 0.33 - (i % 3) * 0.02, sin(a) * 0.13), [Palette.LEAF_LIGHT, Palette.EMBER, Palette.PLAYERS[0], Palette.GOLD][i % 4], Vector3(1, 0.7, 1), 6)
+	k.cone(0.01, 0.01, 0.14, Vector3(0.02, 0.44, 0), Palette.LEAF, 4)
+	k.ball(0.05, Vector3(0.05, 0.5, 0), Palette.LEAF_LIGHT, Vector3(1.3, 0.4, 0.8), 6)
+
+
+static func _garden_gate(k: MeshKit) -> void:
+	for z: float in [0.42, -0.42]:
+		k.box(Vector3(0.1, 0.52, 0.1), Vector3(0, 0.26, z), Palette.WOOD_DARK)
+		k.ball(0.06, Vector3(0, 0.55, z), Palette.GOLD, Vector3.ONE, 7)
+	for i in 6:
+		var z := -0.31 + i * 0.124
+		k.box(Vector3(0.035, 0.4, 0.085), Vector3(0, 0.24, z), Palette.PAPER)
+		k.roof(Vector3(0.085, 0.06, 0.035), Vector3(0, 0.47, z), Palette.PAPER, Vector3(0, PI / 2, 0))
+	for y: float in [0.13, 0.33]:
+		k.box(Vector3(0.055, 0.045, 0.76), Vector3(-0.02, y, 0), Palette.PAPER.darkened(0.1))
+	for i in 3:  # the spring
+		k.cone(0.05, 0.05, 0.02, Vector3(-0.07 - i * 0.045, 0.23, 0), Palette.STEEL, 8, Vector3(0, 0, PI / 2))
+
+
+static func _gravestone(k: MeshKit) -> void:
+	var stone := Palette.STONE_DARK.lightened(0.05)
+	k.box(Vector3(0.09, 0.34, 0.26), Vector3(0, 0.16, 0), stone, Vector3(0.1, 0, 0.12))
+	k.cone(0.13, 0.13, 0.09, Vector3(-0.04, 0.33, -0.034), stone, 12, Vector3(0.1, 0, PI / 2 + 0.12))
+	k.box(Vector3(0.02, 0.025, 0.14), Vector3(0.03, 0.27, -0.02), stone.darkened(0.3), Vector3(0.1, 0, 0.12))
+	k.box(Vector3(0.02, 0.025, 0.1), Vector3(0.036, 0.21, -0.02), stone.darkened(0.3), Vector3(0.1, 0, 0.12))
+	k.box(Vector3(0.36, 0.05, 0.28), Vector3(0.2, 0.02, 0), DIRT)
+	k.ball(0.06, Vector3(-0.02, 0.05, 0.14), Palette.LEAF, Vector3(1.2, 0.7, 1), 6)
+
+
+static func _stump(k: MeshKit) -> void:
+	k.cone(0.2, 0.15, 0.24, Vector3(0, 0.12, 0), Palette.WOOD, 9)
+	k.cone(0.14, 0.14, 0.02, Vector3(0, 0.245, 0), Palette.SAND, 9)
+	k.cone(0.07, 0.07, 0.025, Vector3(0, 0.247, 0), Palette.THATCH, 8)
+	for i in 4:
+		var a := i * TAU / 4 + 0.4
+		k.cone(0.05, 0.02, 0.2, Vector3(cos(a) * 0.2, 0.03, sin(a) * 0.2), Palette.WOOD_DARK, 5, Vector3(0, -a, -PI / 2 + 0.3))
+	k.ball(0.05, Vector3(0.16, 0.18, 0.08), Palette.PLAYERS[0], Vector3(1, 0.5, 1), 7)
+
+
+static func _broken_fence(k: MeshKit) -> void:
+	for i in 4:
+		var z := -0.36 + i * 0.24
+		k.box(Vector3(0.035, [0.4, 0.2, 0.36, 0.28][i], 0.05), Vector3(0, [0.2, 0.1, 0.18, 0.14][i], z), Palette.INK.lightened(0.1), Vector3([0.0, 0.3, -0.12, 0.25][i], 0, 0))
+	k.box(Vector3(0.03, 0.03, 0.5), Vector3(0, 0.27, 0.16), Palette.INK.lightened(0.1), Vector3(0.22, 0, 0))
+	k.box(Vector3(0.03, 0.03, 0.36), Vector3(0.08, 0.02, -0.2), Palette.INK.lightened(0.1), Vector3(0, 0.6, 0))
+
+
+static func _old_urn(k: MeshKit) -> void:
+	k.box(Vector3(0.24, 0.1, 0.24), Vector3(0, 0.05, 0), Palette.STONE_DARK)
+	k.cone(0.06, 0.15, 0.2, Vector3(0, 0.2, 0), Palette.STONE, 9)
+	k.cone(0.16, 0.13, 0.07, Vector3(0, 0.33, 0), Palette.STONE, 9)
+	k.ball(0.11, Vector3(0, 0.37, 0), Palette.LEAF, Vector3(1.1, 0.6, 1.1), 7)
+	k.box(Vector3(0.02, 0.2, 0.02), Vector3(0.12, 0.27, 0.05), Palette.LEAF)
+
+
+static func _bare_tree(k: MeshKit) -> void:
+	var bark := Palette.WOOD_DARK.darkened(0.1)
+	k.cone(0.085, 0.05, 0.62, Vector3(0, 0.3, 0), bark, 6, Vector3(0, 0, 0.08))
+	for b: Array in [[0.5, 0.8, 0.44], [0.62, -0.75, 0.4], [0.74, 0.4, 0.34], [0.8, -0.3, 0.32]]:
+		var tip: float = b[1]
+		k.cone(0.03, 0.01, b[2], Vector3(-0.04 - sin(tip) * b[2] / 2, b[0] + cos(tip) * b[2] / 2 - 0.05, tip * 0.05), bark, 5, Vector3(0, 0, tip))
+		k.cone(0.014, 0.004, 0.18, Vector3(-0.04 - sin(tip) * b[2] * 0.7, b[0] + cos(tip) * b[2] * 0.7, 0.06), bark, 4, Vector3(0.8, 0, tip * 0.4))
+
+
+static func _old_lantern(k: MeshKit) -> void:
+	k.cone(0.03, 0.025, 0.6, Vector3(0, 0.3, 0), Palette.INK, 6)
+	k.cone(0.07, 0.05, 0.05, Vector3(0, 0.025, 0), Palette.INK, 7)
+	k.box(Vector3(0.12, 0.15, 0.12), Vector3(0, 0.67, 0), Palette.GOLD.lightened(0.25))
+	for x: float in [-0.06, 0.06]:
+		for z: float in [-0.06, 0.06]:
+			k.box(Vector3(0.018, 0.16, 0.018), Vector3(x, 0.67, z), Palette.INK)
+	k.cone(0.12, 0.0, 0.09, Vector3(0, 0.79, 0), Palette.INK, 4, Vector3(0, PI / 4, 0))
+
+
+## Somebody very big came this way.
+static func _footprint(k: MeshKit) -> void:
+	k.cone(0.2, 0.2, 0.012, Vector3(0, 0.007, 0), DIRT, 12, Vector3.ZERO)
+	k.cone(0.15, 0.15, 0.012, Vector3(-0.2, 0.0065, 0), DIRT, 10)
+	for i in 4:
+		k.cone(0.05, 0.05, 0.012, Vector3(0.23 - absf(i - 1.2) * 0.03, 0.007, -0.14 + i * 0.095), DIRT, 7)
+

@@ -242,9 +242,48 @@ func show_events(list: Array) -> void:
 				var ship := int(e.id)
 				get_tree().create_timer(maxf(0.05, float(e.wait) - 1.5)).timeout.connect(func() -> void:
 					var deck := units.where(ship)
+					if deck == Vector3.INF:  # from over the hill
+						var way := Vector3(spot.x - island.size / 2.0, 0, spot.z - island.size / 2.0).normalized()
+						deck = spot - way * (island.size * 0.9) + Vector3(0, 1.0, 0)
 					if deck != Vector3.INF:
 						effects.shot("great_boulder", deck + Vector3(0, 0.9, 0), func() -> Vector3: return spot, 1.5)
 						get_tree().create_timer(1.5).timeout.connect(func() -> void: rig.shake(0.14)))
+			"grave":
+				var hole := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
+				for i in int(float(e.wait) / 0.18):
+					get_tree().create_timer(i * 0.18).timeout.connect(func() -> void:
+						effects.puff(hole + Vector3(randf_range(-0.25, 0.25), 0.08, randf_range(-0.2, 0.2)), Models.DIRT, 2, 0.07))
+			"risen", "digs":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.1, e.y), Models.DIRT, 12, 0.14)
+			"held":
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y), e.y), "Shut!")
+			"roll":
+				var start := Vector3(e.x - float(e.side) * 0.6, terrain.ground(e.x, e.y) + 0.3, e.y)
+				var stop := Vector3(1.0 if float(e.side) < 0 else island.size - 1.0, 0.3 + terrain.ground(e.x, e.y), e.y)
+				for i in 3:
+					effects.shot("great_boulder", start + Vector3(0, 0.2, (i - 1) * 0.18), func() -> Vector3: return stop, 0.9 + i * 0.12)
+				rig.shake(0.3)
+			"spring":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.PAPER, 12, 0.14)
+				effects.words(terrain.tile_top(int(e.tile)), "Boing!")
+			"crash":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.2, e.y), Palette.WOOD, 14, 0.15)
+				rig.shake(0.08)
+			"bell":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.9, e.y), Palette.GOLD, 12, 0.16)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 0.8, e.y), "Bong!")
+			"stomp":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.05, e.y), Palette.CHALK, 24, 0.28)
+				rig.shake(0.24)
+			"giant":
+				effects.puff(Vector3(e.x, 0.1, e.y), Palette.FOAM, 24, 0.3)
+				rig.shake(0.25)
+			"giant_calm":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.2, e.y), Palette.CHALK, 24, 0.3)
+				rig.shake(0.3)
+			"giant_helps":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.4, e.y), Palette.LEAF_LIGHT, 26, 0.3)
+				rig.shake(0.3)
 			"ambush":
 				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.INK, 22, 0.26)
 				rig.shake(0.12)
@@ -447,7 +486,11 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 		var node := make_building(kind, arms, _dye_of(t))
 		node.position = terrain.tile_top(t)
 		# Turn each one a little differently, by quarter turns, so rows of houses look lived in.
-		if arms <= 0 and not kind in Models.FLAGS:  # a hall always shows its gate
+		if GameData.all().buildings[kind].family == "garden":  # garden things look down their row
+			node.rotation.y = 0.0 if t % island.size > island.size / 2 else PI
+		elif kind == "giant_hill":
+			node.rotation.y = 0.0
+		elif arms <= 0 and not kind in Models.FLAGS:  # a hall always shows its gate
 			node.rotation.y = (t * 7 % 4) * PI / 2.0 + (t * 13 % 7 - 3) * 0.04
 		if kind == "landed_ship" or kind.begins_with("ship_frame"):  # half on the sand, half in the water, her stern to the sea
 			for l: Array in island.landings:
