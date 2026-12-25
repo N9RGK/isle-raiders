@@ -36,7 +36,8 @@ func _init(p_island: CoreIsland) -> void:
 			_near[t * 4096 + list[i]] = true
 
 
-## Two flat tiles of the same height that touch at a corner, where one way round is open ground and the other is a cliff or water.
+## Two flat tiles of the same height that touch at a corner, where one way round is open ground and the other is a cliff or water. Or a strip
+## of beach with a hill on one side of the corner and the sea on the other: the sand runs on round the foot of the hill (Dan, 2026-12-25).
 func _add_cliff_corner(t: int, dir: int, turn: int, list: PackedInt32Array) -> void:
 	var a := island.step_tile(t, dir)
 	var b := island.step_tile(t, turn)
@@ -45,7 +46,8 @@ func _add_cliff_corner(t: int, dir: int, turn: int, list: PackedInt32Array) -> v
 	var to := island.step_tile(a, turn)
 	if to < 0 or island.level[to] != island.level[t] or island.ramp[to] >= 0:
 		return
-	if (island.can_step(t, dir) and island.can_step(a, turn)) or (island.can_step(t, turn) and island.can_step(b, dir)):
+	var foot := island.level[t] == 1 and ((island.level[a] == 0 and island.level[b] > 1) or (island.level[b] == 0 and island.level[a] > 1))
+	if foot or (island.can_step(t, dir) and island.can_step(a, turn)) or (island.can_step(t, turn) and island.can_step(b, dir)):
 		list.append_array([to, 14, a, b])
 		_cliffs[t * 4096 + to] = true
 

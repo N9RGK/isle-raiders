@@ -12,6 +12,8 @@ var _retry := 0.0  # seconds until we look for the relay again
 var _not_now := {}  # campaigns we said no to
 var _maps := MapShelf.new()
 var _box: CallBox  # the alliance's horn calls, over the home island and the map maker
+var _back_to := ""  # the room we fell out of in the middle of a battle
+var _back_tries := 0
 var _battle: GameSession  # host: a battle that runs here while I am at home
 var _jumping := false  # we are on our way into a friend's battle
 
@@ -79,6 +81,7 @@ func _join(net: Meetpoint, code: String) -> void:
 		add_child(net)
 	net.welcomed.connect(func(you: int, host: int, room: String) -> void:
 		_joining = null
+		_back_to = ""
 		if net.room_info.get("party") == true:
 			_load_campaign()
 			_new_party()
@@ -110,6 +113,10 @@ func _join_failed(why: String) -> void:
 	_joining.queue_free()
 	_joining = null
 	_jumping = false
+	if _back_to != "" and _screen is HomeScreen:
+		_retry = 6.0
+		_try_back()
+		return
 	if _screen is HomeScreen:
 		_screen.hud.toast(why, 4.0)
 		_retry = 3.0
@@ -183,6 +190,7 @@ func _place_box() -> void:
 ## The connection is gone, or the host asked us to leave. Your island is yours: carry on there, and look for friends again.
 func _party_ended(why: String) -> void:
 	var was_hosting := _party.hosting
+	var back := _party.code if _party.dropped and _party._in and not was_hosting else ""
 	_party.queue_free()
 	_party = null
 	_drop_battle()
@@ -192,7 +200,20 @@ func _party_ended(why: String) -> void:
 	elif _screen is EditorScreen:
 		_screen.hud.together = false
 	elif _screen is MatchScreen and _screen.session.party and not was_hosting and not _screen.reported():
-		_show_home(why + " That trip doesn't count.")
+		_show_home(why + (" Going back in..." if back != "" else " That trip doesn't count."))
+	if back != "":  # a hiccup: straight back to the friends, where your squads are waiting
+		_back_to = back
+		_back_tries = 6
+		_try_back()
+
+
+func _try_back() -> void:
+	get_tree().create_timer(1.5).timeout.connect(func() -> void:
+		if _back_to != "" and _back_tries > 0 and _screen is HomeScreen and _joining == null and (_party == null or _party.members.size() < 2):
+			_back_tries -= 1
+			_go_to(_back_to, true)
+		else:
+			_back_to = "")
 
 
 ## On the family network every campaign is open to friends from the start. Nobody has to plan it.

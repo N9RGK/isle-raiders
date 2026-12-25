@@ -79,6 +79,8 @@ func _init() -> void:
 	_test_nobody_falls_unsaid()
 	_test_crew_arrives()
 	_test_siege_ship()
+	_test_hiccups()
+	_test_villages_and_cliffs()
 	_test_nets_and_eggs()
 	_test_mother()
 	_test_corner_steps()
@@ -229,7 +231,9 @@ func _test_leaving() -> void:
 	sim.remove_player(1)
 	ok(sim.apply(0, {"c": "move", "squad": theirs[0].id, "tile": theirs[0].tile}) == "", "anyone can lead a squad left behind")
 	sim.add_player(2, "Cat")
-	ok(sim.squads_of(2).size() == 2 and theirs[0].owner == 2, "a newcomer takes over the squads left behind")
+	ok(sim.squads_of(2).size() == 2 and theirs[0].owner == -1, "a newcomer brings their own; the squads left behind wait")
+	sim.add_player(7, "Ben")
+	ok(sim.squads_of(7) == theirs and sim.squads.size() == 6, "and are Ben's again when he comes back, under any number")
 	sim.dispose()
 
 
@@ -713,7 +717,14 @@ func _test_cards_and_levels() -> void:
 	var total := 0
 	for c: String in sim.training:
 		total += int(sim.training[c])
-	ok(total == 2 and sim.players[0].offer.size() == 3, "a card left lying is taken for you")
+	ok(total == 1 and sim.players[0].offer.size() == 3 and sim.players[0].hands.size() == 1, "two upgrades wait for you, and nobody picks for you")
+	var line_up: Array = sim.players[0].hands[0].duplicate()
+	var missed := str(sim.players[0].offer[0])
+	ok(sim.apply(0, {"c": "card", "card": missed}) == "" and sim.players[0].offer.size() > 0 and sim.players[0].offer.all(func(c: String) -> bool: return c in line_up) and sim.players[0].hands.is_empty(), "after the first comes the second")
+	sim._start_wave()
+	sim._end_wave()
+	sim.apply(0, {"c": "card", "card": str(sim.players[0].offer[0])})
+	ok(sim.players[0].offer.size() == 3, "and then the newest")
 	sim.training.clear()
 	s.level = 1
 	s.deeds = 0
@@ -1217,7 +1228,7 @@ func _test_squad_caps() -> void:
 		var data: Dictionary = GameData.all().duplicate(true)
 		data.rules.island_size = size
 		for n: int in expected:
-			var sim := CoreSim.new(data, 40 + n)
+			var sim := CoreSim.new(data, 40 + n, {"coming": n})
 			for p in n:
 				sim.add_player(p, "P%d" % p)
 			var cap: int = expected[n] + (1 if size >= 17 else 0)
@@ -2396,6 +2407,98 @@ func _test_rescue() -> void:
 	lost.dispose()
 
 
+## The bug-fix build of 2026-12-25.
+func _test_hiccups() -> void:
+	var sim := CoreSim.new(GameData.all(), 5, {"coming": 5})
+	sim.add_player(0, "Ann")
+	var first := sim.squads.map(func(s: CoreSquad) -> int: return s.id)
+	for p in range(1, 5):
+		sim.add_player(p, "P%d" % p)
+	ok(sim.squads.filter(func(s: CoreSquad) -> bool: return s.owner == 0).map(func(s: CoreSquad) -> int: return s.id) == first, "friends arriving never cost anyone a squad")
+	for u in sim.units:
+		sim._hurt(u, 9999.0)
+		sim._hurt_crowd(u, 9999.0)
+	for i in 200:
+		sim.step()
+	ok(sim.squads.all(func(s: CoreSquad) -> bool: return s.members.size() == sim.squad_size(s)), "nobody dies before the first wave")
+	var many := sim.units.size()
+	var mine := sim.squads_of(3)
+	for n in 5:  # on and off, on and off
+		sim.remove_player(3 if n == 0 else 9 + n)
+		sim.add_player(10 + n, "P3")
+	ok(sim.squads_of(14) == mine and sim.units.size() == many, "dropping out and coming back changes nothing")
+	sim.dispose()
+	var view := UnitsView.new()
+	view.terrain = Terrain.new()
+	view.terrain.island = CoreIsland.generate(17, 5)
+	var alive := {"id": 7, "kind": 0, "squad": 0, "x": 8.5, "y": 8.5, "hp": 1.0, "flags": 0, "facing": 0.0}
+	view.apply([alive])
+	view.fall(7)
+	ok(view.looks.has(7) and view.dying.is_empty(), "whoever is in the latest news does not fall over")
+	view.apply([])
+	view.fall(7)
+	ok(view.dying.size() == 1, "whoever is gone from it does")
+	view.terrain.free()
+	view.free()
+	# Home islands are bigger than the still copy of the rules was made for.
+	var c := _campaign()
+	var m := MatchScreen.new()
+	m.world.island = c.island()
+	m._meta = {"buildings": []}
+	m._sync_rules()
+	var spots := range(m.world.island.level.size()).filter(func(t: int) -> bool: return m._rules.why_not_build(t, "tower") == "")
+	ok(spots.any(func(t: int) -> bool: return t > 400) or spots.size() > 0 and int(spots.max()) > 17 * 17, "you can build at the far end of a home island: %d" % int(spots.max()))
+	for n: Node in [m.world, m.hud, m.sfx, m.session]:
+		n.free()
+	m.free()
+
+
+func _test_villages_and_cliffs() -> void:
+	var names := {}
+	var folk := {}
+	var joins := 0
+	var steep := 0
+	for n in 60:
+		var c := _campaign(n * 13 + 5)
+		c.home.trips = 4
+		c.home.dry = -99
+		c.home.units.spear = 1
+		var setup := c.trip_setup("normal")
+		if setup.trip.kind != "trip":
+			continue
+		if setup.trip.island == "village":
+			names[setup.trip.title] = true
+			folk[setup.villagers] = true
+			ok(not "%" in str(setup.trip.story), "the story names them")
+		elif setup.trip.get("joins", false):
+			joins += 1
+			var had: int = c.home.squads.size()
+			c.finish(setup.trip, {"won": true})
+			ok(c.home.squads.size() == had + 1 or had >= int(c.book.most_squads), "someone from there joins you")
+		if setup.get("cliffs", false):
+			var isle := CoreIsland.generate(17, int(setup.seed), true, true)
+			ok(isle.landings.size() >= 7, "still room to land")
+			for t in isle.level.size():
+				if isle.level[t] >= 2 and isle._lowest_neighbour(t) == 0:
+					steep += 1
+					break
+	ok(names.size() > 4 and folk.size() > 1, "villages have names and different people: %s %s" % [names.keys(), folk.keys()])
+	ok(joins > 2 and steep > 5, "other places send someone now and then (%d), and some hills drop into the sea (%d)" % [joins, steep])
+	# A strip of beach: sea at one side of the corner, a hill on the other.
+	var strip := CoreIsland.new()
+	strip.size = 6
+	strip.level.resize(36)
+	strip.ramp.resize(36)
+	strip.ramp.fill(-1)
+	for t: int in [13, 14, 21, 22]:
+		strip.level[t] = 1
+	strip.level[15] = 2
+	var nav := CoreNav.new(strip)
+	ok(nav.is_near(14, 21) and nav.is_near(21, 14) and not nav.is_near(14, 15), "along the beach past the corner of a hill, both ways, and never up a cliff")
+	strip.level[15] = 0
+	ok(not CoreNav.new(strip).is_near(14, 21), "but not across open water")
+
+
 func _test_ship() -> void:
 	var c := _campaign()
 	ok(c.boat_size() == 2 and c.perks().ship.is_empty(), "a rowboat at first")
@@ -2426,7 +2529,18 @@ func _test_ship() -> void:
 	ok(sim.houses_lost == 0 and not sim.buildings.has(spot), "losing her loses no house")
 	sim.add_player(2, "Cat", -1, c.perks())
 	sim._start_wave()
-	ok(sim.players[2].ship == "landed" and sim.squads_of(2).size() >= 2, "whoever did not choose lands anyway")
+	for i in 400:
+		sim.step()
+	ok(sim.players[2].ship == "sailing" and sim.squads_of(2).is_empty(), "whoever has not chosen sails on through the fight")
+	var beach: int = sim.island.landings.filter(func(l: Array) -> bool: return sim.why_not_build(l[0], "landed_ship") == "")[0][0]
+	ok(sim.apply(2, {"c": "land", "tile": beach}) == "" and sim.buildings[beach].kind == "landed_ship" and not sim.squads_of(2).is_empty(), "and lands in the middle of it, where she is told")
+	ok(not sim.nav.blocked.has(beach), "troops walk past a ship on the beach")
+	sim.players[0].ship = "sailing"
+	for l: Array in sim.island.landings:
+		if not sim.buildings.has(l[0]):
+			sim._add_building("wall", l[0])
+	sim._start_wave()
+	ok(sim.players[0].ship == "landed", "only with no beach left do the squads come ashore without her")
 	sim.dispose()
 	var home := c.attack_setup()
 	sim = CoreSim.new(GameData.all(), 5, home)

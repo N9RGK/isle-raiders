@@ -32,6 +32,7 @@ var _selected := -1
 var _smoke_wait := 0.0
 var _hall_color := -1
 var _ship_colors := {}  # tile -> whose ship lies there
+var _ghost: Node3D  # the outline of my ship, while I choose a beach
 var _sailing := {}  # player -> their ship, going round until they say where to land
 var _flame_wait := 0.0
 var _env: Environment
@@ -132,6 +133,7 @@ func show_island(p_island: CoreIsland, my_id: int) -> void:
 	for s: Dictionary in _sailing.values():
 		s.node.queue_free()
 	_sailing.clear()
+	show_ghost(-1, Vector2.INF, 0)
 	units.clear()
 	effects.clear()
 	_selected = -1
@@ -639,12 +641,14 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 			node.rotation.y = 0.0
 		elif arms <= 0 and not kind in Models.FLAGS:  # a hall always shows its gate
 			node.rotation.y = (t * 7 % 4) * PI / 2.0 + (t * 13 % 7 - 3) * 0.04
-		if kind == "landed_ship" or kind.begins_with("ship_frame"):  # half on the sand, half in the water, her stern to the sea
+		if kind == "landed_ship":
+			_lay_ship(node, t, 0.0)
+		elif kind.begins_with("ship_frame"):  # half on the sand, half in the water, her stern to the sea
 			for l: Array in island.landings:
 				if l[0] == t:
 					var out := Vector3(CoreIsland.DX[l[1]], 0, CoreIsland.DY[l[1]])
 					node.rotation.y = atan2(out.z, -out.x)
-					node.position += out * (0.55 if kind == "landed_ship" else 0.25) - Vector3(0, 0.1 if kind == "landed_ship" else 0.0, 0)
+					node.position += out * 0.25
 					break
 		add_child(node)
 		var bar := MeshInstance3D.new()
@@ -691,6 +695,50 @@ func _show_sailing() -> void:
 			var node := make_building("landed_ship", -1, out[id])
 			add_child(node)
 			_sailing[id] = {"node": node, "color": out[id], "flags": node.get_node("Flags").get_children()}
+
+
+## The ghost of my ship. berth: the beach she would lie on, or -1: then she floats at spot. spot INF puts her away.
+func show_ghost(berth: int, spot: Vector2, color: int) -> void:
+	if spot == Vector2.INF:
+		if _ghost != null:
+			_ghost.queue_free()
+			_ghost = null
+		return
+	if _ghost == null:
+		_ghost = make_building("landed_ship", -1, color)
+		var glass := StandardMaterial3D.new()
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ghost.set_meta("glass", glass)
+		for part: Node in _ghost.find_children("*", "GeometryInstance3D", true, false):
+			part.material_override = glass
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ghost)
+	_ghost.get_meta("glass").albedo_color = Color(Palette.GOLD, 0.62) if berth >= 0 else Color(1, 1, 1, 0.38)
+	if berth >= 0:
+		_lay_ship(_ghost, berth, 0.0)
+	else:
+		_ghost.position = Vector3(spot.x, 0.1, spot.y)
+
+
+## Half on the sand and half in the water, her stern to the sea.
+func _lay_ship(node: Node3D, t: int, turn: float) -> void:
+	node.position = terrain.tile_top(t)
+	node.rotation.y = turn
+	for l: Array in island.landings:
+		if l[0] == t:
+			var out := Vector3(CoreIsland.DX[l[1]], 0, CoreIsland.DY[l[1]])
+			node.rotation.y = atan2(out.z, -out.x)
+			node.position += out * 0.85 - Vector3(0, 0.1, 0)
+			return
+
+
+## Where a point on the screen meets the sea, land or no land.
+func flat_spot(at: Vector2) -> Vector2:
+	var from := rig.camera.project_ray_origin(at)
+	var way := rig.camera.project_ray_normal(at)
+	var p := from + way * ((from.y - 0.25) / maxf(0.05, -way.y))
+	return Vector2(p.x, p.z)
 
 
 func _sail_on(now: float) -> void:

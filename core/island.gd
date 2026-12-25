@@ -25,13 +25,14 @@ const LONGEST_WAY_ROUND := 9
 
 
 ## more_slopes: off only to rebuild a home island saved before 0.7.1, which keeps its own list of added slopes.
-static func generate(p_size: int, p_seed: int, more_slopes := true) -> CoreIsland:
+## cliffs: a hill may reach the coast and drop straight into the sea. Off for home islands, which must never change shape.
+static func generate(p_size: int, p_seed: int, more_slopes := true, cliffs := false) -> CoreIsland:
 	var rng := CoreRng.new(p_seed)
 	for attempt in 200:
 		var isle := CoreIsland.new()
 		isle.size = p_size
 		isle.seed_value = p_seed
-		if isle._try_generate(rng, more_slopes):
+		if isle._try_generate(rng, more_slopes, cliffs):
 			return isle
 	assert(false, "no island found")
 	return null
@@ -124,7 +125,7 @@ func height_at(x: float, y: float) -> float:
 	return h
 
 
-func _try_generate(rng: CoreRng, more_slopes: bool) -> bool:
+func _try_generate(rng: CoreRng, more_slopes: bool, cliffs: bool) -> bool:
 	var n := size * size
 	level.resize(n)
 	ramp.resize(n)
@@ -147,6 +148,13 @@ func _try_generate(rng: CoreRng, more_slopes: bool) -> bool:
 		var d := (x - hx) * (x - hx) + (y - hy) * (y - hy)
 		if level[t] == 1 and d * 10 + rng.below(50) < 90:
 			level[t] = 2
+	if cliffs:  # the hill runs on to the coast on one side: raiders can't land there, and there is a view
+		var dir := rng.below(4)
+		for t in n:
+			var out := (t % size - hx) * DX[dir] + (t / size - hy) * DY[dir]
+			var side := absi((t % size - hx) * DY[dir]) + absi((t / size - hy) * DX[dir])
+			if level[t] == 1 and out >= 0 and side <= 1:
+				level[t] = 2
 	if size >= 15:  # bigger islands get a second hill, across from the first
 		var ox := clampi(size - 1 - hx + (rng.below(3) - 1) * 2, 3, size - 4)
 		var oy := clampi(size - 1 - hy + (rng.below(3) - 1) * 2, 3, size - 4)

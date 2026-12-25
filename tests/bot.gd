@@ -20,6 +20,8 @@ func _init(p_sim: CoreSim, p_id: int, p_passive := false) -> void:
 
 
 func think() -> void:
+	if sim.players[id].ship == "sailing" and not passive:
+		sim._land_anywhere(id)  # a person picks a beach; the nearest to the houses is a fair guess
 	if not passive and not sim.players[id].offer.is_empty() and sim.tick % 60 == 0:
 		var hand: Array = sim.players[id].offer
 		sim.apply(id, {"c": "card", "card": hand[rng.below(hand.size())]})

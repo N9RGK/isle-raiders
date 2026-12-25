@@ -12,7 +12,7 @@
              "puff_every":2.6,"puff_reach":1.5,"puff_radius":0.65,"puff_damage":13,
              "name":"Dragon rider","blurb":"FOOMs all by itself. Or pick it and tap where the next FOOM goes."},
   "spear":  {"team":"home","hp":48,"speed":1.6,"damage":19,"range":0.62,"cooldown":1.05,"aggro":1.6,"radius":0.10,
-             "name":"Spearmen","blurb":"Long spears hit raiders before they can hit back. Learned at the village."},
+             "name":"Spearmen","blurb":"Long spears hit raiders before they can hit back. Learned at a village."},
   "shield": {"team": "foe", "hp": 62, "speed": 0.8, "damage": 7, "range": 0.28, "cooldown": 1.0, "aggro": 1.2, "radius": 0.11, "goal": "house", "arrow_block": 0.6, "deeds": 2},
   "brute": {"team": "foe", "hp": 560, "speed": 0.66, "damage": 42, "range": 0.45, "cooldown": 1.5, "aggro": 1.0, "radius": 0.21, "goal": "house", "deeds": 6, "boat_room": 3, "big": 0.95, "arrow_block": 0.25, "lasts": 4},
   "captain": {"team": "foe", "hp": 2200, "speed": 0.58, "damage": 69, "range": 0.55, "cooldown": 1.6, "aggro": 1.2, "radius": 0.3, "goal": "house", "deeds": 20, "boat_room": 1, "big": 1.45, "boss": "The Raider Captain", "sweep": 0.55, "arrow_block": 0.35, "lasts": 16},

@@ -102,7 +102,7 @@ func apply(units: Array) -> void:
 
 ## Only the host decides who dies. Nobody falls over just because we have not heard of them for a moment.
 func fall(id: int) -> void:
-	var gone: Look = unseen.get(id, looks.get(id))
+	var gone: Look = unseen.get(id)  # the news from the same moment comes first, so whoever is still in it is alive, whatever we were told
 	if gone == null:
 		return
 	unseen.erase(id)

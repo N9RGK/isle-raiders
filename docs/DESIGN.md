@@ -7,6 +7,9 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 
 ## Decided (2026-12-23)
 
+- **A ship lands only where her captain says** (Dan, 2026-12-25). She sails on through the fight until then. A landed ship never blocks troops.
+- **You get every upgrade you earn** (Dan, 2026-12-25). Hands you have not picked from wait in line; the game never picks for you.
+- **The network never costs anyone a soldier** (Dan, 2026-12-25). No deaths before the first wave, no squads taken away when friends arrive, and your squads wait for you if you drop out.
 - **Home and battle.** Battles are short. Home is where you build and grow.
 - **Battle types:** defend, raid, invade, quest or retrieve. Home can be attacked too.
 - **Each player has their own island.** (The shared cluster with bridges was dropped; see `CAMPAIGN.md`.)

@@ -16,6 +16,7 @@ signal is_alliance  # we came in as if to a quick game, but this room is an alli
 
 enum Msg { HELLO = 1, FULL = 2, META = 3, SNAP = 4, EVENTS = 5, CMD = 6, NOTICE = 7, BYE = 8 }
 
+const ABOUT_A_BATTLE := [Msg.FULL, Msg.META, Msg.SNAP, Msg.EVENTS, Msg.CMD]
 const KICKED := "user://kicked.cfg"  # device id -> when they may come back, in seconds since 1970
 const TICKS_PER_SNAPSHOT := 2
 
@@ -45,6 +46,8 @@ var _has_island := false  # a guest ignores everything until the island itself h
 var _clock := 0.0
 var _sent_meta := -1
 var _events: Array = []
+## Every battle has a number, and all its messages carry it. Late news from an earlier one is thrown away: its dead have the same numbers as our living.
+var _battle := 0
 
 
 func play_alone(player_name: String, seed_value: int = 0) -> void:
@@ -201,6 +204,7 @@ func new_island(seed_value: int = 0) -> void:
 	_events.clear()
 	_sent_meta = -1
 	_clock = 0.0
+	_battle = randi_range(1, 255)
 	island_ready.emit(sim.island.to_dict(), my_id)
 	_send(Meetpoint.EVERYONE, Msg.FULL, {"island": sim.island.to_dict()})
 	_publish()
@@ -291,6 +295,8 @@ func _send_bytes(to: int, type: Msg, body: PackedByteArray) -> void:
 	if _net == null or _quiet:
 		return
 	var out := PackedByteArray([type])
+	if type in ABOUT_A_BATTLE:
+		out.append(_battle)
 	out.append_array(body)
 	_net.send(to, out)
 
@@ -300,6 +306,14 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 		return
 	var type := bytes[0]
 	var body := bytes.slice(1)
+	if type in ABOUT_A_BATTLE:
+		if bytes.size() < 3:
+			return
+		if type == Msg.FULL and not hosting and from == _host_id:
+			_battle = bytes[1]
+		elif bytes[1] != _battle:
+			return
+		body = bytes.slice(2)
 	if type == Msg.SNAP:
 		if not hosting and from == _host_id and _has_island:
 			var state := CoreCodec.unpack(body)
@@ -319,6 +333,9 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 			if minutes_out(device) > 0:
 				_turn_away(from, minutes_out(device))
 				return
+			for old: int in _devices:  # back after a hiccup, and we never noticed they were gone: this is the same person, not one more
+				if old != from and sim.players.has(old) and _devices[old] == device and sim.players[old].name == str(d.get("name", "Friend")).left(16):
+					sim.remove_player(old)
 			_devices[from] = device
 			sim.add_player(from, str(d.get("name", "Friend")), sim._whole(d.get("color")), d.perks if d.get("perks") is Dictionary else {})
 			_send(from, Msg.FULL, {"island": sim.island.to_dict()})

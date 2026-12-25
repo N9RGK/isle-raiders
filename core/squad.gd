@@ -19,6 +19,7 @@ var members: Array[CoreUnit] = []
 ## In the campaign: who leads it, and its number at home. "" and 0 for squads hired on the spot.
 var leader := ""
 var sid := 0
+var was := ""  # whose it was before they dropped out: it goes back to them and nobody else
 var beaten := false  # it was wiped out at least once, even if it was brought back: it will need a rest
 var who := {}  # everything a player's campaign said about this squad
 var grown := 0  # a dragon: how far it has grown, see dragon_grows in rules.json

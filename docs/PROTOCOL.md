@@ -1,7 +1,8 @@
-# Network protocol, version 25
+# Network protocol, version 26
 
 Rides on the Meetpoint relay (`docs/network-games.md` in n9wxu/julicher-games). App `isle-raiders`. Rooms hold 6.
-The first byte of each payload is its type. JSON is UTF-8. Numbers are little-endian.
+The first byte of each payload is its type. For types 2 to 6 the second byte is the number of the battle (1 to 255, new with every FULL): anything that
+carries another number is late news from an earlier battle and is thrown away. JSON is UTF-8. Numbers are little-endian.
 
 | Type | From | Body |
 |---|---|---|
@@ -9,7 +10,7 @@ The first byte of each payload is its type. JSON is UTF-8. Numbers are little-en
 | 2 FULL | host | `{island: {size, seed, level[], ramp[], look?}}` (`look`: a name in `data/looks.json`) to a newcomer, or to all for a new island |
 | 3 META | host | `CoreSim.meta()`, whenever it changes |
 | 4 SNAP | host | snapshot, 10 a second |
-| 5 EVENTS | host | `{list: [{e, ...}]}` after the snapshot of the same tick. Only `died` means a unit died: one that is just missing from a snapshot leaves quietly |
+| 5 EVENTS | host | `{list: [{e, ...}]}` after the snapshot of the same tick. Only `died` means a unit died, and only when the snapshot before it no longer has that unit: one that is just missing from a snapshot leaves quietly |
 | 6 CMD | guest | `{c: "move", squad, tile}`, `{c: "build", kind, tile}`, `{c: "sheep", tile}`, `{c: "recruit"}`, `{c: "reinforce", squad}`, `{c: "stomp", squad}` (your giant), `{c: "rebuild", tile}` (a ruin of the old keep), `{c: "shift", squad}` (into animals and back), `{c: "vote", for: "stay" or "sail"}`, `{c: "repair", tile}`, `{c: "sell", tile}`, `{c: "claim", tile}`, `{c: "upgrade", tile, kind}`, `{c: "gear", item}`, `{c: "color", color}`, `{c: "land", tile}` (where my ship comes ashore), `{c: "auto", squad, on}` (may this dragon choose its own FOOMs), `{c: "pause"}` (stops or restarts, anyone may), `{c: "card", card}`, `{c: "next_wave"}` |
 | 7 NOTICE | host | `{text}` why a command was refused |
 | 8 BYE | host | `{text}` to someone kicked, or back too soon; the relay's own `kick` follows |
@@ -29,7 +30,7 @@ cleared won lost`.
 
 `meta.relic` is `none`, `shore` (waiting at `meta.relic_tile`), or `found`. Each player in `meta.players`
 has `gear` (levels by item name, the same for everyone since 0.5.2), `hearts` (Star Hearts to spend), `training` (upgrade cards by id, the same for everyone since 0.7.1), `offer` (up to three cards to
-pick from) `perks` (what they brought from their campaign: `squads`, one of which may have a `dragon` {name, grown} it rides, and any `crew: true` that brings catapults, `picks`, `supplies`, `soldiers`, `sky`, `cloaks`, `siege`, `ship` {name}) and `reserve` (their own squads still on the boat, who come ashore with `recruit` for nothing). A squad also has `netted`, `auto` (a dragon choosing its own FOOMs), `dragon` (its name, or empty) and `size` (a young dragon is small); `meta.mother` is true while the mother dragon fights and `meta.eggs_lost` counts stolen eggs. A player's `ship` is empty, `sailing` (still choosing a beach) or `landed`. `meta.captive`: empty, `caged`, `walking` or `safe`; a building's `fire` is true while it burns. `meta.siege`: someone here knows the engineer, so everyone may build what `needs` "siege". A squad's `level` grows in battle; one with a `leader` and `sid` belongs to a player's campaign and takes `level`, `deeds` and `beaten` home; `villagers` marks locals
+pick from), `hands` (more offers waiting behind it, oldest first), `perks` (what they brought from their campaign: `squads`, one of which may have a `dragon` {name, grown} it rides, and any `crew: true` that brings catapults, `picks`, `supplies`, `soldiers`, `sky`, `cloaks`, `siege`, `ship` {name}) and `reserve` (their own squads still on the boat, who come ashore with `recruit` for nothing). A squad also has `netted`, `auto` (a dragon choosing its own FOOMs), `dragon` (its name, or empty) and `size` (a young dragon is small); `meta.mother` is true while the mother dragon fights and `meta.eggs_lost` counts stolen eggs. A player's `ship` is empty, `sailing` (still choosing a beach) or `landed`. `meta.captive`: empty, `caged`, `walking` or `safe`; a building's `fire` is true while it burns. `meta.siege`: someone here knows the engineer, so everyone may build what `needs` "siege". A squad's `level` grows in battle; one with a `leader` and `sid` belongs to a player's campaign and takes `level`, `deeds` and `beaten` home; `villagers` marks locals
 anyone may lead.
 
 `meta.trip` is `{}` in quickplay. In the campaign: `kind` (`trip`, `attack`, or `visit` for an island someone asked everyone to play), `island`, `title`, `story`, `danger`, `last`. Each player's

@@ -278,12 +278,13 @@ func _make_paused() -> void:
 	_center(_paused, Control.PRESET_TOP_WIDE, 90, 290)
 
 
+var _deal_title := UiKit.label("Pick one for the whole team!", 30)
+
 func _make_deal() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 8)
-	var title := UiKit.label("Pick one for the whole team!", 30)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(title)
+	_deal_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(_deal_title)
 	_deal_row.add_theme_constant_override("separation", 12)
 	stack.add_child(_deal_row)
 	stack.add_child(UiKit.button("Later", func() -> void:
@@ -303,7 +304,8 @@ func _make_deal() -> void:
 	_center(_deal_open, Control.PRESET_TOP_WIDE, 92, 150)
 
 
-func _show_deal(offer: Array, phase: String) -> void:
+## more: how many other hands are waiting behind this one.
+func _show_deal(offer: Array, phase: String, more := 0) -> void:
 	if offer != _deal_shown:
 		_deal_shown = offer.duplicate()
 		_deal_later = false
@@ -317,7 +319,11 @@ func _show_deal(offer: Array, phase: String) -> void:
 	var on := not offer.is_empty() and not phase in ["won", "lost"]
 	if phase == "fight" and _deal_phase != "fight":  # out of the way when a fight starts. After that, whoever opens it keeps it open
 		_deal_later = true
+	elif _deal_phase == "fight" and phase == "lull":
+		_deal_later = false
 	_deal_phase = phase
+	_deal_open.text = "Pick an upgrade!" if more == 0 else "Pick %d upgrades!" % (more + 1)
+	_deal_title.text = "Pick one for the whole team!" if more == 0 else "Pick one for the whole team!  %d more after this" % more
 	_deal.visible = on and not _deal_later and not _paused.visible
 	_deal_open.visible = on and _deal_later
 
@@ -389,7 +395,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			color = int(p.color)
 			_count_supplies(int(p.supplies))
 			_my_color = color
-			_show_deal(p.offer, phase)
+			_show_deal(p.offer, phase, p.get("hands", []).size())
 			_relic.visible = int(p.hearts) > 0
 			var waiting: Array = p.get("reserve", [])  # my own squads still on the boat come ashore for nothing
 			_recruit.text = "%s\ncome ashore" % waiting[0].name if not waiting.is_empty() else "New squad\n%d" % int(GameData.all().rules.recruit_cost)
@@ -403,7 +409,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 	_show_reinforce(meta, selected)
 	var at_sea: bool = meta.players.any(func(p: Dictionary) -> bool: return int(p.id) == _my_id and str(p.get("ship", "")) == "sailing")
 	_recruit.visible = leading < int(meta.squad_cap) and not phase in ["won", "lost"] and not at_sea
-	if at_sea and phase == "prep":
+	if at_sea and not phase in ["won", "lost"]:
 		_sub.text = "Tap a golden beach to land"
 
 

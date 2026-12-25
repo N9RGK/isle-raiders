@@ -23,6 +23,8 @@ var _hover_at := Vector2.ZERO
 var _hover_wait := 0.0
 var _reported := false
 var _was_at_sea := false
+var _touch := false  # a finger, not a mouse: the outline can't follow it, so the first tap shows and the second lands
+var _berth := -1  # the beach where the outline of my ship lies
 var _quiet := 0.0  # seconds since the host last sent anything
 
 
@@ -116,7 +118,7 @@ func _on_meta(meta: Dictionary) -> void:
 		_was_at_sea = _at_sea()
 		if _was_at_sea:
 			world.rig.distance = maxf(world.rig.distance, 31.0)
-		hud.hint("Tap a golden beach. That is where your ship lands" if _was_at_sea else "Tap a squad, then tap where it should stand")
+		hud.hint("Pick a golden beach. Your ship sails on until you do" if _was_at_sea else "Tap a squad, then tap where it should stand")
 	if not meta.trip.is_empty() and _phase == "" and meta.phase == "prep":
 		hud.banner(str(meta.trip.title))
 		hud.toast({"scary": "Super scary trip! ", "last": "", "normal": ""}.get(str(meta.trip.get("danger")), "") + str(meta.trip.story), 7.0)
@@ -366,11 +368,39 @@ func _close_panel() -> void:
 	world.mark_building(-1, 0.0)
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_touch = true
+	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_touch = false
+
+
+## Every beach my ship could land on.
+func _berths() -> Array:
+	_sync_rules()
+	return world.island.landings.map(func(l: Array) -> int: return l[0]).filter(func(t: int) -> bool: return _rules.why_not_build(t, "landed_ship") == "")
+
+
+## The outline of my ship is the cursor while she sails: it floats along, and lies down on the beach she would land on.
+func _aim_ship(at: Vector2) -> void:
+	var spot := world.flat_spot(at)
+	_berth = -1
+	var best := 2.6
+	for t: int in _berths():
+		var off := Vector2(world.island.center_x(t), world.island.center_y(t)).distance_to(spot)
+		if off < best:
+			best = off
+			_berth = t
+	world.show_ghost(_berth, spot, int(_me().get("color", 0)))
+
+
 ## Hovering a building with a mouse says what it is. Touch screens get the same from a tap.
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_hover_at = event.position
 		_hover_wait = 0.15
+		if world.island != null and not _meta.is_empty() and _at_sea() and _tool == "" and not _touch:
+			_aim_ship(event.position)
 		hud.point_out("", Vector2.ZERO)
 
 
@@ -444,15 +474,14 @@ func _on_tile(tile: int) -> void:
 		hud.toast("The Crenellator is on his way! Keep raiders off him", 3.0)
 		return
 	if _at_sea() and _tool == "" and _building_at(tile).is_empty():
-		var best := -1
-		for l: Array in world.island.landings if tile >= 0 else []:  # near enough is good enough for a small finger
-			var off := Vector2(world.island.center_x(l[0]) - world.island.center_x(tile), world.island.center_y(l[0]) - world.island.center_y(tile)).length()
-			if off < 1.6 and _rules.why_not_build(l[0], "landed_ship") == "" and (best < 0 or l[0] == tile):
-				best = l[0]
-		if best >= 0:
-			session.command({"c": "land", "tile": best})
-		else:
+		var before := _berth
+		_aim_ship(get_viewport().get_mouse_position())
+		if _berth < 0:
 			hud.toast("Your ship needs a golden beach")
+		elif _touch and _berth != before:
+			hud.hint("Tap the ship again to land her there")
+		else:
+			session.command({"c": "land", "tile": _berth})
 		return
 	if _tool == "sheep":
 		if tile >= 0:
@@ -502,12 +531,12 @@ func _on_tile(tile: int) -> void:
 func _refresh_marks() -> void:
 	var colors := {}
 	if world.island != null and not _meta.is_empty() and _at_sea() and _tool == "":
-		_sync_rules()
-		for l: Array in world.island.landings:
-			if _rules.why_not_build(l[0], "landed_ship") == "":
-				colors[l[0]] = Color(Palette.GOLD, 0.85)
+		for t: int in _berths():
+			colors[t] = Color(Palette.GOLD, 0.85)
 		world.show_marks(colors)
 		return
+	world.show_ghost(-1, Vector2.INF, 0)
+	_berth = -1
 	if world.island == null or _meta.is_empty() or (_tool == "" and _selected < 0):
 		if world.island != null:
 			for t: int in _to_mend() if not _meta.is_empty() else []:
@@ -534,6 +563,9 @@ func _sync_rules() -> void:
 	if _rules == null:
 		_rules = CoreSim.new(GameData.all(), 1)
 	_rules.island = world.island
+	if _rules._buckets.size() != world.island.level.size():  # home islands are bigger than most: without this, their far end could not be built on
+		_rules._buckets.resize(world.island.level.size())
+		_rules._rebuild_buckets()
 	_rules.buildings.clear()
 	for b: Dictionary in _meta.buildings:
 		var copy := CoreBuilding.new()

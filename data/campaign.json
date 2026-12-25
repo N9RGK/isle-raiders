@@ -42,7 +42,7 @@
   "attack_waves": [[1, 1, 2, 2, 3, 3, 4, 4], [1, 2, 3, 3, 4, 4, 5, 5, 6, 6], [2, 3, 4, 4, 5, 6, 6, 7, 7, 8]],
   "attack_bosses": [{"4": "rat_king", "8": "captain"}, {"5": "rat_king", "10": "giant"}, {"4": "captain", "7": "witch_queen", "10": "warlord"}],
   "islands": {
-    "village": {"bosses": {"5": "rat_king", "10": "captain"}, "title": "Spear village", "story": "A small village is about to be raided. Its spearmen will fight beside you.", "unit": "spear", "villagers": "spear"},
+    "village": {"bosses": {"5": "rat_king", "10": "captain"}, "title": "A village", "story": "A small village is about to be raided. Its %s will fight beside you.", "unit": "spear", "villagers": "spear"},
     "cove": {"bosses": {"5": "captain", "10": "giant"}, "title": "Smugglers' cove", "story": "There is gold hidden all over this island.", "gold": 15},
     "shrine": {"bosses": {"6": "witch_queen", "9": "rat_king", "10": "witch_queen"}, "title": "Star shrine", "story": "Keep the shrine safe, and it gives you one more Star Heart.", "hearts": 1},
     "farms": {"bosses": {"4": "rat_king", "8": "captain", "10": "giant"}, "title": "Hill farms", "story": "The farmers pack you extra supplies for the fight.", "supplies": 6}
@@ -50,6 +50,10 @@
   "last": {"bosses": {"4": "captain", "7": "rat_king", "9": "witch_queen", "10": "giant"}, "title": "The last battle", "story": "Every raider ship there is, and their king. Hold out through all ten waves."},
   "dragon_names": ["Ember", "Pepper", "Biscuit", "Storm", "Clawdia", "Sizzle", "Moss", "Comet", "Waffle", "Thunder", "Cinder", "Pickle"],
   "nest_back": 24,
+  "sea_cliffs": 0.5,
+  "joins_chance": 0.35,
+  "village_folk": ["spear", "guard", "archer", "mage"],
+  "village_names": ["Puddlebrook", "Little Wobbling", "Butterby", "Mossy Bottom", "Upper Giggle", "Turnipton", "Snugglewick", "Windy Nook", "Pebble End", "Honeydale", "Crumpet Hill", "Foxglove", "Thistledown", "Muddleford", "Goosewater", "Acorn Green", "Tumbledown", "Larkspur", "Dimplesby", "Old Barnacle"],
   "quest_chance": 0.3,
   "quest_sooner": 0.25,
   "animals": ["cow", "dog", "bear", "owl", "bunny"],

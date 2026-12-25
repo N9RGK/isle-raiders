@@ -855,11 +855,20 @@ func trip_setup(choice: String, someone_new := false, needs := {}) -> Dictionary
 	var where := next_island(choice, someone_new)
 	var isle: Dictionary = book.last if where == "last" else book.islands[where]
 	var out := {"seed": _roll(7) % 900000 + 1, "waves": _waves_for(choice), "scale": book.trip_scale[choice], "bosses": isle.get("bosses", {}), "boss_power": _boss_power(choice),
-		"trip": {"kind": "trip", "island": where, "title": isle.title, "story": isle.story, "danger": choice, "last": where == "last"}}
+		"trip": {"kind": "trip", "island": where, "title": isle.title, "story": isle.story, "danger": choice, "last": where == "last"}, "cliffs": where != "last" and _roll(71) % 1000 < float(book.sea_cliffs) * 1000.0}
 	if isle.has("supplies"):
 		out.supplies = int(isle.supplies)
-	if isle.has("villagers"):
-		out.villagers = isle.villagers
+	if isle.has("villagers"):  # every village has a name of its own. The first is always home to spearmen, after that it could be anyone
+		var folk := str(isle.villagers)
+		if not someone_new and home.units.has(folk):
+			var kinds: Array = book.village_folk.filter(func(k: String) -> bool: return home.units.has(k))
+			folk = str(kinds[_roll(73) % kinds.size()])
+		out.villagers = folk
+		out.trip.unit = folk
+		out.trip.title = str(book.village_names[_roll(79) % book.village_names.size()])
+		out.trip.story = str(isle.story) % str(data.units[folk].name).to_lower()
+	elif where != "last" and _roll(83) % 1000 < float(book.joins_chance) * 1000.0:  # any other place may have someone who wants to come along. A surprise
+		out.trip.joins = true
 	if not maps.is_empty() and not where in ["village", "last"] and _roll(13) % 1000 < float(data.maps.trip_chance) * 1000.0:
 		_land_on(maps[_roll(17) % maps.size()], out)
 	return out
@@ -985,9 +994,17 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 			home.gold += int(book.gold[danger]) + int(isle.get("gold", 0))
 			found += int(book.hearts[danger]) + int(isle.get("hearts", 0))
 			var unit := str(isle.get("unit", ""))
+			var folk := str(trip.get("unit", ""))
+			if folk in book.village_folk and home.units.has(folk) and home.units.has(unit):  # those who fought beside you
+				unit = folk
+			elif trip.get("joins") == true and unit == "":
+				unit = str(book.start_units[_roll(89) % book.start_units.size()])
+				folk = ""
+			else:
+				folk = ""
 			if unit != "":
 				var known: bool = home.units.has(unit)
-				if known:  # nothing new to learn: any kind you can lead may join, so the next squad is a surprise
+				if known and folk == "":  # nothing new to learn: any kind you can lead may join, so the next squad is a surprise
 					var kinds: Array = home.units.keys().filter(func(k: String) -> bool: return not data.units[k].get("special", false))
 					unit = kinds[_roll(41) % kinds.size()]
 				var fresh := _learn(unit)

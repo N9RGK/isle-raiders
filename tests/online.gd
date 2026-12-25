@@ -305,6 +305,13 @@ func _expedition() -> void:
 	await _until("Ben sails alone", func() -> bool: return ben._screen is MatchScreen)
 	ann._screen.hud.join_found.emit(ben._party.code, true)
 	await _until("Ann drops into his battle", func() -> bool: return ann._screen is MatchScreen and ben._screen.session.sim.players.size() == 2, 40.0)
+	var theirs: Array = ben._screen.session.sim.squads.filter(func(s: CoreSquad) -> bool: return s.owner != 0 and ben._screen.session.sim.players.has(s.owner) and ben._screen.session.sim.players[s.owner].name == ann._screen.session.my_name).map(func(s: CoreSquad) -> int: return s.id)
+	ann._party.net._ws.close()
+	await _until("a hiccup in the middle of a battle: Ann is gone for a moment", func() -> bool: return ann._screen is HomeScreen)
+	await _until("and comes back by herself, to the same squads", func() -> bool:
+		if not (ann._screen is MatchScreen and ben._screen.session.sim.players.size() == 2 and not ann._screen._meta.is_empty()):
+			return false
+		return ben._screen.session.sim.squads.filter(func(s: CoreSquad) -> bool: return s.owner == ann._screen.session.my_id).map(func(s: CoreSquad) -> int: return s.id) == theirs, 40.0)
 	ben._party.net._ws.close()
 	await _until("Ben loses the connection but keeps fighting, Ann goes home", func() -> bool: return ben._screen is MatchScreen and ben._screen.session.sim.players.size() == 1 and ann._screen is HomeScreen, 30.0)
 	for n: Node in [ann, ben]:

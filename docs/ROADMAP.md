@@ -62,6 +62,10 @@ sets and every tower in the map maker.
 
 **Done, 0.20.0:** the mage college (mages, mage and crystal towers), the sheep meadows (a sheep farm that sends exploding sheep by itself), and learning to build step by step on every new island.
 
+**Done, 0.20.1 (bug fixes):** nobody dies before the first wave; friends arriving never cost anyone a squad; a dropped player gets their own squads back and returns to the battle by
+themselves; late news from an earlier battle is ignored; ships sail until you pick a beach, with an outline of the ship as the cursor, and don't block troops; upgrades wait in line; the far end of
+a home island can be built on; villages have random names and people, and other places may send a squad too; hills that drop into the sea; squads cut the corner past a hill on the beach.
+
 *Average young player alone (bot):* village 10 of 16, lawn 6 of 10, tag 7 of 8, brambles 6 of 10, dark wood 7 of 8, farm 6 of 10, old keep 6 of 12, kraken 12 of 16. Groups won all of theirs. To watch when real children play: the old keep alone.
 
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
@@ -83,7 +87,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
    giant (*built in 0.16.0*), fairy fox (*built in 0.17.0*), kraken (*built in 0.19.0*), farm and old keep (*built in 0.18.0*).
 4. **Mages and sheep.** *Built in 0.20.0.* Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decided (Dan,
    2026-12-24): players keep everything they can build now; the small unlocks start on their next new island. A reset may come later, only if Dan asks.*
-5. **Bigger ships.** Lumber camp, shipyard and warship, raider camp, shooting boats before they land, choosing a trip's length.
+5. **Bigger ships** (next; Dan, 2026-12-25). Animations for sailing and landing, moving your ship after she has landed, shooting while she sails. Lumber camp, shipyard and warship, raider camp, shooting boats before they land, choosing a trip's length.
 6. **Cards and gear.** The three ways to get stronger, a much bigger pool with cards for towers and buildings, gear from separate buildings, "More friends" toned
    down, data handed out by the server.
 7. **Better together.** Much later (Dan, 2026-12-24). Gifts for helpers, team gold, wooden ramps at home that upgrade to a **drawbridge** (own squads cross, raiders
@@ -95,7 +99,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 stretch; training ground, birds, island name, more house levels, taking down the ramps an island came with; clearer picked squad, clearer fire arrows from
 towers, alliance list top right; squad faces and names; map sizes; a page older than the server offers to reload.
 
-**New ideas:** more levels for the siege workshop; boulders that sink raider boats before they land (with "Bigger ships"); towers with dragons, one more nest level, spearmen who run to the nest and climb on (Dan: "an upgrade for later"); a second dragon quest, back on a dragon graveyard island, for an upgrade for your dragon (reuses the crags' look).
+**New ideas:** gear for squads and relics for buildings, to trade with friends (tab "Gear and relics" in the doc; relics stay at home and may work island-wide); more levels for the siege workshop; boulders that sink raider boats before they land (with "Bigger ships"); towers with dragons, one more nest level, spearmen who run to the nest and climb on (Dan: "an upgrade for later"); a second dragon quest, back on a dragon graveyard island, for an upgrade for your dragon (reuses the crags' look).
 
 **Later, no order yet:** the other big upgrades and scary islands, each as a series; heroes; treasures, sets and seasons; themes; games.julicher.net.
 

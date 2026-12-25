@@ -33,6 +33,7 @@ var phase := "home"  # or "battle"
 var members := {}  # id -> {id, name, color, vote, in, asked, trips, spear, hall, map}. asked: had their extra time. vote: "" (no answer yet), STAY, or a choice. in: in the battle
 var leader := -1  # who sounded the horn first; -1 when nobody is calling
 var choices: Array = []  # [{id, title, about, icon}]
+var dropped := false  # it was the network, not anyone's wish
 static var one_browser := false  # tests: both players share a browser, so their rooms have the same key
 var speed := 1.0  # tests use this to hurry
 
@@ -83,7 +84,9 @@ func _take(p_net: Meetpoint, p_campaign: CoreCampaign) -> void:
 		add_child(net)
 	net.data.connect(_on_data)
 	net.peer_left.connect(_on_left)
-	net.lost.connect(func(why: String) -> void: _end("Sorry, %s." % why))
+	net.lost.connect(func(why: String) -> void:
+		dropped = why == "the connection dropped"
+		_end("Sorry, %s." % why))
 	net.host_changed.connect(_on_new_host)
 
 
@@ -445,6 +448,7 @@ func _go() -> void:
 	var pick: String = best.pick_random()
 	where = title_of(pick)
 	var setup := _setup_for(pick)
+	setup.coming = goers().size()  # so nobody brings a squad ashore that has to leave again when the next friend arrives
 	phase = "battle"
 	_round += 1
 	for m: Dictionary in members.values():
@@ -548,6 +552,9 @@ func _on_data(from: int, bytes: PackedByteArray) -> void:
 			if GameSession.minutes_out(device) > 0:
 				_turn_away(from, GameSession.minutes_out(device))
 				return
+			for old: int in _devices:  # back after a hiccup, and we never noticed they were gone
+				if old != from and members.has(old) and _devices[old] == device and members[old].name == str(d.get("name", "Friend")).left(16):
+					members.erase(old)
 			_devices[from] = device
 			_hear(from, d)
 		elif type == Msg.SAY and members.has(from):

@@ -71,6 +71,7 @@ var _cage_raid := 0.0
 var _ring: Array[float] = []  # how far from the middle a ship can sail, all the way round
 var _left := {}  # name -> {supplies, gear, hearts} of players who dropped out, in case they come back
 var _purses := 0
+var _coming := 0  # how many are on their way here together. Until the first wave we leave room for them all
 var _luck_used := 0
 var _events: Array[Dictionary] = []
 var _next_id := 1
@@ -120,6 +121,7 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 	_foe_scale = float(setup.get("scale", 1.0))
 	_gift = int(setup.get("supplies", 0))
 	_siege = setup.get("siege", false)
+	_coming = clampi(int(setup.get("coming", 0)), 0, int(rules.max_players))
 	if setup.has("waves"):
 		waves = setup.waves.map(func(n: Variant) -> Array: return n if n is Array else data.waves[int(n) - 1])
 	_homes = setup.get("homes", {"kind": "house", "count": 0})
@@ -143,7 +145,7 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 		setup = setup.merged({"island": CoreKraken.make_island(int(setup.size), seed_value)})
 	if setup.get("oldkeep", false):
 		setup = setup.merged({"island": CoreOldKeep.make_island(int(rules.island_size), seed_value)})
-	island = setup.island if setup.has("island") else CoreIsland.generate(int(setup.get("size", rules.island_size)), seed_value)
+	island = setup.island if setup.has("island") else CoreIsland.generate(int(setup.get("size", rules.island_size)), seed_value, true, setup.get("cliffs", false))
 	if setup.has("look"):
 		island.look = str(setup.look)
 	nav = CoreNav.new(island)
@@ -234,13 +236,13 @@ func add_player(id: int, player_name: String, wish := -1, perks := {}) -> void:
 		_purses += 1
 	var brings := _fair_perks(perks)
 	players[id] = {"id": id, "perks": brings, "name": short_name, "color": color, "supplies": old.get("supplies", purse + int(brings.supplies) + _gift),
-		"gear": gear, "training": training, "offer": old.get("offer", []), "hearts": old.get("hearts", 1 if relic == "found" else 0),
+		"gear": gear, "training": training, "offer": old.get("offer", []), "hands": old.get("hands", []), "hearts": old.get("hearts", 1 if relic == "found" else 0),
 		"score": old.get("score", 0), "builds": old.get("builds", 0 if works.is_empty() else 2), "house": old.get("house", -1)}  # house: where their flag flies, just for fun
 	_left.erase(short_name)
-	# A squad left behind by someone who dropped out comes first.
+	# Someone who dropped out finds every squad they had. Nobody else is given them, or there would be nothing to come back to.
 	var given := 0
 	for s in squads:
-		if s.owner == -1 and not s.villagers and given < mini(rules.start_squads.size(), squad_cap()):
+		if s.owner == -1 and s.was == short_name:
 			s.owner = id
 			given += 1
 	players[id].reserve = old.get("reserve", brings.squads.duplicate(true))  # on the boat: they come ashore as soon as there is room
@@ -248,13 +250,11 @@ func add_player(id: int, player_name: String, wish := -1, perks := {}) -> void:
 	var sails: bool = not brings.ship.is_empty() and trip.get("kind") != "home" and int(trip.get("owner", -1)) != id
 	players[id].ship = old.get("ship", "sailing" if sails else "")
 	if players[id].ship == "sailing":
-		if phase != PREP and phase != WON and phase != LOST:
+		if not _can_ever_land():
 			_land_anywhere(id)
 		meta_version += 1
 		return
 	_come_ashore(id, given, -1)
-	if phase == PREP:
-		_trim_squads()
 	meta_version += 1
 
 
@@ -289,14 +289,17 @@ func _cmd_land(player: int, tile: int) -> String:
 	_add_building("landed_ship", tile)
 	buildings[tile].owner = player
 	_come_ashore(player, squads_of(player).size(), tile)
-	if phase == PREP:
-		_trim_squads()
 	_events.append({"e": "ashore", "tile": tile, "by": player})
 	meta_version += 1
 	return ""
 
 
-## Nobody said where: the free beach nearest to what needs guarding. With no beach free, only the squads come ashore.
+## A ship lands where her captain says and nowhere else, however long that takes (Dan, 2026-12-25). Only when there is no beach left at all...
+func _can_ever_land() -> bool:
+	return island.landings.any(func(l: Array) -> bool: return not buildings.has(l[0]) and (island.lawn.is_empty() or CoreLawn.why_not_build(island, l[0]) == ""))
+
+
+## ...do the squads come ashore without her.
 func _land_anywhere(player: int) -> void:
 	var home := _some_house()
 	var spots: Array = island.landings.map(func(l: Array) -> int: return l[0])
@@ -373,28 +376,12 @@ func island_cap() -> int:
 ## Most squads one player may lead: fewer each as more people play, one extra on a large island.
 func squad_cap() -> int:
 	var caps: Array = rules.squad_caps
-	var cap := int(caps[clampi(players.size() - 1, 0, caps.size() - 1)])
+	var cap := int(caps[clampi(maxi(players.size(), _coming if phase == PREP else 0) - 1, 0, caps.size() - 1)])
 	return cap + (int(rules.large_island_extra_squads) if island.size >= int(rules.large_island) else 0)
 
 
 func squads_of(player: int) -> Array[CoreSquad]:
 	return squads.filter(func(s: CoreSquad) -> bool: return s.owner == player)
-
-
-## Before the first wave, a new arrival can lower the cap. Nobody loses a squad once the fighting starts.
-func _trim_squads() -> void:
-	for id: int in players:
-		var own := squads_of(id)
-		while own.size() > squad_cap():
-			var extra: CoreSquad = own.pop_back()
-			if extra.sid > 0:  # back on the boat, not gone
-				players[id].reserve.push_front(extra.who.merged({"level": extra.level, "deeds": extra.deeds}, true))
-			for u in extra.members:
-				u.squad = null
-			units = units.filter(func(u: CoreUnit) -> bool: return not extra.members.has(u))
-			extra.members.clear()
-			squads.erase(extra)
-	_rebuild_buckets()
 
 
 func _cmd_recruit(player: int) -> String:
@@ -583,12 +570,15 @@ func _bring_back(s: CoreSquad, afford: int) -> void:
 
 
 func remove_player(id: int) -> void:
-	if players.has(id):
-		_left[players[id].name] = players[id].duplicate(true)
+	if not players.has(id):
+		return
+	var gone := str(players[id].name)
+	_left[gone] = players[id].duplicate(true)
 	players.erase(id)
 	for s in squads:
 		if s.owner == id:
 			s.owner = -1
+			s.was = gone
 	votes.erase(id)
 	if not votes.is_empty():
 		_count_votes()
@@ -903,7 +893,16 @@ func _cmd_card(player: int, card: String) -> String:
 		return "that's not one of your cards"
 	players[player].offer = []
 	_train(player, card)
+	_next_hand(player)
 	return ""
+
+
+## Upgrades you have not picked yet wait in line, oldest first. None is lost, and none is picked for you (Dan, 2026-12-25).
+func _next_hand(player: int) -> void:
+	var p: Dictionary = players[player]
+	while p.offer.is_empty() and not p.hands.is_empty():
+		p.offer = p.hands.pop_front().filter(func(c: String) -> bool: return trained(c) < most_of(c))  # friends may have used some up meanwhile
+	meta_version += 1
 
 
 func _train(player: int, card: String) -> void:
@@ -922,12 +921,8 @@ func _train(player: int, card: String) -> void:
 	meta_version += 1
 
 
-## Three cards each that would do the team some good. One left lying from last time is taken for them: small players who never
-## look at cards still help everyone.
+## Three cards each that would do the team some good.
 func _deal_cards() -> void:
-	for id: int in players:
-		if not players[id].offer.is_empty():
-			_train(id, players[id].offer[rng.below(players[id].offer.size())])
 	var dealt := {}  # card -> how many hands it is in, so friends pick from different things and never past the limit
 	for id: int in players:
 		var useful: Array = cards.keys().filter(func(c: String) -> bool: return trained(c) + int(dealt.get(c, 0)) < most_of(c) and _is_of_use(c))
@@ -937,7 +932,8 @@ func _deal_cards() -> void:
 			useful.erase(card)
 			hand.append(card)
 			dealt[card] = int(dealt.get(card, 0)) + 1
-		players[id].offer = hand
+		players[id].hands.append(hand)
+		_next_hand(id)
 
 
 ## Strong cards have a small number for "often", so they turn up now and then.
@@ -1097,7 +1093,7 @@ func why_not_build(tile: int, kind := "") -> String:
 	for l: Array in island.landings:
 		if l[0] != tile and not buildings.has(l[0]):
 			beaches += 1
-	return "" if beaches >= 4 else "leave some beach open"
+	return "" if beaches >= (1 if building_specs.get(kind, {}).get("family") == "ship" else 4) else "leave some beach open"
 
 
 func _cmd_sheep(player: int, tile: int) -> String:
@@ -1254,6 +1250,8 @@ func _buildings_changed() -> void:
 	var gates := {}
 	var walls := {}
 	for t: int in buildings:
+		if buildings[t].spec.family == "ship":  # she lies half in the water: there is room to walk past
+			continue
 		blocked[t] = true
 		if buildings[t].kind == "giant_hill":  # it is as long as the lawn is wide
 			for y: int in island.lawn.rows:
@@ -1406,7 +1404,7 @@ func _start_wave() -> void:
 	meta_version += 1
 	_events.append({"e": "wave", "n": wave})
 	for id: int in players:
-		if players[id].ship == "sailing":
+		if players[id].ship == "sailing" and not _can_ever_land():
 			_land_anywhere(id)
 	var scale := float(rules.foe_scale[clampi(players.size() - 1, 0, rules.foe_scale.size() - 1)])
 	scale *= _foe_scale
@@ -2012,6 +2010,8 @@ func _swing(u: CoreUnit) -> void:
 
 func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:
 	if u.dead or u.under or (u == giant and u.home) or u.spec.get("safe", false) or (u == _mother and not u.angry):  # nothing touches her while she only flies over
+		return
+	if u.squad != null and phase == PREP:  # nobody dies before the first wave, whatever happens
 		return
 	if u.squad != null:
 		damage *= (1.0 - card_power("shield")) * (float(rules.net_shelter) if u.squad.netted > 0.0 else 1.0)

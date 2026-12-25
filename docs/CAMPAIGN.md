@@ -183,7 +183,8 @@ Everyone who joined gets a reward (see Rewards).
 
 | Island | Trip | Battle | Reward |
 |---|---|---|---|
-| Village | normal | defend; may have an NPC squad (spearmen) | points and an item, or their unit |
+| Village | normal | defend; a random name, and an NPC squad: spearmen the first time, then anyone you know | that squad joins you |
+| Any other place | both | | about one in three also sends you a squad, as a surprise (Dan, 2026-12-25) |
 | Mage college | normal | defend | mage squads or upgrades |
 | Sheep island | normal | lots of sheep | sheep farm |
 | The siege engineer | quest | keep her workshop standing; boss is a catapult ship (built in 0.13) | catapult crews, trebuchets |
