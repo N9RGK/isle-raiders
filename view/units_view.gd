@@ -29,6 +29,7 @@ class Look:
 	var unseen := 0.0  # seconds since the host last mentioned it
 	var sunk := 0.0
 	var lean := 0.0
+	var jump := 0.0
 	var quiet := false  # it left; nobody said it died
 
 const ROOM := 400
@@ -45,6 +46,7 @@ var _groups := {}
 var _flies: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("flying", false))
 var _sizes: Array = GameData.all().units.values().map(func(s: Dictionary) -> float: return float(s.get("size", 1.0)))
 var _afloat: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("afloat", false))
+var _toad: int = GameData.all().units.keys().find("toad_baron")
 var _my_giant: int = GameData.all().units.keys().find("my_giant")
 var _mother: int = GameData.all().units.keys().find("mother")
 var _aims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("ranged", false))
@@ -196,8 +198,9 @@ func _process(delta: float) -> void:
 				look.act = 0.0
 				look.acting = false
 		look.sunk = lerpf(look.sunk, 1.0 if look.under else 0.0, minf(1.0, delta * 9.0))
+		look.jump = lerpf(look.jump, 2.2 if look.down and look.kind == _toad else 0.0, minf(1.0, delta * 7.0))
 		look.lean = lerpf(look.lean, 1.0 if look.dazed else 0.0, minf(1.0, delta * 9.0))
-		_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), look.lean * 1.1), -0.46 * look.sunk + 0.05 * look.lean)
+		_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), look.lean * 1.1), -0.46 * look.sunk + 0.05 * look.lean + look.jump)
 		if look.carries:
 			_wear("egg:0", Transform3D(Basis(Vector3.UP, -look.facing), look.at + Vector3(0, 0.42 * _sizes[look.kind], 0)))
 		if look.netted:

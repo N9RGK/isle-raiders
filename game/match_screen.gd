@@ -59,6 +59,7 @@ func _ready() -> void:
 	hud.auto_foom.connect(func(id: int, on: bool) -> void:
 		sfx.play("tap", -8.0)
 		session.command({"c": "auto", "squad": id, "on": on}))
+	hud.shift.connect(func(id: int) -> void: session.command({"c": "shift", "squad": id}))
 	hud.stomp.connect(func(id: int) -> void: session.command({"c": "stomp", "squad": id}))
 	hud.pause.connect(func() -> void: session.command({"c": "pause"}))
 	hud.card.connect(func(id: String) -> void: session.command({"c": "card", "card": id}))
@@ -188,7 +189,7 @@ func _on_events(list: Array) -> void:
 						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
 			"fell":
 				if GameData.all().buildings[e.kind].family == "house" and not GameData.all().buildings[e.kind].has("eggs") and _meta.trip.get("kind", "") != "attack":
-					hud.banner({"great_workshop": "The workshop fell!", "giant_hill": "They broke down his door!"}.get(e.kind, "They wrecked the ship!" if str(e.kind).begins_with("ship_frame") else "A house fell!"))
+					hud.banner({"great_workshop": "The workshop fell!", "great_tree": "The great tree fell!", "giant_hill": "They broke down his door!"}.get(e.kind, "They wrecked the ship!" if str(e.kind).begins_with("ship_frame") else "A house fell!"))
 				elif e.kind == "landed_ship":
 					hud.toast("A ship is sinking! She will be as good as new at home", 5.0)
 			"sold":
@@ -214,6 +215,12 @@ func _on_events(list: Array) -> void:
 			"calmed":
 				hud.banner("She sees her eggs are safe")
 				hud.toast("The mother dragon stops fighting. You did it!", 8.0)
+			"fox":
+				hud.banner("There she goes!")
+				hud.toast("Catch the fox! Come at her from two sides with two squads", 6.0)
+			"fox_caught":
+				hud.banner("Got her!  +%d supplies" % int(e.pay))
+				hud.toast("She giggles, and turns one of your squads into animals for this round", 5.0)
 			"giant":
 				hud.banner("Here he comes!" if e.angry else "THUMP! A giant!")
 				if e.angry:

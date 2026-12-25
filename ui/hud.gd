@@ -19,6 +19,7 @@ signal sail_home
 signal card(id: String)
 signal auto_foom(squad: int, on: bool)
 signal stomp(squad: int)
+signal shift(squad: int)
 signal color(index: int)
 signal pause
 signal kick(id: int)
@@ -371,7 +372,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			_go.text = "Bring them on" + ("  +%d" % int(meta.early) if int(meta.early) > 0 else "")
 		"fight":
 			_wave.text = "Wave " + count
-			_sub.text = {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Guard the giant's door" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "giant_hill") else "Protect the houses"
+			_sub.text = {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Guard the great tree" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_tree") else "Guard the giant's door" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "giant_hill") else "Protect the houses"
 		_:
 			_wave.text = "Wave " + count
 			_sub.text = ""
@@ -561,6 +562,10 @@ func _show_reinforce(meta: Dictionary, selected: int) -> void:
 
 
 func _show_squads(squads: Array, selected: int, color: int) -> void:
+	var buttons := squads.any(func(s: Dictionary) -> bool: return int(s.owner) in [_my_id, -1] and (s.kind in ["dragon", "my_giant"] or str(s.get("animal", "")) != ""))
+	var hints: Control = _hint_box.get_parent()  # above the buttons that sit on top of the cards
+	hints.offset_top = -262.0 if buttons else -200.0
+	hints.offset_bottom = -200.0 if buttons else -138.0
 	var wanted := {}
 	for s: Dictionary in squads:
 		var owner_id := int(s.owner)
@@ -587,6 +592,16 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 			made.set_meta("kind", s.kind)
 			_squads.add_child(made)
 			_cards[id] = made
+			if str(s.get("animal", "")) != "" and not s.kind in ["dragon", "my_giant"]:
+				var paw := UiKit.button("", func() -> void: shift.emit(id), true)
+				paw.name = "Paw"
+				paw.add_theme_font_size_override("font_size", 16)
+				paw.position = Vector2(0, -60)
+				paw.size = Vector2(98, 54)
+				paw.custom_minimum_size = Vector2(98, 54)
+				paw.add_theme_constant_override("line_spacing", -6)
+				paw.tooltip_text = "Turn into animals, and back again."
+				made.add_child(paw)
 			if s.kind == "my_giant":
 				var foot := UiKit.button("Stomp!", func() -> void: stomp.emit(id), true)
 				foot.name = "Stomp"
@@ -616,6 +631,9 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 			card.text = called + ("\nFallen" if int(s.count) == 0 else ("\nFOOM in %d" % int(s.wait) if int(s.wait) > 0 else "\nFOOM ready"))
 		else:
 			card.text = "%s  %d%s" % [str(s.leader) if str(s.leader) != "" else str(GameData.all().units[s.kind].name), int(s.count), "\nLevel %d" % int(s.level) if int(s.level) > 1 else ""] if int(s.count) > 0 else "Fallen"
+		if card.has_node("Paw"):
+			card.get_node("Paw").text = "Change\nback" if s.get("shifted", false) else "Become\n%s" % str(GameData.all().units[s.animal].name).to_lower()
+			card.get_node("Paw").disabled = int(s.count) == 0
 		if s.kind == "my_giant":
 			card.text = "%s\n%s" % [s.leader if str(s.leader) != "" else "Giant", "Fallen" if int(s.count) == 0 else ("Level %d" % int(s.level) if int(s.level) > 1 else "Giant")]
 			var foot: Button = card.get_node("Stomp")

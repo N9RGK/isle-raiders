@@ -48,6 +48,29 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"raider": _raider(k)
 			"rat": _rat(k)
 			"sheep": _sheep(k)
+			"cow": _cow(k)
+			"dog": _dog(k)
+			"cat": _cat(k)
+			"bear": _bear(k)
+			"owl": _owl(k)
+			"bunny": _bunny(k)
+			"fairy_fox": _fairy_fox(k)
+			"thornling": _thornling(k)
+			"puffcap": _puffcap(k)
+			"wisp": _wisp(k)
+			"roller": _roller(k)
+			"bramble": _bramble(k)
+			"toad_baron": _toad_baron(k)
+			"trickster": _trickster(k)
+			"bramble_king": _bramble_king(k)
+			"great_tree": _great_tree(k)
+			"fox_den": _fox_den(k)
+			"burrow": _burrow(k)
+			"magic_door": _magic_door(k)
+			"mushroom": _mushroom(k, 1.0, Palette.PLAYERS[4])
+			"great_mushroom": _mushroom(k, 3.6, Color("8a5fd0"))
+			"fairy_tree": _fairy_tree(k)
+			"glow_flower": _glow_flower(k)
 			"hill_giant": _giant(k, Color("a9c178"))
 			"my_giant": _giant(k, MeshKit.TINT)
 			"zombie": _zombie(k, Color("93a8cc"))
@@ -2283,4 +2306,357 @@ static func _footprint(k: MeshKit) -> void:
 	k.cone(0.15, 0.15, 0.012, Vector3(-0.2, 0.0065, 0), DIRT, 10)
 	for i in 4:
 		k.cone(0.05, 0.05, 0.012, Vector3(0.23 - absf(i - 1.2) * 0.03, 0.007, -0.14 + i * 0.095), DIRT, 7)
+
+
+# ---------------------------------------------------------------- animals, all with a scarf or saddle in their owner's color
+
+## Four legs that trot. long and wide: where they stand.
+static func _legs(k: MeshKit, long: float, wide: float, high: float, thick: float, color: Color) -> void:
+	for x: float in [long, -long]:
+		for z: float in [wide, -wide]:
+			k.part(1 if (x > 0) == (z > 0) else 2, high).cone(thick, thick * 0.9, high, Vector3(x, high / 2, z), color, 6)
+	k.part(0)
+
+
+static func _eyes(k: MeshKit, at: Vector3, apart: float, size := 0.014) -> void:
+	for z: float in [apart, -apart]:
+		k.ball(size, at + Vector3(0, 0, z), Palette.INK, Vector3.ONE, 5)
+
+
+static func _cow(k: MeshKit) -> void:
+	_legs(k, 0.13, 0.075, 0.13, 0.03, Palette.PAPER)
+	k.ball(0.16, Vector3(-0.01, 0.23, 0), Palette.PAPER, Vector3(1.35, 0.85, 0.85), 10)
+	for p: Vector3 in [Vector3(0.05, 0.3, 0.08), Vector3(-0.12, 0.25, -0.1), Vector3(-0.1, 0.32, 0.03)]:
+		k.ball(0.07, p, Color("7a5a4e"), Vector3(1.2, 0.6, 0.8), 7)
+	k.box(Vector3(0.15, 0.03, 0.29), Vector3(-0.01, 0.335, 0), MeshKit.TINT)
+	k.ball(0.085, Vector3(0.25, 0.32, 0), Palette.PAPER, Vector3(1.15, 1, 0.9), 8)
+	k.ball(0.055, Vector3(0.33, 0.295, 0), Color("f0b4a4"), Vector3(0.8, 0.8, 1.1), 7)
+	for z: float in [0.08, -0.08]:
+		k.cone(0.02, 0.0, 0.13, Vector3(0.27, 0.41, z * 1.2), Palette.SAND, 6, Vector3(signf(z) * 0.7, 0, -0.5))
+		k.ball(0.03, Vector3(0.22, 0.36, z * 1.35), Color("7a5a4e"), Vector3(0.7, 0.5, 1.4), 5)
+	_eyes(k, Vector3(0.325, 0.35, 0), 0.045)
+	k.cone(0.075, 0.075, 0.03, Vector3(0.18, 0.3, 0), MeshKit.TINT, 9, Vector3(0, 0, PI / 2 - 0.4))
+	k.ball(0.026, Vector3(0.22, 0.215, 0), Palette.GOLD, Vector3.ONE, 6)
+	k.part(4, 0.28).box(Vector3(0.14, 0.015, 0.015), Vector3(-0.26, 0.26, 0), Palette.PAPER, Vector3(0, 0, 0.7))
+
+
+static func _dog(k: MeshKit) -> void:
+	var fur := Color("d9a566")
+	_legs(k, 0.07, 0.04, 0.09, 0.018, fur)
+	k.ball(0.075, Vector3(0, 0.14, 0), fur, Vector3(1.5, 0.85, 0.85), 8)
+	k.ball(0.062, Vector3(0.13, 0.225, 0), fur, Vector3(1.05, 1, 0.95), 8)
+	k.ball(0.034, Vector3(0.185, 0.21, 0), Palette.PAPER, Vector3(1.2, 0.8, 0.9), 6)
+	k.ball(0.014, Vector3(0.22, 0.222, 0), Palette.INK, Vector3.ONE, 5)
+	for z: float in [0.055, -0.055]:
+		k.ball(0.032, Vector3(0.105, 0.235, z), Color("8a5f4b"), Vector3(0.6, 1.4, 0.5), 6)
+	_eyes(k, Vector3(0.18, 0.245, 0), 0.028, 0.01)
+	k.cone(0.05, 0.05, 0.025, Vector3(0.085, 0.18, 0), MeshKit.TINT, 8, Vector3(0, 0, PI / 2 - 0.7))
+	k.part(4, 0.16).cone(0.016, 0.01, 0.12, Vector3(-0.14, 0.21, 0), fur, 5, Vector3(0, 0, 0.6))
+
+
+static func _cat(k: MeshKit) -> void:
+	var fur := Color("ccc6dc")
+	_legs(k, 0.065, 0.035, 0.085, 0.016, fur)
+	k.ball(0.068, Vector3(0, 0.13, 0), fur, Vector3(1.5, 0.85, 0.8), 8)
+	for x: float in [-0.05, 0.0, 0.05]:
+		k.box(Vector3(0.018, 0.012, 0.09), Vector3(x, 0.187, 0), Color("6a6480"))
+	k.ball(0.062, Vector3(0.12, 0.215, 0), fur, Vector3(0.95, 0.95, 1.05), 8)
+	for z: float in [0.036, -0.036]:
+		k.cone(0.024, 0.0, 0.055, Vector3(0.115, 0.285, z), fur, 4)
+		k.box(Vector3(0.005, 0.004, 0.07), Vector3(0.17, 0.2, z * 1.6), Palette.PAPER)
+	k.ball(0.009, Vector3(0.18, 0.21, 0), Color("f0a4a4"), Vector3.ONE, 5)
+	_eyes(k, Vector3(0.17, 0.23, 0), 0.026, 0.011)
+	k.cone(0.045, 0.045, 0.022, Vector3(0.078, 0.17, 0), MeshKit.TINT, 8, Vector3(0, 0, PI / 2 - 0.7))
+	k.part(4, 0.14).cone(0.014, 0.012, 0.19, Vector3(-0.13, 0.22, 0), fur, 5, Vector3(0, 0, 0.25))
+
+
+static func _bear(k: MeshKit) -> void:
+	var fur := Color("c99a72")
+	_legs(k, 0.13, 0.1, 0.13, 0.05, fur.darkened(0.12))
+	k.ball(0.2, Vector3(-0.02, 0.26, 0), fur, Vector3(1.25, 0.95, 0.95), 11)
+	k.ball(0.125, Vector3(0.23, 0.37, 0), fur, Vector3.ONE, 9)
+	k.ball(0.06, Vector3(0.335, 0.34, 0), Color("d8ae88"), Vector3(1.1, 0.8, 1), 7)
+	k.ball(0.022, Vector3(0.395, 0.355, 0), Palette.INK, Vector3.ONE, 5)
+	for z: float in [0.09, -0.09]:
+		k.ball(0.042, Vector3(0.2, 0.475, z), fur.darkened(0.12), Vector3(0.6, 1, 1), 7)
+	_eyes(k, Vector3(0.325, 0.41, 0), 0.05, 0.016)
+	k.cone(0.13, 0.13, 0.045, Vector3(0.13, 0.31, 0), MeshKit.TINT, 10, Vector3(0, 0, PI / 2 - 0.45))
+	k.box(Vector3(0.03, 0.12, 0.06), Vector3(0.17, 0.2, 0.09), MeshKit.TINT, Vector3(0, 0, 0.2))
+	k.ball(0.04, Vector3(-0.27, 0.28, 0), fur.darkened(0.12), Vector3.ONE, 6)
+
+
+static func _owl(k: MeshKit) -> void:
+	var down := Color("dcc09c")
+	k.part(0).from(Vector3(0, 0.75, 0))
+	k.ball(0.09, Vector3.ZERO, down, Vector3(1.15, 1.05, 0.95), 9)
+	k.ball(0.065, Vector3(0.05, -0.015, 0), Palette.PAPER, Vector3(0.8, 1.05, 0.8), 8)
+	k.ball(0.075, Vector3(0.06, 0.09, 0), down, Vector3(0.95, 0.9, 1.1), 8)
+	for z: float in [0.035, -0.035]:
+		k.ball(0.03, Vector3(0.12, 0.1, z), Palette.GOLD, Vector3(0.5, 1, 1), 7)
+		k.ball(0.014, Vector3(0.135, 0.1, z), Palette.INK, Vector3(0.6, 1, 1), 5)
+		k.cone(0.02, 0.0, 0.05, Vector3(0.05, 0.165, z * 1.3), down.darkened(0.2), 4)
+	k.cone(0.014, 0.0, 0.04, Vector3(0.14, 0.075, 0), Palette.EMBER, 4, Vector3(0, 0, -PI / 2 - 0.5))
+	k.cone(0.07, 0.07, 0.024, Vector3(0.035, 0.045, 0), MeshKit.TINT, 9, Vector3(0, 0, -0.2))
+	k.box(Vector3(0.12, 0.014, 0.08), Vector3(-0.13, -0.02, 0), down.darkened(0.2))
+	for z: float in [1.0, -1.0]:
+		k.part(5 if z > 0 else 6, 0.02).box(Vector3(0.13, 0.016, 0.24), Vector3(-0.01, 0.02, 0.19 * z), down.darkened(0.12))
+		k.box(Vector3(0.09, 0.014, 0.1), Vector3(-0.025, 0.02, 0.35 * z), down.darkened(0.25))
+	k.part(0).from(Vector3.ZERO)
+
+
+static func _bunny(k: MeshKit) -> void:
+	var fur := Palette.PAPER
+	k.part(1, 0.04).ball(0.032, Vector3(-0.02, 0.025, 0.035), fur, Vector3(1.6, 0.7, 0.8), 6)
+	k.part(2, 0.04).ball(0.032, Vector3(-0.02, 0.025, -0.035), fur, Vector3(1.6, 0.7, 0.8), 6)
+	k.part(0).ball(0.065, Vector3(-0.015, 0.085, 0), fur, Vector3(1.2, 1, 0.95), 8)
+	k.ball(0.048, Vector3(0.065, 0.155, 0), fur, Vector3(1.05, 1, 0.95), 8)
+	for z: float in [0.02, -0.02]:
+		k.ball(0.018, Vector3(0.045, 0.25, z * 1.3), fur, Vector3(0.6, 3.3, 0.9), 6)
+		k.ball(0.01, Vector3(0.056, 0.25, z * 1.3), Color("f0b4b4"), Vector3(0.5, 4.2, 0.9), 5)
+	k.ball(0.009, Vector3(0.115, 0.155, 0), Color("f0a4a4"), Vector3.ONE, 5)
+	_eyes(k, Vector3(0.102, 0.172, 0), 0.024, 0.009)
+	k.ball(0.028, Vector3(-0.09, 0.09, 0), Color.WHITE, Vector3.ONE, 6)
+	k.cone(0.045, 0.04, 0.02, Vector3(0.04, 0.12, 0), MeshKit.TINT, 8, Vector3(0, 0, -0.5))
+
+
+## Bright as a lantern, with your flag in her teeth.
+static func _fairy_fox(k: MeshKit) -> void:
+	var fur := Color("ffb066")
+	_legs(k, 0.09, 0.045, 0.13, 0.017, Color("a0603a"))
+	k.ball(0.085, Vector3(0, 0.19, 0), fur, Vector3(1.6, 0.85, 0.85), 9)
+	k.ball(0.07, Vector3(0.17, 0.28, 0), fur, Vector3(1, 0.95, 1.05), 8)
+	k.cone(0.045, 0.012, 0.1, Vector3(0.245, 0.262, 0), Palette.PAPER, 6, Vector3(0, 0, -PI / 2))
+	k.ball(0.014, Vector3(0.295, 0.265, 0), Palette.INK, Vector3.ONE, 5)
+	for z: float in [0.045, -0.045]:
+		k.cone(0.032, 0.0, 0.1, Vector3(0.15, 0.375, z), fur, 4)
+		k.cone(0.016, 0.0, 0.06, Vector3(0.162, 0.37, z), Color("a0603a"), 4)
+	_eyes(k, Vector3(0.225, 0.3, 0), 0.032, 0.012)
+	k.part(4, 0.2)
+	for i in 4:
+		k.ball([0.05, 0.07, 0.065, 0.045][i], Vector3(-0.15 - i * 0.065, 0.22 + i * 0.05, 0), [fur, fur, fur.lightened(0.2), Color("fff6c8")][i], Vector3.ONE, 7)
+	k.part(0)
+	for i in 6:
+		var a := i * TAU / 6
+		k.ball(0.014, Vector3(cos(a) * 0.24, 0.3 + sin(i * 2.0) * 0.12, sin(a) * 0.2), Color("fff6a8"), Vector3.ONE, 4)
+	k.box(Vector3(0.012, 0.2, 0.012), Vector3(0.27, 0.23, 0.0), Palette.WOOD_DARK, Vector3(PI / 2, 0, 0))
+	k.box(Vector3(0.01, 0.09, 0.12), Vector3(0.27, 0.19, 0.12), Palette.PLAYERS[0])
+
+
+# ---------------------------------------------------------------- who lives in the fairy forest
+
+const VINE := Color("c79ad0")
+const THORN := Color("f08a9c")
+
+
+static func _thornling(k: MeshKit) -> void:
+	k.part(1, 0.08).box(Vector3(0.025, 0.08, 0.025), Vector3(0, 0.04, 0.035), VINE)
+	k.part(2, 0.08).box(Vector3(0.025, 0.08, 0.025), Vector3(0, 0.04, -0.035), VINE)
+	k.part(0).ball(0.085, Vector3(0, 0.15, 0), VINE, Vector3.ONE, 8)
+	for i in 11:
+		var a := i * 2.4
+		var y := -0.7 + i * 0.16
+		var out := Vector3(cos(a) * sqrt(maxf(0.0, 1 - y * y)), y, sin(a) * sqrt(maxf(0.0, 1 - y * y)))
+		if out.x < 0.75:
+			k.cone(0.02, 0.0, 0.075, Vector3(0, 0.15, 0) + out * 0.11, THORN, 4, Vector3(atan2(out.z, maxf(0.01, absf(out.y))) * signf(out.y + 0.01), 0, -asin(clampf(out.x, -1, 1))))
+	for z: float in [0.032, -0.032]:
+		k.ball(0.024, Vector3(0.072, 0.17, z), Palette.PAPER, Vector3.ONE, 6)
+		k.ball(0.01, Vector3(0.094, 0.17, z), Palette.INK, Vector3.ONE, 4)
+
+
+static func _puffcap(k: MeshKit) -> void:
+	k.part(1, 0.06).ball(0.03, Vector3(0.01, 0.025, 0.045), Palette.SAND, Vector3(1.4, 0.8, 1), 6)
+	k.part(2, 0.06).ball(0.03, Vector3(0.01, 0.025, -0.045), Palette.SAND, Vector3(1.4, 0.8, 1), 6)
+	k.part(0).cone(0.085, 0.065, 0.2, Vector3(0, 0.13, 0), Palette.PAPER, 9)
+	k.ball(0.17, Vector3(0, 0.24, 0), Color("e58fb8"), Vector3(1, 0.68, 1), 11)
+	for i in 6:
+		var a := i * TAU / 6
+		k.ball(0.028, Vector3(cos(a) * 0.12, 0.3, sin(a) * 0.12), Palette.PAPER, Vector3(1, 0.5, 1), 6)
+	k.ball(0.035, Vector3(0, 0.35, 0), Palette.PAPER, Vector3(1, 0.5, 1), 6)
+	for z: float in [0.03, -0.03]:  # half asleep itself
+		k.box(Vector3(0.01, 0.008, 0.032), Vector3(0.076, 0.15, z), Palette.INK)
+	k.ball(0.014, Vector3(0.078, 0.11, 0), Palette.INK, Vector3(0.5, 1.2, 1), 5)
+
+
+static func _wisp(k: MeshKit) -> void:
+	k.part(0).ball(0.075, Vector3(0, 0.36, 0), Color("b6f4ff"), Vector3.ONE, 9)
+	k.cone(0.07, 0.0, 0.17, Vector3(-0.015, 0.48, 0), Color("8fdcf4"), 8, Vector3(0, 0, 0.25))
+	for i in 3:
+		k.ball(0.03 - i * 0.007, Vector3(-0.03 - i * 0.03, 0.25 - i * 0.055, 0), Color("d8fbff"), Vector3.ONE, 5)
+	_eyes(k, Vector3(0.068, 0.37, 0), 0.027, 0.014)
+	k.box(Vector3(0.008, 0.008, 0.03), Vector3(0.073, 0.335, 0), Palette.INK)
+	k.part(3, 0.36).cone(0.01, 0.01, 0.12, Vector3(0.08, 0.31, 0.08), Palette.WOOD, 4, Vector3(0, 0, PI / 2))
+	k.box(Vector3(0.05, 0.065, 0.05), Vector3(0.14, 0.265, 0.08), Palette.GOLD.lightened(0.2))
+
+
+static func _roller(k: MeshKit) -> void:
+	k.part(1, 0.2).ball(0.2, Vector3(0, 0.2, 0), VINE, Vector3.ONE, 9)
+	for i in 5:
+		k.cone(0.205, 0.205, 0.025, Vector3(0, 0.2, 0), VINE.darkened(0.2) if i % 2 else VINE.lightened(0.15), 12, Vector3(i * 0.63, 0, i * 1.1))
+	for i in 14:
+		var a := i * 2.4
+		var y := -0.9 + i * 0.138
+		var out := Vector3(cos(a) * sqrt(maxf(0.0, 1 - y * y)), y, sin(a) * sqrt(maxf(0.0, 1 - y * y)))
+		k.ball(0.03, Vector3(0, 0.2, 0) + out * 0.215, THORN, Vector3.ONE, 4)
+
+
+static func _bramble(k: MeshKit) -> void:
+	for i in 7:
+		var a := i * TAU / 7
+		var way := Vector3(cos(a), 0, sin(a))
+		k.part(0).cone(0.045, 0.03, 0.3, way * 0.16 + Vector3(0, 0.13, 0), VINE, 6, Vector3(sin(a) * 0.7, 0, -cos(a) * 0.7))
+		k.cone(0.03, 0.012, 0.24, way * 0.31 + Vector3(0, 0.2, 0), VINE.lightened(0.1), 5, Vector3(sin(a) * 2.0, 0, -cos(a) * 2.0))
+		k.cone(0.02, 0.0, 0.08, way * 0.2 + Vector3(0, 0.27, 0), THORN, 4)
+		k.cone(0.018, 0.0, 0.07, way * 0.3 + Vector3(0, 0.29, 0), THORN, 4, Vector3(0.3, 0, 0.2))
+	k.ball(0.11, Vector3(0, 0.12, 0), VINE.darkened(0.15), Vector3.ONE, 8)
+	k.part(3, 0.1).cone(0.05, 0.02, 0.4, Vector3(0.03, 0.3, 0), VINE, 6, Vector3(0, 0, -0.25))
+	k.ball(0.06, Vector3(0.09, 0.5, 0), THORN, Vector3(1.2, 0.9, 1), 7)
+
+
+static func _toad_baron(k: MeshKit) -> void:
+	var skin := Color("a8d080")
+	for z: float in [1.0, -1.0]:
+		k.part(1 if z > 0 else 2, 0.2).ball(0.16, Vector3(-0.1, 0.14, 0.3 * z), skin.darkened(0.1), Vector3(1.4, 0.9, 0.8), 8)
+		k.ball(0.09, Vector3(0.14, 0.05, 0.31 * z), skin.darkened(0.1), Vector3(1.7, 0.45, 1.1), 7)
+	k.part(0).ball(0.38, Vector3(0, 0.42, 0), skin, Vector3(1, 0.9, 1.08), 13)
+	k.ball(0.32, Vector3(0.12, 0.35, 0), Color("e8eab0"), Vector3(0.9, 0.9, 0.98), 12)
+	k.ball(0.27, Vector3(0.12, 0.76, 0), skin, Vector3(1.05, 0.72, 1.3), 11)
+	k.box(Vector3(0.03, 0.022, 0.46), Vector3(0.395, 0.71, 0), Palette.INK)
+	for z: float in [0.19, -0.19]:
+		k.ball(0.095, Vector3(0.17, 0.95, z), skin, Vector3.ONE, 8)
+		k.ball(0.065, Vector3(0.235, 0.97, z), Palette.GOLD, Vector3.ONE, 8)
+		k.ball(0.03, Vector3(0.29, 0.97, z), Palette.INK, Vector3(0.6, 1.3, 1), 6)
+	k.cone(0.2, 0.2, 0.025, Vector3(0.05, 1.02, 0), Color("5a4a86"), 12)
+	k.cone(0.13, 0.13, 0.26, Vector3(0.04, 1.15, 0), Color("5a4a86"), 11)
+	k.cone(0.134, 0.134, 0.045, Vector3(0.04, 1.05, 0), Palette.GOLD, 11)
+	k.box(Vector3(0.05, 0.09, 0.2), Vector3(0.42, 0.55, 0), Palette.PLAYERS[0], Vector3(0.0, 0, 0.2))
+	k.part(3, 0.5).cone(0.025, 0.025, 0.62, Vector3(0.36, 0.31, 0.4), Palette.WOOD_DARK, 6)
+	k.ball(0.055, Vector3(0.36, 0.64, 0.4), Palette.GOLD, Vector3.ONE, 7)
+
+
+static func _trickster(k: MeshKit) -> void:
+	k.from(Vector3.ZERO)
+	for z: float in [1.0, -1.0]:
+		k.part(1 if z > 0 else 2, 0.3).cone(0.04, 0.05, 0.3, Vector3(0, 0.15, 0.07 * z), Color("8fd0b0") if z > 0 else Color("e8a0c8"), 7)
+		k.cone(0.045, 0.0, 0.16, Vector3(0.08, 0.04, 0.07 * z), Palette.GOLD, 6, Vector3(0, 0, -PI / 2 + 0.35))
+	k.part(0).cone(0.17, 0.09, 0.36, Vector3(0, 0.46, 0), Color("8fd0b0"), 9)
+	k.cone(0.175, 0.13, 0.17, Vector3(0, 0.37, 0), Color("e8a0c8"), 9)
+	k.ball(0.115, Vector3(0.02, 0.73, 0), Palette.PAPER, Vector3.ONE, 9)
+	k.ball(0.03, Vector3(0.135, 0.72, 0), Color("e8a0c8"), Vector3.ONE, 6)
+	_eyes(k, Vector3(0.118, 0.765, 0), 0.04, 0.017)
+	k.box(Vector3(0.012, 0.014, 0.1), Vector3(0.12, 0.675, 0), Palette.INK)
+	for z: float in [1.0, -1.0]:
+		k.cone(0.07, 0.0, 0.32, Vector3(-0.01, 0.92, 0.13 * z), Color("8fd0b0") if z > 0 else Color("e8a0c8"), 7, Vector3(0.95 * z, 0, 0.1))
+		k.ball(0.032, Vector3(-0.02, 1.01, 0.26 * z), Palette.GOLD, Vector3.ONE, 6)
+	k.part(4, 0.6).cone(0.035, 0.04, 0.26, Vector3(0.02, 0.48, -0.17), Color("e8a0c8"), 7)
+	k.part(3, 0.6).cone(0.035, 0.04, 0.26, Vector3(0.02, 0.48, 0.17), Color("8fd0b0"), 7)
+	k.cone(0.02, 0.02, 0.42, Vector3(0.18, 0.36, 0.18), Palette.WOOD, 5, Vector3(0, 0, -PI / 2))
+	k.ball(0.07, Vector3(0.4, 0.36, 0.18), Palette.GOLD, Vector3.ONE, 6)
+
+
+static func _bramble_king(k: MeshKit) -> void:
+	var s := 2.0
+	for z: float in [1.0, -1.0]:
+		k.part(1 if z > 0 else 2, 0.24 * s).cone(0.09 * s, 0.06 * s, 0.24 * s, Vector3(0, 0.12, 0.1 * z) * s, VINE.darkened(0.15), 7)
+	k.part(0).ball(0.22 * s, Vector3(0, 0.42, 0) * s, VINE, Vector3(0.95, 1.15, 1.1), 10)
+	for i in 4:
+		k.cone(0.225 * s, 0.225 * s, 0.03 * s, Vector3(0, 0.33 + i * 0.07, 0) * s, VINE.lightened(0.14) if i % 2 else VINE.darkened(0.2), 11, Vector3(0.2 - i * 0.13, 0, 0.15 * (i % 3 - 1)))
+	k.ball(0.13 * s, Vector3(0.05, 0.73, 0) * s, Color("8a6aa0"), Vector3.ONE, 9)
+	for z: float in [0.05, -0.05]:
+		k.ball(0.03 * s, Vector3(0.155, 0.75, z) * s, Palette.GOLD, Vector3(0.6, 0.8, 1.1), 6)
+	k.box(Vector3(0.02, 0.02, 0.1) * s, Vector3(0.165, 0.68, 0) * s, THORN)
+	for i in 8:
+		var a := i * TAU / 8
+		k.cone(0.03 * s, 0.0, (0.2 if i % 2 else 0.13) * s, Vector3(0.03 + cos(a) * 0.1, 0.89, sin(a) * 0.1) * s, THORN, 5, Vector3(sin(a) * 0.35, 0, -cos(a) * 0.35))
+	for z: float in [1.0, -1.0]:
+		k.part(3 if z > 0 else 4, 0.55 * s).cone(0.04 * s, 0.065 * s, 0.38 * s, Vector3(0.06, 0.38, 0.27 * z) * s, VINE, 7, Vector3(-0.15 * z, 0, 0))
+		for i in 4:
+			k.cone(0.02 * s, 0.0, 0.1 * s, Vector3(0.1, 0.16 + i * 0.07, 0.3 * z) * s, THORN, 4, Vector3(0, 0, -1.2))
+
+
+static func _great_tree(k: MeshKit) -> void:
+	var bark := Color("a9808c")
+	k.cone(0.4, 0.2, 1.1, Vector3(0, 0.5, 0), bark, 11)
+	for i in 6:
+		var a := i * TAU / 6 + 0.3
+		k.cone(0.13, 0.03, 0.55, Vector3(cos(a) * 0.36, 0.07, sin(a) * 0.36), bark.darkened(0.12), 6, Vector3(0, -a, -PI / 2 + 0.35))
+	for i in 5:
+		var a := i * TAU / 5
+		k.cone(0.09, 0.04, 0.5, Vector3(cos(a) * 0.2, 1.15, sin(a) * 0.2), bark, 6, Vector3(sin(a) * 0.7, 0, -cos(a) * 0.7))
+	for i in 9:
+		var a := i * 2.4
+		var out := 0.2 + (i % 3) * 0.2
+		k.ball(0.4 - (i % 3) * 0.05, Vector3(cos(a) * out, 1.55 + sin(i * 1.7) * 0.2, sin(a) * out), [Color("e8a8d0"), Color("d488c8"), Color("f4c4dc")][i % 3], Vector3(1, 0.8, 1), 9)
+	k.cone(0.11, 0.11, 0.05, Vector3(0.3, 0.42, 0), Palette.WOOD_DARK, 10, Vector3(0, 0, PI / 2 - 0.18))
+	for i in 7:
+		var a := i * TAU / 7
+		var at := Vector3(cos(a) * 0.55, 1.12 + sin(i * 2.6) * 0.1, sin(a) * 0.55)
+		k.cone(0.006, 0.006, 0.2, at + Vector3(0, 0.13, 0), Palette.WOOD_DARK, 4)
+		k.ball(0.05, at, Palette.GOLD.lightened(0.3), Vector3(1, 1.3, 1), 6)
+
+
+static func _fox_den(k: MeshKit) -> void:
+	k.ball(0.48, Vector3(0, 0.02, 0), Palette.LEAF_LIGHT, Vector3(1, 0.85, 1), 13)
+	k.cone(0.23, 0.23, 0.14, Vector3(0.38, 0.17, 0), Palette.WOOD, 12, Vector3(0, 0, PI / 2 - 0.2))
+	k.cone(0.17, 0.17, 0.16, Vector3(0.385, 0.17, 0), Palette.INK, 12, Vector3(0, 0, PI / 2 - 0.2))
+	k.from(Vector3(0.0, 0.4, 0.04))
+	_mushroom(k, 0.7, Palette.PLAYERS[4])
+	k.from(Vector3(0.36, 0.0, -0.3))
+	_glow_flower(k)
+	k.from(Vector3(0.62, 0.0, 0.18))  # asleep in front, curled up
+	k.ball(0.12, Vector3(0, 0.07, 0), Color("ffb066"), Vector3(1.15, 0.6, 1), 9)
+	k.ball(0.06, Vector3(0.09, 0.1, 0.06), Color("ffb066"), Vector3.ONE, 7)
+	k.ball(0.05, Vector3(0.02, 0.09, 0.12), Color("fff6c8"), Vector3(1.6, 0.8, 0.8), 6)
+	for z: float in [0.03, 0.09]:
+		k.cone(0.022, 0.0, 0.06, Vector3(0.08, 0.17, z), Color("ffb066"), 4)
+	k.from(Vector3.ZERO)
+
+
+static func _burrow(k: MeshKit) -> void:
+	k.ball(0.27, Vector3(0, 0, 0), DIRT, Vector3(1, 0.3, 1), 11)
+	k.cone(0.16, 0.14, 0.02, Vector3(0.02, 0.08, 0), Palette.INK, 11, Vector3(0, 0, -0.12))
+	for i in 5:
+		var a := i * TAU / 5
+		k.ball(0.045, Vector3(cos(a) * 0.27, 0.02, sin(a) * 0.27), DIRT.lightened(0.15), Vector3.ONE, 5)
+
+
+static func _magic_door(k: MeshKit) -> void:
+	for z: float in [0.27, -0.27]:
+		k.cone(0.06, 0.045, 0.72, Vector3(0, 0.36, z), Color("a9808c"), 7)
+		k.ball(0.07, Vector3(0, 0.74, z), Color("e8a8d0"), Vector3.ONE, 7)
+	k.cone(0.3, 0.3, 0.08, Vector3(0, 0.66, 0), Color("a9808c"), 14, Vector3(0, 0, PI / 2))
+	k.box(Vector3(0.03, 0.6, 0.46), Vector3(0, 0.32, 0), Color("8ff0e8"))
+	k.cone(0.23, 0.23, 0.035, Vector3(0, 0.63, 0), Color("8ff0e8"), 14, Vector3(0, 0, PI / 2))
+	for i in 5:
+		k.ball(0.025, Vector3(0.03 * (1 if i % 2 else -1), 0.2 + i * 0.12, 0.14 * sin(i * 2.2)), Color.WHITE, Vector3.ONE, 5)
+
+
+static func _mushroom(k: MeshKit, s: float, cap: Color) -> void:
+	k.cone(0.06 * s, 0.045 * s, 0.24 * s, Vector3(0, 0.12, 0) * s, Palette.PAPER, 8)
+	k.ball(0.15 * s, Vector3(0, 0.24, 0) * s, cap, Vector3(1, 0.62, 1), 11)
+	for i in 5:
+		var a := i * TAU / 5
+		k.ball(0.026 * s, Vector3(cos(a) * 0.105, 0.295, sin(a) * 0.105) * s, Palette.PAPER, Vector3(1, 0.6, 1), 6)
+	k.from(Vector3(0.13 * s, 0, 0.07 * s))
+	k.cone(0.03 * s, 0.024 * s, 0.12 * s, Vector3(0, 0.06, 0) * s, Palette.PAPER, 6)
+	k.ball(0.075 * s, Vector3(0, 0.13, 0) * s, cap.lightened(0.2), Vector3(1, 0.62, 1), 8)
+	k.from(Vector3.ZERO)
+
+
+static func _fairy_tree(k: MeshKit) -> void:
+	var bark := Color("8a6a86")
+	k.cone(0.075, 0.045, 0.34, Vector3(0, 0.16, 0), bark, 7, Vector3(0, 0, 0.18))
+	k.cone(0.05, 0.03, 0.3, Vector3(-0.02, 0.42, 0), bark, 6, Vector3(0, 0, -0.32))
+	for i in 5:
+		var a := i * 2.4
+		k.ball(0.17 - (i % 2) * 0.03, Vector3(cos(a) * 0.13, 0.62 + (i % 3) * 0.08, sin(a) * 0.13), [Color("9a7ac8"), Color("b490dc"), Color("7f9fd8")][i % 3], Vector3(1, 0.85, 1), 8)
+	k.cone(0.005, 0.005, 0.12, Vector3(0.2, 0.52, 0.05), bark, 4)
+	k.ball(0.036, Vector3(0.2, 0.45, 0.05), Palette.GOLD.lightened(0.3), Vector3(1, 1.3, 1), 6)
+
+
+static func _glow_flower(k: MeshKit) -> void:
+	for i in 3:
+		var a := i * TAU / 3
+		var at := Vector3(cos(a) * 0.08, 0, sin(a) * 0.08)
+		k.cone(0.01, 0.008, 0.16 + i * 0.03, at + Vector3(0, 0.08, 0), Palette.LEAF, 4)
+		k.ball(0.036, at + Vector3(0, 0.17 + i * 0.03, 0), [Color("a8f8f0"), Color("fff0a8"), Color("f8b8e8")][i], Vector3(1, 0.8, 1), 6)
 

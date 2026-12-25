@@ -113,6 +113,13 @@ func _ready() -> void:
 		campaign.name_ship(called)
 		_done("horn")
 		hud.banner("The %s!" % campaign.home.ship.name))
+	hud.animal_unlocked.connect(func(kind: String) -> void:
+		campaign.unlock_animal(kind)
+		_done("win")
+		hud.ask_animals(campaign))
+	hud.animal_picked.connect(func(sid: int, kind: String) -> void:
+		campaign.set_animal(sid, kind)
+		_done("tap"))
 	hud.giant_named.connect(func(called: String) -> void:
 		campaign.name_giant(called)
 		_done("horn")
@@ -177,6 +184,11 @@ func _arrive() -> void:
 	elif campaign.home.egg:
 		hud.banner("Your egg is home!")
 		hud.hint("Tap Your egg, then tap where its nest should go")
+	elif campaign.quest_done("fox") and not campaign.has_den():
+		hud.banner("The fairy fox came along!")
+		hud.hint("Tap Fox den, then tap where she should live")
+	elif int(campaign.home.picks) > 0:
+		hud.ask_unlock(campaign)
 	elif campaign.knows_siege() and not campaign.has_workshop():
 		hud.hint("The engineer is here! Tap Workshop, then tap where she should live")
 	elif int(campaign.home.trips) == 0 and campaign.home.buildings.size() == 1:
@@ -292,6 +304,9 @@ func _on_tile(tile: int) -> void:
 			sfx.play("roar", -4.0)
 			world.effects.puff(world.terrain.tile_top(tile) + Vector3(0, 0.8, 0), Palette.EMBER, 20, 0.22)
 			hud.ask_name(campaign, true)
+		elif kind == "fox_den":
+			if int(campaign.home.picks) > 0:
+				hud.ask_unlock(campaign)
 		elif kind == "siege_workshop":
 			world.effects.puff(world.terrain.tile_top(tile) + Vector3(0, 0.6, 0), Palette.GOLD, 18, 0.2)
 			hud.banner("The engineer moves in!")

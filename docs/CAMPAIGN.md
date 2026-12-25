@@ -259,6 +259,19 @@ you have been to: from then on the next island (or another try) is a choice at t
   everybody in front of him, steps over walls, stomps, eats a snack beside a house to heal. One each. Ogres are something else, smaller, for later.
 - Keepsake: the giant's flower.
 
+## Fairy fox quest (built in 0.17; Dan, 2026-12-24)
+
+Three islands with a look of their own (`fairy`): she steals your flag (mushroom meadow, 8 rounds, the Toad Baron who leaps on a marked spot), runs through magic doors that your
+squads can use too (lantern woods, 8, the Twin Tricksters who swap places), and leads you to her forest (10, guard the great tree from creeping brambles, the Bramble King who heals
+while brambles stand).
+
+- **Tag:** the fox runs about in some rounds. Two squads close to her at once catch her: 5 supplies each, and one squad turns into animals until the round ends. Nobody hurts her.
+- **The prize:** her den at home, where you pick an animal for each squad. In battle the button above a card turns them into it, **until you turn them back** (Dan).
+  Each animal is a class of its own: cows charge, dogs or cats fight as a pack, bears block, owls fly over anything, bunnies dig a burrow from where they stand to where you send them
+  that every squad can hop through (`core/animals.gd`). An animal has `pack` in `data/units.json`: how many of them a squad of five becomes.
+- **One animal for each win** (Dan). She keeps turning up (`again` in the quest) until you have them all. More can be added to `animals` in `data/campaign.json`.
+- On the way: lucky paw (squads 12% faster), fox lantern (boats take 25% longer). Keepsake: the fox's bell.
+
 ## Siege quest (built in 0.13)
 
 One island, ten rounds, open from the third trip on. An old quarry: raiders want the engineer's machines. **Keep her workshop standing.** A trebuchet already stands there and everyone

@@ -22,5 +22,8 @@
        "beach": {"rock": 0.2}, "inland": {"ruin": 0.2, "tree": 0.12, "stump": 0.1, "bush": 0.16, "footprint": 0.12}, "tall": {}, "around": {"sea_rock": 4}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
   "lawn": {"grass": ["7fa05c", "94b066", "a8bc74"], "sand": "c9b594", "wet": "a3917a", "cliff": "cfc4c0", "cliff_low": "8f8292", "path": "9c8a72", "sea": "3a6478", "deep": "2c4c60", "foam": "e4e0e6", "sky": "a596b4",
        "shade": "a79cd0", "shade_power": 0.5, "sun": "ffe2bc", "sun_power": 0.64,
-       "beach": {"bare_tree": 0.1, "old_lantern": 0.08, "gravestone": 0.14}, "inland": {"bare_tree": 0.16, "gravestone": 0.12, "old_lantern": 0.08}, "tall": {}, "around": {"sea_rock": 5}, "spikes": 0.0, "cracks": 0.0, "drift": ""}
+       "beach": {"bare_tree": 0.1, "old_lantern": 0.08, "gravestone": 0.14}, "inland": {"bare_tree": 0.16, "gravestone": 0.12, "old_lantern": 0.08}, "tall": {}, "around": {"sea_rock": 5}, "spikes": 0.0, "cracks": 0.0, "drift": ""},
+  "fairy": {"grass": ["8f86b8", "a294c4", "b8a6d0"], "sand": "e8cfc0", "wet": "c4a8ac", "cliff": "efe0e6", "cliff_low": "a98cb0", "path": "cbb0b8", "sea": "3b6d94", "deep": "2c5178", "foam": "f6eaf6", "sky": "b79ac0",
+       "shade": "b49ae0", "shade_power": 0.52, "sun": "ffe0cc", "sun_power": 0.62,
+       "beach": {"glow_flower": 0.18, "rock": 0.08}, "inland": {"mushroom": 0.2, "fairy_tree": 0.24, "glow_flower": 0.26}, "tall": {"great_mushroom": 4}, "around": {"sea_rock": 4}, "spikes": 0.0, "cracks": 0.0, "drift": ""}
 }

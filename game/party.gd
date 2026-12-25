@@ -157,7 +157,7 @@ func _about_me() -> Dictionary:
 	var hall := {}
 	if _asked_hall:
 		hall = {"seed": campaign.home.seed, "buildings": campaign.home.buildings, "slopes": campaign.home.slopes, "quest": campaign.home.quest, "dares": campaign.home.get("dares", 0), "units": {}, "dare": _asked_dare}
-	return {"id": my_id, "name": Menu.player_name(), "color": Menu.saved_color(), "vote": me().get("vote", ""), "trips": int(campaign.home.trips), "quest": campaign.home.quest, "met": campaign.home.met,
+	return {"id": my_id, "name": Menu.player_name(), "color": Menu.saved_color(), "vote": me().get("vote", ""), "trips": int(campaign.home.trips), "quest": campaign.home.quest, "met": campaign.home.met, "more": campaign.book.quests.keys().filter(campaign.more_from),
 		"spear": campaign.home.units.has("spear"), "hall": hall, "map": _asked_map, "in": _in}
 
 
@@ -288,6 +288,7 @@ func _hear(id: int, d: Dictionary) -> void:
 	for quest: String in campaign.book.quests:
 		m.quest[quest] = clampi(_whole(d.quest.get(quest)), 0, campaign.book.quests[quest].islands.size()) if d.get("quest") is Dictionary else 0
 	m.met = d.met.filter(func(q: Variant) -> bool: return campaign.book.quests.has(q)) if d.get("met") is Array else []
+	m.more = d.more.filter(func(q: Variant) -> bool: return campaign.book.quests.has(q)) if d.get("more") is Array else []
 	m.spear = d.get("spear") == true
 	m.hall = _good_hall(d.get("hall"))
 	m.map = _good_map(d.get("map"))
@@ -403,7 +404,7 @@ func _publish() -> void:
 
 
 func _tell(who: int) -> void:
-	_send(who, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "in": m.in, "asked": m.get("asked", false), "trips": m.trips, "quest": m.get("quest", {}), "met": m.get("met", [])}),
+	_send(who, Msg.PARTY, {"members": members.values().map(func(m: Dictionary) -> Dictionary: return {"id": m.id, "name": m.name, "color": m.color, "vote": m.vote, "in": m.in, "asked": m.get("asked", false), "trips": m.trips, "quest": m.get("quest", {}), "met": m.get("met", []), "more": m.get("more", [])}),
 		"choices": choices, "phase": phase, "round": _round, "go_in": go_in, "leader": leader, "where": where})
 
 
@@ -474,7 +475,7 @@ func _setup_for(pick: String) -> Dictionary:
 	var someone_new := goers().any(func(m: Dictionary) -> bool: return not m.spear and int(m.trips) < 3)
 	var needs := {}
 	for m: Dictionary in goers():
-		var theirs := campaign.needs_of(m.get("quest", {}), m.get("met", []), int(m.trips))
+		var theirs := campaign.needs_of(m.get("quest", {}), m.get("met", []), int(m.trips), m.get("more", []))
 		for q: String in theirs:
 			needs[q] = mini(int(needs.get(q, 99)), int(theirs[q]))
 	return campaign.trip_setup(pick, someone_new, needs if not needs.is_empty() else {"": 0})

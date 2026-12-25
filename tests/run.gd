@@ -57,6 +57,8 @@ func _init() -> void:
 	_test_lasting_squads()
 	_test_dragon_quest()
 	_test_giant_quest()
+	_test_animals()
+	_test_fox_quest()
 	_test_surprises()
 	_test_siege()
 	_test_cards()
@@ -1496,6 +1498,130 @@ func _test_giant_quest() -> void:
 	ok(cheat.from_dict(fake) and cheat.my_giant().is_empty(), "no giant without the quest")
 
 
+func _flat_battle(perks := {}) -> CoreSim:
+	var sim := CoreSim.new(GameData.all(), 5, {"waves": [1, 1, 2], "trip": {"kind": "trip", "title": "", "story": ""}})
+	sim.add_player(0, "Ann", -1, perks)
+	return sim
+
+
+func _test_animals() -> void:
+	var data: Dictionary = GameData.all()
+	for animal: String in ["cow", "dog", "cat", "bear", "owl", "bunny"]:
+		for kind: String in ["guard", "archer"]:
+			var sim := _flat_battle({"squads": [{"sid": 1, "name": "Tilda", "kind": kind, "level": 3, "deeds": 40, "animal": animal}]})
+			var s := sim.squads_of(0)[0]
+			for m in s.members:
+				m.hp = m.max_hp * 0.5
+			ok(sim.apply(0, {"c": "shift", "squad": s.id}) == "" and s.kind == animal and s.leader == "Tilda" and s.level == 3, "%s turn into %s" % [kind, animal])
+			var health := 0.0
+			for m in s.members:
+				health += m.hp / m.max_hp / sim.squad_size(s)
+			ok(absf(health - 0.5) < 0.16, "hurt squads stay hurt: %.2f" % health)
+			sim._start_wave()
+			for i in 200:
+				sim.step()
+			if not s.members.is_empty():
+				ok(sim.apply(0, {"c": "shift", "squad": s.id}) == "" and s.kind == kind and s.members.size() <= sim.squad_size(s), "and back into %s" % kind)
+			for i in 40:
+				sim.step()
+			ok(sim.units.all(func(u: CoreUnit) -> bool: return u.squad == null or u in u.squad.members), "nobody is left behind")
+			sim.dispose()
+	var sim := _flat_battle({"squads": [{"sid": 1, "name": "Tilda", "kind": "guard", "animal": "raider"}, {"sid": 2, "name": "Bo", "kind": "guard"}]})
+	ok(sim.squads_of(0)[0].animal == "" and sim.apply(0, {"c": "shift", "squad": sim.squads_of(0)[1].id}) != "", "no cheating, and no animal without picking one")
+	sim.dispose()
+	# Burrows
+	sim = _flat_battle({"squads": [{"sid": 1, "name": "Tilda", "kind": "guard", "animal": "bunny"}, {"sid": 2, "name": "Bo", "kind": "guard"}]})
+	var bunnies := sim.squads_of(0)[0]
+	var others := sim.squads_of(0)[1]
+	sim.apply(0, {"c": "shift", "squad": bunnies.id})
+	for i in 40:
+		sim.step()
+	var from := sim.island.tile_at(bunnies.members[0].x, bunnies.members[0].y)
+	var far := from
+	for t in sim.island.level.size():
+		if sim.can_stand(t) and sim.island.ramp[t] < 0 and sim._far(t, from) > sim._far(far, from):
+			far = t
+	ok(sim.apply(0, {"c": "move", "squad": bunnies.id, "tile": far}) == "" and sim.burrows[bunnies.id] == [from, far], "bunnies dig from here to there")
+	for m in others.members:
+		m.x = sim.island.center_x(from)
+		m.y = sim.island.center_y(from)
+	others.tile = far
+	var steps := 0
+	while steps < 20 * 60 and sim.island.tile_at(others.members[0].x, others.members[0].y) != far:
+		steps += 1
+		sim.step()
+	ok(steps < 20 * 5, "and friends hop through in %d ticks" % steps)
+	var raider := sim._add_unit("raider", sim.island.center_x(from), sim.island.center_y(from))
+	ok(sim.nav.field_to("house", sim.buildings.keys(), false)[from] < 0 or sim.nav.is_near(from, sim.nav.field_to("house", sim.buildings.keys(), false)[from]), "raiders can't")
+	raider.dead = true
+	sim.apply(0, {"c": "shift", "squad": bunnies.id})
+	ok(sim.burrows.is_empty() and sim.nav.tunnels.is_empty(), "the burrow closes when they change back")
+	sim.dispose()
+
+
+func _test_fox_quest() -> void:
+	var c := _campaign()
+	ok(not c.shop().has("fox_den") and c.set_animal(1, "bear") != "", "nothing before the quest")
+	for stage in [1, 2, 3]:
+		c.finish(c.trip_setup("fox:%d" % stage).trip, {"won": true})
+	ok(int(c.home.picks) == 1 and c.shop().has("fox_den") and c.perks().paw and c.perks().lantern, "one animal to pick")
+	ok(c.unlock_animal("dog") == "" and c.unlock_animal("bear") != "" and c.animal_choices() == ["dog", "cat"], "one win, one animal; dogs bring cats")
+	c.home.trips = 4
+	c.home.met = c.book.quests.keys()
+	ok(c.my_needs().get("fox") == 3, "she can turn up again")
+	c.finish(c.trip_setup("fox:3").trip, {"won": true})
+	ok(int(c.home.picks) == 1 and c.unlock_animal("bunny") == "" and c.home.animals == ["dog", "bunny"], "another win, another animal")
+	for kind: String in ["cow", "bear", "owl"]:
+		c.finish(c.trip_setup("fox:3").trip, {"won": true})
+		c.unlock_animal(kind)
+	ok(not c.my_needs().has("fox") and not c.more_from("fox"), "once you have them all she stays away")
+	c.finish(c.trip_setup("fox:3").trip, {"won": true})
+	ok(int(c.home.picks) == 0, "and there is nothing more to pick")
+	var sid := int(c.boat_squads()[0].sid)
+	ok(c.set_animal(sid, "owl") == "" and c.perks().squads.any(func(s: Dictionary) -> bool: return s.get("animal", "") == "owl"), "picked at home, brought to battle")
+	_home_build(c, "fox_den")
+	var again := CoreCampaign.new(GameData.all())
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.home.animals.size() == 5 and again.has_den() and again.squad(sid).animal == "owl", "all of it is saved")
+	# Tag
+	var setup := c.trip_setup("fox:1")
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, {})
+	sim._start_wave()
+	sim._pending_boats = [{"kind": "thornling", "count": 1, "delay": 9999.0, "tough": 1.0}]
+	CoreFox.let_out(sim)
+	var fox: CoreUnit = sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == "fairy_fox")[0]
+	var purse: int = sim.players[0].supplies
+	sim.squads_of(0)[0].members[0].x = fox.x + 0.5
+	sim.squads_of(0)[0].members[0].y = fox.y
+	sim.step()
+	ok(sim.units.has(fox), "one squad can't catch her")
+	for i in 2:
+		sim.squads_of(0)[i].members[0].x = fox.x + 0.5 - i
+		sim.squads_of(0)[i].members[0].y = fox.y
+	sim.step()
+	ok(not sim.units.has(fox) and sim.players[0].supplies == purse + 5 and sim.squads_of(0).any(func(s: CoreSquad) -> bool: return s.treat), "two can, and one of them turns into animals")
+	sim._pending_boats.clear()
+	for i in 40:
+		sim.step()
+	ok(sim.phase != CoreSim.FIGHT and sim.squads.all(func(s: CoreSquad) -> bool: return s.base == ""), "until the round ends")
+	sim.dispose()
+	setup = c.trip_setup("fox:3")
+	sim = CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Ann", -1, {})
+	sim.wave = 4
+	sim._start_wave()
+	sim._pending_boats = [{"kind": "thornling", "count": 1, "delay": 9999.0, "tough": 1.0}]
+	for s in sim.squads:
+		s.tile = 0
+		for m in s.members:
+			m.dead = true
+	var first := sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == "bramble").size()
+	for i in 20 * 40:
+		sim.step()
+	ok(first > 0 and sim.units.filter(func(u: CoreUnit) -> bool: return u.kind == "bramble").size() > first, "brambles creep toward the tree")
+	sim.dispose()
+
+
 func _test_surprises() -> void:
 	var c := _campaign()
 	ok(c.surprise("normal", false, c.my_needs()) == "", "the first trip is just a trip")
@@ -1511,7 +1637,7 @@ func _test_surprises() -> void:
 	ok(seen.has("giant:1") and seen.has("dragon:1") and seen.has("siege:1") and seen.has("boat:1"), "every quest turns up: %s" % [seen.keys()])
 	c.home.dry = 9
 	ok(c.surprise("normal", false, c.my_needs()) != "", "nobody waits for ever")
-	c.home.met = ["giant", "siege", "boat"]
+	c.home.met = c.book.quests.keys().filter(func(q: String) -> bool: return c.book.quests[q].trip == "normal")
 	ok(c.surprise("normal", false, c.my_needs()) == "", "a quest you have met is at the horn instead")
 	var trips: int = c.home.trips
 	c.finish(c.trip_setup("giant:1").trip, {"won": false})

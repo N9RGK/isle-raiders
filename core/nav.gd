@@ -7,6 +7,7 @@ var island: CoreIsland
 var blocked := {}
 var gates := {}  # tiles that stop raiders and let your side through
 var walls := {}  # walls and gatehouses: the only buildings that shut the gap at a corner
+var tunnels := {}  # tile -> [tiles]: burrows and magic doors, for soldiers only
 var _cliffs := {}  # a * 4096 + b: steps round a corner where one side is a cliff or the sea, so there is no walking straight across
 var _adjacent: Array = []  # per tile: flat [tile, cost, corner a, corner b, ...]
 var _near := {}
@@ -137,5 +138,11 @@ func field_to(key: String, goals: Array, home: bool) -> PackedInt32Array:
 				dist[b] = d
 				next[b] = t
 				queue.append(b)
+		if home and tunnels.has(t):
+			for b: int in tunnels[t]:
+				if dist[t] + 14 < dist[b]:
+					dist[b] = dist[t] + 14
+					next[b] = t
+					queue.append(b)
 	_cache[key] = next
 	return next

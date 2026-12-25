@@ -54,6 +54,8 @@ sets and every tower in the map maker.
 
 **Done, 0.16.0:** the giant quest (the smashed village, the giant's lawn, a giant of your own), and quests as surprises on ordinary trips.
 
+**Done, 0.17.0:** the fairy fox quest: tag, magic doors, brambles, her den at home, and squads that turn into animals.
+
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
 
 1. **One update at a time.** Dan says "go", and only that update is built.
@@ -70,7 +72,7 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 2. **Siege.** *Built in 0.13.0.* One island, the engineer, catapult crews, trebuchets, the catapult ship.
 3. **Your own boat.** *Built in 0.15.0.* The shipwright, the sailing ship, landing where you tap. A sunk ship is whole again at home.
 **New order (Dan, 2026-12-24): these five first, in one pass, then the rest below.** Each has its own tab in the family's doc.
-   giant (*built in 0.16.0*), fairy fox (chase her, unlock one animal class per win), kraken (one giant atoll, herd it into a cage with foghorns, moves by pools), farm (today's farm goes
+   giant (*built in 0.16.0*), fairy fox (*built in 0.17.0*), kraken (one giant atoll, herd it into a cage with foghorns, moves by pools), farm (today's farm goes
    behind it; each return unlocks the next size), old keep (the Crenellator; opens the royal castle and a new fourth level).
 4. **Mages and sheep.** Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decide first: do
    players keep what they can build now? Suggested: yes.*

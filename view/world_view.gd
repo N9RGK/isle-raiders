@@ -20,6 +20,7 @@ var _flags := {}
 var _relic: Node3D
 var _house_flags := {}
 var _gifts: Array[Node] = []
+var _holes := {}  # "tile kind" -> a burrow or a magic door
 var _my_boat: Node3D
 var _big_bars := {}
 var _chosen: MeshInstance3D
@@ -124,6 +125,9 @@ func show_island(p_island: CoreIsland, my_id: int) -> void:
 	for f: Node in _house_flags.values():
 		f.queue_free()
 	_house_flags.clear()
+	for h: Node in _holes.values():
+		h.queue_free()
+	_holes.clear()
 	for s: Dictionary in _sailing.values():
 		s.node.queue_free()
 	_sailing.clear()
@@ -173,6 +177,7 @@ func show_meta(p_meta: Dictionary) -> void:
 	var colors := {}
 	for p: Dictionary in meta.players:
 		colors[int(p.id)] = int(p.color)
+	_show_holes()
 	units.squad_colors.clear()
 	units.squad_sizes.clear()
 	for s: Dictionary in meta.squads:
@@ -193,6 +198,31 @@ func show_meta(p_meta: Dictionary) -> void:
 	for t: int in _buildings.keys():
 		if not standing.has(t):
 			_topple(t)
+
+
+func _show_holes() -> void:
+	var there := {}
+	for pair: Array in meta.get("burrows", []):
+		for t: Variant in pair:
+			there["%d burrow" % int(t)] = true
+	for pair: Array in meta.get("doors", []):
+		for t: Variant in pair:
+			there["%d magic_door" % int(t)] = true
+	for key: String in _holes.keys():
+		if not there.has(key):
+			_holes[key].queue_free()
+			_holes.erase(key)
+	for key: String in there:
+		if not _holes.has(key):
+			var t := int(key.get_slice(" ", 0))
+			terrain.clear_tile(t)
+			var node := MeshInstance3D.new()
+			node.mesh = Models.get_mesh(key.get_slice(" ", 1))
+			node.material_override = MeshKit.matte()
+			node.position = terrain.tile_top(t)
+			node.rotation.y = t * 0.9
+			add_child(node)
+			_holes[key] = node
 
 
 func show_snapshot(state: Dictionary) -> void:
@@ -239,6 +269,8 @@ func show_events(list: Array) -> void:
 			"aim":
 				var spot := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
 				effects.mark(spot, float(e.r), float(e.wait))
+				if e.has("leap"):
+					continue
 				var ship := int(e.id)
 				get_tree().create_timer(maxf(0.05, float(e.wait) - 1.5)).timeout.connect(func() -> void:
 					var deck := units.where(ship)
@@ -248,6 +280,24 @@ func show_events(list: Array) -> void:
 					if deck != Vector3.INF:
 						effects.shot("great_boulder", deck + Vector3(0, 0.9, 0), func() -> Vector3: return spot, 1.5)
 						get_tree().create_timer(1.5).timeout.connect(func() -> void: rig.shake(0.14)))
+			"shift", "swap", "fox":
+				for at: Array in [[e.x, e.y]] + ([[e.x2, e.y2]] if e.has("x2") else []):
+					effects.puff(Vector3(at[0], terrain.ground(at[0], at[1]) + 0.25, at[1]), Color("f4b8f0"), 18, 0.2)
+			"fox_caught":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.3, e.y), Palette.GOLD, 26, 0.2)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y), e.y), "Got her!")
+			"hop":
+				for t: int in [int(e.tile), int(e.to)]:
+					effects.puff(terrain.tile_top(t) + Vector3(0, 0.12, 0), Palette.PAPER, 2, 0.06)
+			"burrow":
+				for t: int in [int(e.tile), int(e.to)]:
+					effects.puff(terrain.tile_top(t), Models.DIRT, 10, 0.14)
+			"dust":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.2, e.y), Color("f4b8d8"), 22, 0.26)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y), e.y), "Zzz")
+			"bump":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.15, e.y), Palette.CHALK, 10, 0.14)
+				rig.shake(0.06)
 			"grave":
 				var hole := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
 				for i in int(float(e.wait) / 0.18):
