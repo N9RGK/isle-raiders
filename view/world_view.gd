@@ -20,7 +20,9 @@ var _flags := {}
 var _relic: Node3D
 var _house_flags := {}
 var _gifts: Array[Node] = []
+var _holes := {}  # "tile kind" -> a burrow or a magic door
 var _my_boat: Node3D
+var _my_kraken: MeshInstance3D
 var _big_bars := {}
 var _chosen: MeshInstance3D
 var _reach: MeshInstance3D
@@ -124,6 +126,9 @@ func show_island(p_island: CoreIsland, my_id: int) -> void:
 	for f: Node in _house_flags.values():
 		f.queue_free()
 	_house_flags.clear()
+	for h: Node in _holes.values():
+		h.queue_free()
+	_holes.clear()
 	for s: Dictionary in _sailing.values():
 		s.node.queue_free()
 	_sailing.clear()
@@ -173,6 +178,7 @@ func show_meta(p_meta: Dictionary) -> void:
 	var colors := {}
 	for p: Dictionary in meta.players:
 		colors[int(p.id)] = int(p.color)
+	_show_holes()
 	units.squad_colors.clear()
 	units.squad_sizes.clear()
 	for s: Dictionary in meta.squads:
@@ -193,6 +199,80 @@ func show_meta(p_meta: Dictionary) -> void:
 	for t: int in _buildings.keys():
 		if not standing.has(t):
 			_topple(t)
+
+
+func _show_holes() -> void:
+	var there := {}
+	for pair: Array in meta.get("burrows", []):
+		for t: Variant in pair:
+			there["%d burrow" % int(t)] = true
+	for pair: Array in meta.get("doors", []):
+		for t: Variant in pair:
+			there["%d magic_door" % int(t)] = true
+	if not island.pools.is_empty():
+		there["%d kraken_cage" % int(island.pools.cage)] = true
+	for w: Dictionary in meta.get("works", []):
+		there["%d keep_ruin" % int(w.tile)] = true
+	for key: String in _holes.keys():
+		if not there.has(key):
+			_holes[key].queue_free()
+			_holes.erase(key)
+	for key: String in there:
+		if not _holes.has(key):
+			var t := int(key.get_slice(" ", 0))
+			terrain.clear_tile(t)
+			var node := MeshInstance3D.new()
+			node.mesh = Models.get_mesh(key.get_slice(" ", 1))
+			node.material_override = MeshKit.matte()
+			node.position = terrain.tile_top(t)
+			if key.ends_with("kraken_cage"):
+				node.position.y = -0.1
+			node.rotation.y = t * 0.9
+			add_child(node)
+			_holes[key] = node
+
+
+## A tentacle shoots up out of the water, bends over, and goes back down.
+func reach_up(at: Vector3, big: float) -> void:
+	for i in 3 if big > 1.1 else 1:
+		var a := i * TAU / 3 + randf()
+		var arm := MeshInstance3D.new()
+		arm.mesh = Models.get_mesh("tentacle")
+		arm.material_override = MeshKit.matte()
+		arm.scale = Vector3.ONE * big
+		arm.position = at + Vector3(cos(a), 0, sin(a)) * (0.7 * big if big > 1.1 else 0.0) - Vector3(0, 2.2 * big, 0)
+		arm.rotation.y = -a + PI
+		add_child(arm)
+		var t := create_tween()
+		t.tween_property(arm, "position:y", at.y, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(arm, "rotation:z", -0.6, 0.35)
+		t.tween_property(arm, "position:y", at.y - 2.4 * big, 0.6).set_ease(Tween.EASE_IN)
+		t.tween_callback(arm.queue_free)
+	effects.puff(Vector3(at.x, maxf(0.1, at.y), at.z), Palette.FOAM, 20, 0.26)
+	rig.shake(0.14)
+
+
+## At home, in the water beside the boat.
+func show_my_kraken(berth: Array, color: int, grown: int) -> void:
+	if _my_kraken != null:
+		_my_kraken.queue_free()
+		_my_kraken = null
+	if grown < 0 or berth.is_empty():
+		return
+	_my_kraken = MeshInstance3D.new()
+	_my_kraken.mesh = Models.get_mesh("tame_kraken")
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://view/units.gdshader")
+	paint.set_shader_parameter("tint", Palette.player(color))
+	_my_kraken.material_override = paint
+	var out := Vector3(CoreIsland.DX[berth[1]], 0, CoreIsland.DY[berth[1]])
+	var side := Vector3(-out.z, 0, out.x)
+	if side.x + side.z > 0:
+		side = -side  # behind the boat, not under the buttons
+	_my_kraken.position = Vector3(island.center_x(berth[0]), -0.12, island.center_y(berth[0])) + out * 3.1 + side * 3.0
+	_my_kraken.rotation.y = atan2(out.z, -out.x)
+	_my_kraken.scale = Vector3.ONE * (0.5 + grown * 0.13)
+	add_child(_my_kraken)
 
 
 func show_snapshot(state: Dictionary) -> void:
@@ -239,12 +319,89 @@ func show_events(list: Array) -> void:
 			"aim":
 				var spot := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
 				effects.mark(spot, float(e.r), float(e.wait))
+				if e.has("leap"):
+					continue
 				var ship := int(e.id)
 				get_tree().create_timer(maxf(0.05, float(e.wait) - 1.5)).timeout.connect(func() -> void:
 					var deck := units.where(ship)
+					if deck == Vector3.INF:  # from over the hill
+						var way := Vector3(spot.x - island.size / 2.0, 0, spot.z - island.size / 2.0).normalized()
+						deck = spot - way * (island.size * 0.9) + Vector3(0, 1.0, 0)
 					if deck != Vector3.INF:
 						effects.shot("great_boulder", deck + Vector3(0, 0.9, 0), func() -> Vector3: return spot, 1.5)
 						get_tree().create_timer(1.5).timeout.connect(func() -> void: rig.shake(0.14)))
+			"shift", "swap", "fox":
+				for at: Array in [[e.x, e.y]] + ([[e.x2, e.y2]] if e.has("x2") else []):
+					effects.puff(Vector3(at[0], terrain.ground(at[0], at[1]) + 0.25, at[1]), Color("f4b8f0"), 18, 0.2)
+			"fox_caught":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.3, e.y), Palette.GOLD, 26, 0.2)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y), e.y), "Got her!")
+			"hop":
+				for t: int in [int(e.tile), int(e.to)]:
+					effects.puff(terrain.tile_top(t) + Vector3(0, 0.12, 0), Palette.PAPER, 2, 0.06)
+			"burrow":
+				for t: int in [int(e.tile), int(e.to)]:
+					effects.puff(terrain.tile_top(t), Models.DIRT, 10, 0.14)
+			"dust":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.2, e.y), Color("f4b8d8"), 22, 0.26)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y), e.y), "Zzz")
+			"bump":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.15, e.y), Palette.CHALK, 10, 0.14)
+				rig.shake(0.06)
+			"kraken_grab":
+				reach_up(Vector3(e.x, -0.2, e.y), 2.2 if e.get("queen", false) else 1.25)
+			"slam":
+				reach_up(Vector3(e.x, terrain.ground(e.x, e.y) - 0.5, e.y), 1.0)
+				rig.shake(0.12)
+			"bubbles":
+				for i in 5:
+					get_tree().create_timer(i * 0.15).timeout.connect(func() -> void: effects.puff(Vector3(e.x, 0.1, e.y), Palette.FOAM, 5, 0.12))
+			"pool", "kraken_caged":
+				effects.puff(Vector3(e.x, 0.3, e.y), Palette.FOAM, 26, 0.3)
+				rig.shake(0.2)
+			"mended":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.4, 0), Palette.GOLD, 24, 0.25)
+				effects.words(terrain.tile_top(int(e.tile)) + Vector3(0, 0.8, 0), "Good as new!")
+			"climbed":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.6, 0), Palette.WOOD, 12, 0.15)
+			"crops_grow":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.LEAF_LIGHT, 20, 0.2)
+			"grave":
+				var hole := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
+				for i in int(float(e.wait) / 0.18):
+					get_tree().create_timer(i * 0.18).timeout.connect(func() -> void:
+						effects.puff(hole + Vector3(randf_range(-0.25, 0.25), 0.08, randf_range(-0.2, 0.2)), Models.DIRT, 2, 0.07))
+			"risen", "digs":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.1, e.y), Models.DIRT, 12, 0.14)
+			"held":
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y), e.y), "Shut!")
+			"roll":
+				var start := Vector3(e.x - float(e.side) * 0.6, terrain.ground(e.x, e.y) + 0.3, e.y)
+				var stop := Vector3(1.0 if float(e.side) < 0 else island.size - 1.0, 0.3 + terrain.ground(e.x, e.y), e.y)
+				for i in 3:
+					effects.shot("great_boulder", start + Vector3(0, 0.2, (i - 1) * 0.18), func() -> Vector3: return stop, 0.9 + i * 0.12)
+				rig.shake(0.3)
+			"spring":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.PAPER, 12, 0.14)
+				effects.words(terrain.tile_top(int(e.tile)), "Boing!")
+			"crash":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.2, e.y), Palette.WOOD, 14, 0.15)
+				rig.shake(0.08)
+			"bell":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.9, e.y), Palette.GOLD, 12, 0.16)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 0.8, e.y), "Bong!")
+			"stomp":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.05, e.y), Palette.CHALK, 24, 0.28)
+				rig.shake(0.24)
+			"giant":
+				effects.puff(Vector3(e.x, 0.1, e.y), Palette.FOAM, 24, 0.3)
+				rig.shake(0.25)
+			"giant_calm":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.2, e.y), Palette.CHALK, 24, 0.3)
+				rig.shake(0.3)
+			"giant_helps":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.4, e.y), Palette.LEAF_LIGHT, 26, 0.3)
+				rig.shake(0.3)
 			"ambush":
 				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.INK, 22, 0.26)
 				rig.shake(0.12)
@@ -343,7 +500,7 @@ func show_events(list: Array) -> void:
 				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.THATCH, 6, 0.1)
 			"egg_back":
 				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.GOLD, 10, 0.12)
-				effects.words(terrain.tile_top(int(e.tile)), "Egg saved!")
+				effects.words(terrain.tile_top(int(e.tile)), "Saved!")
 			"downed":
 				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), Palette.INK, 14, 0.24)
 				rig.shake(0.15)
@@ -447,7 +604,11 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 		var node := make_building(kind, arms, _dye_of(t))
 		node.position = terrain.tile_top(t)
 		# Turn each one a little differently, by quarter turns, so rows of houses look lived in.
-		if arms <= 0 and not kind in Models.FLAGS:  # a hall always shows its gate
+		if GameData.all().buildings[kind].family == "garden":  # garden things look down their row
+			node.rotation.y = 0.0 if t % island.size > island.size / 2 else PI
+		elif kind in ["giant_hill", "old_hall"]:
+			node.rotation.y = 0.0
+		elif arms <= 0 and not kind in Models.FLAGS:  # a hall always shows its gate
 			node.rotation.y = (t * 7 % 4) * PI / 2.0 + (t * 13 % 7 - 3) * 0.04
 		if kind == "landed_ship" or kind.begins_with("ship_frame"):  # half on the sand, half in the water, her stern to the sea
 			for l: Array in island.landings:

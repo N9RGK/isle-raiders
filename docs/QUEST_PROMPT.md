@@ -80,6 +80,8 @@ You can use these for free. Anything new costs building time.
 - *Hunters:* hunter, thief (grabs things and runs), netter (traps a squad), trapper (big and slow), Harpooner, Egg Snatcher, Net Master, Hunter King
 - *Siege raiders:* battering ram (ignores soldiers, breaks buildings), powder carrier (blows up), fire-pot thrower, Great Ram, Catapult Ship (circles at sea and throws boulders)
 - *The cove:* torch bearer (sets buildings alight), the Jailer, the Raider Admiral
+- *Zombies:* zombie, digger, bone thrower, wheelbarrow, the Gravedigger, the Bell Ringer
+- *The giant,* who gives up and joins you
 - *Dragon:* the mother dragon, who flies, burns strips of ground and lands to rest
 
 **Things a battle can already do:**

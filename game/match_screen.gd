@@ -3,6 +3,7 @@ extends Node
 ## Wires one match together: session <-> world view and HUD. Holds what the player has picked.
 
 signal finished(why: String)
+signal pool_reached(pool: int)  # the atoll: next time it starts from here
 signal left  # the player pressed Leave
 ## A campaign battle is over. Whoever listens fills said with what the player wins, one line each.
 signal trip_over(trip: Dictionary, facts: Dictionary, said: Array[Dictionary])
@@ -59,6 +60,8 @@ func _ready() -> void:
 	hud.auto_foom.connect(func(id: int, on: bool) -> void:
 		sfx.play("tap", -8.0)
 		session.command({"c": "auto", "squad": id, "on": on}))
+	hud.shift.connect(func(id: int) -> void: session.command({"c": "shift", "squad": id}))
+	hud.stomp.connect(func(id: int) -> void: session.command({"c": "stomp", "squad": id}))
 	hud.pause.connect(func() -> void: session.command({"c": "pause"}))
 	hud.card.connect(func(id: String) -> void: session.command({"c": "card", "card": id}))
 	hud.sail_home.connect(func() -> void: finished.emit(""))
@@ -92,6 +95,7 @@ func _on_island(d: Dictionary, my_id: int) -> void:
 	hud.setup(my_id, session.hosting)
 	hud.hint("Tap a squad, then tap where it should stand")
 	world.show_island(island, my_id)
+	hud.show_garden(not island.lawn.is_empty(), not island.pools.is_empty())
 
 
 func _on_meta(meta: Dictionary) -> void:
@@ -100,6 +104,8 @@ func _on_meta(meta: Dictionary) -> void:
 	hud.show_meta(meta, _selected)
 	if hud.panel.visible:
 		_open_panel(hud.panel.tile)
+	if not meta.get("hunt", {}).is_empty() and _phase == "":
+		hud.hint("Build foghorns by the water. The kraken swims away from the noise")
 	if str(meta.get("captive", "")) == "caged" and _phase == "":  # the cage and the beach are far apart: show both
 		world.rig.distance = maxf(world.rig.distance, 32.0)
 	if _at_sea() != _was_at_sea:
@@ -186,7 +192,7 @@ func _on_events(list: Array) -> void:
 						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
 			"fell":
 				if GameData.all().buildings[e.kind].family == "house" and not GameData.all().buildings[e.kind].has("eggs") and _meta.trip.get("kind", "") != "attack":
-					hud.banner({"great_workshop": "The workshop fell!"}.get(e.kind, "They wrecked the ship!" if str(e.kind).begins_with("ship_frame") else "A house fell!"))
+					hud.banner({"great_workshop": "The workshop fell!", "old_hall": "The old keep has fallen!", "great_tree": "The great tree fell!", "giant_hill": "They broke down his door!"}.get(e.kind, "They wrecked the ship!" if str(e.kind).begins_with("ship_frame") else "A house fell!"))
 				elif e.kind == "landed_ship":
 					hud.toast("A ship is sinking! She will be as good as new at home", 5.0)
 			"sold":
@@ -212,6 +218,55 @@ func _on_events(list: Array) -> void:
 			"calmed":
 				hud.banner("She sees her eggs are safe")
 				hud.toast("The mother dragon stops fighting. You did it!", 8.0)
+			"fox":
+				hud.banner("There she goes!")
+				hud.toast("Catch the fox! Come at her from two sides with two squads", 6.0)
+			"fox_caught":
+				hud.banner("Got her!  +%d supplies" % int(e.pay))
+				hud.toast("She giggles, and turns one of your squads into animals for this round", 5.0)
+			"pool":
+				if e.back:
+					hud.banner("It slipped back a pool!")
+					hud.toast("Keep foghorns behind it, so it has nowhere quiet to go", 6.0)
+				else:
+					pool_reached.emit(int(e.pool))
+					hud.banner("On to pool %d of 4!" % (int(e.pool) + 1))
+					hud.toast("If you stop now, you can start from here next time. +%d supplies" % int(GameData.all().rules.pool_supplies), 7.0)
+			"kraken_ready":
+				hud.banner("It's nearly out of here!")
+				hud.toast("But something big is coming to stop you. Beat it, and the kraken swims on", 7.0)
+			"kraken_caged":
+				hud.hint("")
+				hud.banner("It's in the cage!")
+				hud.toast("You throw it some fish. It looks at you... and here comes the Wreck Queen to steal it!", 9.0)
+			"kraken_grab":
+				if e.queen:
+					hud.banner("The kraken pulls her ship under!")
+					hud.toast("It trusts you now. She paddles off in a barrel, shaking her fist", 8.0)
+				elif e.get("holds", false):
+					hud.toast("Your kraken is holding her still!", 3.0)
+				else:
+					hud.toast("Glug! Your kraken took that boat", 2.5)
+			"mended":
+				hud.toast("%s is mended!" % str(GameData.all().buildings[e.kind].name).replace("Mended ", "The ").replace("Great", "The great"), 3.0)
+			"climbed":
+				hud.toast("They're over the wall! Stand a squad behind it", 3.0)
+			"crops_grow":
+				hud.banner("Look how the crops have grown!")
+			"giant":
+				hud.banner("Here he comes!" if e.angry else "THUMP! A giant!")
+				if e.angry:
+					hud.toast("Step out of the red circles, and spread out before he stomps", 7.0)
+			"giant_tired":
+				hud.banner("He's worn out. Off he goes")
+			"giant_calm":
+				hud.banner("The giant sits down and cries")
+				hud.toast("\"I'm sorry! Zombies took over my lawn, and I had to leave my island...\"", 9.0)
+			"giant_helps":
+				hud.banner("The giant has had enough!")
+				hud.toast("He bursts out of his hill to help. Anyone can lead him", 8.0)
+			"roll":
+				hud.toast("The giant rolled his boulder down that row. He has only one for each row!", 4.0)
 			"ambush":
 				hud.banner("It's an ambush!")
 				hud.toast("Beat the guards, then stand beside the cage to open it", 8.0)
@@ -232,11 +287,13 @@ func _on_events(list: Array) -> void:
 					if int(s.id) == int(e.squad) and int(s.owner) == session.my_id:
 						hud.toast("Your squad is caught in a net! Send another squad to free them", 5.0)
 			"egg_taken":
-				hud.toast("A thief has an egg! Stop it before it reaches the boats", 3.0)
+				hud.toast(("Chomp! Some of the crops are gone. Plant them again for a few supplies" if e.get("eaten", false) else "Stop, thief! Catch it before it reaches the boats") if e.get("crop", false) else "A thief has an egg! Stop it before it reaches the boats", 3.0)
 			"egg_gone":
-				hud.banner("They got away with an egg!")
+				hud.banner("They got away with an egg!" if not _meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else "They got away with some crops!")
 			"cleared":
-				hud.banner(("The ship is safe!  +%d supplies" % int(e.pay)) if str(_meta.get("captive", "")) != "" else ("The workshop stands!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else ("The eggs are safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
+				hud.banner(("The hill is safe!  +%d supplies" % int(e.pay)) if not world.island.lawn.is_empty() else ("The harvest is safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else ("The keep still stands!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "old_hall") else ("The ship is safe!  +%d supplies" % int(e.pay)) if str(_meta.get("captive", "")) != "" else ("The workshop stands!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else ("The eggs are safe!  +%d supplies" % int(e.pay)) if _meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "%d house%s saved!  +%d supplies" % [int(e.saved), "" if int(e.saved) == 1 else "s", int(e.pay)])
+				if int(_me().get("builds", 0)) > 0 and not _to_mend().is_empty():
+					hud.hint("Tap a golden ruin and the Crenellator builds it back. You can pick %d" % int(_me().builds))
 				if str(_meta.get("boss_next", "")) != "":
 					hud.toast("Next: the mother dragon herself. Get your archers and towers ready!" if str(_meta.boss_next) == "The mother dragon" else "Something big is rowing this way: %s!" % str(_meta.boss_next).replace("The ", "the "), 8.0)
 			"boss":
@@ -355,7 +412,19 @@ func _pick_tool(kind: String) -> void:
 	_refresh_marks()
 
 
+## Ruins of the old keep that I may ask to have rebuilt.
+func _to_mend() -> Array:
+	if int(_me().get("builds", 0)) < 1:
+		return []
+	return _meta.get("works", []).filter(func(w: Dictionary) -> bool: return not w.asked).map(func(w: Dictionary) -> int: return int(w.tile))
+
+
 func _on_tile(tile: int) -> void:
+	if _tool == "" and _selected < 0 and tile in _to_mend():
+		session.command({"c": "rebuild", "tile": tile})
+		sfx.play("build", -8.0)
+		hud.toast("The Crenellator is on his way! Keep raiders off him", 3.0)
+		return
 	if _at_sea() and _tool == "" and _building_at(tile).is_empty():
 		var best := -1
 		for l: Array in world.island.landings if tile >= 0 else []:  # near enough is good enough for a small finger
@@ -423,7 +492,9 @@ func _refresh_marks() -> void:
 		return
 	if world.island == null or _meta.is_empty() or (_tool == "" and _selected < 0):
 		if world.island != null:
-			world.show_marks({})
+			for t: int in _to_mend() if not _meta.is_empty() else []:
+				colors[t] = Color(Palette.GOLD, 0.85)
+			world.show_marks(colors)
 		return
 	_sync_rules()
 	for t in world.island.level.size():

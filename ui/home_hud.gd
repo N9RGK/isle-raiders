@@ -24,6 +24,10 @@ signal keep_going
 signal dragon_named(called: String)
 signal rider_picked(sid: int)
 signal ship_named(called: String)
+signal giant_named(called: String)
+signal kraken_named(called: String)
+signal animal_unlocked(kind: String)
+signal animal_picked(sid: int, kind: String)
 signal crew_picked(sid: int, on: bool)
 signal restore(code: String)
 
@@ -328,6 +332,8 @@ func show_roster() -> void:
 		called.add_theme_font_size_override("font_size", 18)
 		called.tooltip_text = "Tap to change her name"
 		stack.add_child(called)
+	if not c.my_giant().is_empty():
+		stack.add_child(_small("Give %s a new name" % c.my_giant().name, func() -> void: ask_giant(c)))
 	stack.add_child(UiKit.label("Tap to bring them along or leave them home", 17))
 	var list := _stack()
 	list.add_theme_constant_override("separation", 5)
@@ -419,6 +425,11 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 		stack.add_child(UiKit.label("%s lives here" % c.home.dragon.name, 21))
 		stack.add_child(UiKit.button("Who rides %s?" % c.home.dragon.name, func() -> void: ask_rider(c), true))
 		stack.add_child(UiKit.button("Change the name", func() -> void: ask_name(c)))
+	if kind == "fox_den":
+		if int(c.home.picks) > 0:
+			stack.add_child(UiKit.button("Unlock an animal!", func() -> void: ask_unlock(c), true))
+		if not c.home.animals.is_empty():
+			stack.add_child(UiKit.button("Pick your squads' animals", func() -> void: ask_animals(c), true))
 	if kind == "siege_workshop":
 		stack.add_child(UiKit.button("Pick catapult crews", func() -> void: ask_crews(c), true))
 	var row := HBoxContainer.new()
@@ -491,7 +502,7 @@ func _ask_horn() -> void:
 	if _party == null:
 		var alone := Party.new()  # nobody else here, but the choices are the same
 		alone.campaign = c
-		alone.members[0] = {"id": 0, "name": Menu.player_name(), "trips": int(c.home.trips), "quest": c.home.quest, "vote": ""}
+		alone.members[0] = {"id": 0, "name": Menu.player_name(), "trips": int(c.home.trips), "quest": c.home.quest, "met": c.home.met, "vote": ""}
 		alone._make_choices()
 		_open_horn(alone.choices, "The island is a surprise.")
 		alone.free()
@@ -710,12 +721,80 @@ func ask_ship(c: CoreCampaign, fresh := false) -> void:
 	_choice(stack, "That's the one!", done, true)
 
 
+## A kraken of your own has followed you home.
+func ask_kraken(c: CoreCampaign, fresh := false) -> void:
+	var stack := _open_card("Your own kraken!" if fresh else "A new name", "It comes along to every battle and pulls raider boats under, all by itself. What is it called?" if fresh else "")
+	stack.add_child(UiKit.big_picture(_portrait("tame_kraken", maxi(0, Menu.saved_color())), 190))
+	var line := LineEdit.new()
+	line.text = str(c.home.kraken.name)
+	line.max_length = 14
+	line.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.custom_minimum_size.y = 50
+	stack.add_child(line)
+	_choice(stack, "Another idea", func() -> void: line.text = str(c.book.kraken_names.pick_random()))
+	var done := func() -> void:
+		close_card()
+		kraken_named.emit(line.text)
+	line.text_submitted.connect(func(_text: String) -> void: done.call())
+	_choice(stack, "That's the one!", done, true)
+
+
+## The fox gives you one animal each time you help her.
+func ask_unlock(c: CoreCampaign) -> void:
+	var stack := _open_card("The fox gives you her magic!", "Pick one animal. Meet the fox again to unlock another.")
+	var row := _row(stack)
+	for kind: String in c.book.animals:
+		if kind in c.home.animals:
+			continue
+		var spec: Dictionary = c.data.units[kind]
+		row.add_child(UiKit.picture_card(_portrait(kind, maxi(0, Menu.saved_color())), "Dogs or cats" if kind == "dog" else str(spec.name), str(spec.blurb), func() -> void:
+			close_card()
+			animal_unlocked.emit(kind), 196))
+		if row.get_child_count() == 4:
+			row = _row(stack)
+
+
+## What each squad turns into. Tap a squad to go to the next animal.
+func ask_animals(c: CoreCampaign) -> void:
+	var stack := _open_card("Your squads' animals", "Tap a squad to change its animal. In battle, tap the button above its card to turn into it, and again to change back.")
+	var row := _row(stack)
+	var all: Array = c.animal_choices() + [""]
+	for s: Dictionary in c.home.squads:
+		if s.kind == "my_giant":
+			continue
+		if row.get_child_count() == 4:
+			row = _row(stack)
+		var now := str(s.get("animal", ""))
+		row.add_child(UiKit.picture_card(_portrait(now if now != "" else str(s.kind), maxi(0, Menu.saved_color())), str(s.name), "%s: %s" % [c.data.units[s.kind].name, str(c.data.units[now].name).to_lower() if now != "" else "no animal"], func() -> void:
+			animal_picked.emit(int(s.sid), all[(all.find(now) + 1) % all.size()])
+			ask_animals(c), 196))
+	_choice(stack, "Done", close_card, true)
+
+
+## A giant has come to live here. What is he called?
+func ask_giant(c: CoreCampaign, fresh := false) -> void:
+	var stack := _open_card("Your own giant!" if fresh else "A new name", "He is one of a kind, and he takes one squad's place on the boat. What is he called?" if fresh else "")
+	stack.add_child(UiKit.big_picture(_portrait("my_giant", maxi(0, Menu.saved_color())), 190))
+	var line := LineEdit.new()
+	line.text = str(c.my_giant().name)
+	line.max_length = 14
+	line.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.custom_minimum_size.y = 50
+	stack.add_child(line)
+	_choice(stack, "Another idea", func() -> void: line.text = str(c.book.giant_names.pick_random()))
+	var done := func() -> void:
+		close_card()
+		giant_named.emit(line.text)
+	line.text_submitted.connect(func(_text: String) -> void: done.call())
+	_choice(stack, "That's the one!", done, true)
+
+
 ## Whoever rides stays a dragon for the whole trip, and every trip after, until someone else is picked.
 func ask_rider(c: CoreCampaign) -> void:
 	var stack := _open_card("Who rides %s?" % c.home.dragon.name, "That squad turns into your dragon for the whole trip.")
 	var row := _row(stack)
 	for s: Dictionary in c.home.squads:
-		if int(s.rest) > 0:
+		if int(s.rest) > 0 or s.kind == "my_giant":
 			continue
 		row.add_child(UiKit.picture_card(_portrait(str(s.kind), maxi(0, Menu.saved_color())), str(s.name), ("Riding now. " if c.rider() == int(s.sid) else "") + "%s, level %d" % [c.data.units[s.kind].name, int(s.level)], func() -> void:
 			close_card()
@@ -732,7 +811,7 @@ func ask_crews(c: CoreCampaign) -> void:
 	var stack := _open_card("Catapult crews", "Tap a squad to give them catapults. They keep them on every trip, until you tap again.")
 	var row := _row(stack)
 	for s: Dictionary in c.home.squads:
-		if c.rider() == int(s.sid):
+		if c.rider() == int(s.sid) or s.kind == "my_giant":
 			continue
 		if row.get_child_count() == 4:
 			row = _row(stack)
@@ -753,6 +832,21 @@ func _show_treasures() -> void:
 	var far := int(c.home.quest.dragon)
 	if far > 0:
 		lines.append("Dragon quest: " + ", ".join(["sky bows", "dragon-scale cloaks", "a dragon egg"].slice(0, far)))
+		lines.append("")
+	if not c.home.animals.is_empty():
+		lines.append("Fairy fox: " + ", ".join(c.home.animals.map(func(a: String) -> String: return "dogs and cats" if a == "dog" else str(c.data.units[a].name).to_lower())))
+		lines.append("")
+	if not c.my_giant().is_empty():
+		lines.append("Giant quest: heavy boots, and %s the giant" % c.my_giant().name)
+		lines.append("")
+	if not c.home.kraken.is_empty():
+		lines.append("Kraken quest: %s, who sinks raider boats in every battle" % c.home.kraken.name)
+		lines.append("")
+	if c.quest_done("keep"):
+		lines.append("Old keep: a License to Crenellate, and the Crenellator himself")
+		lines.append("")
+	if c.quest_done("farm"):
+		lines.append("Farm quest: you can build a farm up to level %d" % int(c.home.farm_size))
 		lines.append("")
 	if c.has_ship():
 		lines.append("Ship quest: the %s, with room for three squads" % c.home.ship.name)

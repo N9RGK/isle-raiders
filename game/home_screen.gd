@@ -113,6 +113,21 @@ func _ready() -> void:
 		campaign.name_ship(called)
 		_done("horn")
 		hud.banner("The %s!" % campaign.home.ship.name))
+	hud.animal_unlocked.connect(func(kind: String) -> void:
+		campaign.unlock_animal(kind)
+		_done("win")
+		hud.ask_animals(campaign))
+	hud.animal_picked.connect(func(sid: int, kind: String) -> void:
+		campaign.set_animal(sid, kind)
+		_done("tap"))
+	hud.kraken_named.connect(func(called: String) -> void:
+		campaign.name_kraken(called)
+		_done("horn")
+		hud.banner("Welcome, %s!" % campaign.home.kraken.name))
+	hud.giant_named.connect(func(called: String) -> void:
+		campaign.name_giant(called)
+		_done("horn")
+		hud.banner("Welcome, %s!" % campaign.my_giant().name))
 	hud.crew_picked.connect(func(sid: int, on: bool) -> void:
 		var why := campaign.set_crew(sid, on)
 		if why != "":
@@ -157,11 +172,28 @@ func _arrive() -> void:
 		campaign.home.erase("nests_gone")
 		changed.emit()
 		hud.toast("Your dragon nest is a mage tower again, and you got the gold back. Win the dragon quest to get a dragon of your own!", 9.0)
+	elif int(campaign.home.get("farm_gone", 0)) > 0:
+		campaign.home.erase("farm_gone")
+		changed.emit()
+		hud.toast("Your farm is packed away. Save the hungry valley on a trip, and it comes back just as big as it was!", 10.0)
+	elif campaign.home.get("keep_new", false):
+		campaign.home.erase("keep_new")
+		changed.emit()
+		hud.banner("The Crenellator has moved in!")
+		hud.toast("Tap your hall to see what he can make of it", 7.0)
 	elif campaign.home.get("raised", false):
 		campaign.home.erase("raised")
 		changed.emit()
 		hud.banner("%s!" % GameData.all().buildings[campaign.home.buildings[0].kind].name)
 		world.effects.fireworks(world.terrain.tile_top(int(campaign.home.buildings[0].tile)), 6)
+	elif campaign.home.get("kraken_new", false):
+		campaign.home.erase("kraken_new")
+		changed.emit()
+		hud.ask_kraken(campaign, true)
+	elif campaign.home.get("giant_new", false):
+		campaign.home.erase("giant_new")
+		changed.emit()
+		hud.ask_giant(campaign, true)
 	elif campaign.home.get("ship_new", false):
 		campaign.home.erase("ship_new")
 		changed.emit()
@@ -169,10 +201,15 @@ func _arrive() -> void:
 	elif campaign.home.egg:
 		hud.banner("Your egg is home!")
 		hud.hint("Tap Your egg, then tap where its nest should go")
+	elif campaign.quest_done("fox") and not campaign.has_den():
+		hud.banner("The fairy fox came along!")
+		hud.hint("Tap Fox den, then tap where she should live")
+	elif int(campaign.home.picks) > 0:
+		hud.ask_unlock(campaign)
 	elif campaign.knows_siege() and not campaign.has_workshop():
 		hud.hint("The engineer is here! Tap Workshop, then tap where she should live")
 	elif int(campaign.home.trips) == 0 and campaign.home.buildings.size() == 1:
-		hud.hint("This is your island. Build a gold mine or a farm, then sound the horn")
+		hud.hint("This is your island. Build a gold mine, then sound the horn")
 
 
 ## The home island is drawn from a battle that never starts, so it looks and measures exactly like the real thing.
@@ -183,6 +220,7 @@ func _refresh() -> void:
 	_sim.add_player(0, Menu.player_name(), Menu.saved_color(), campaign.perks())
 	var berth := campaign.muster(_sim, _posts)
 	world.show_my_boat(berth, maxi(0, Menu.saved_color()), campaign.home.egg, campaign.has_ship())
+	world.show_my_kraken(berth, maxi(0, Menu.saved_color()), int(campaign.home.kraken.grown) if not campaign.home.kraken.is_empty() else -1)
 	world.show_meta(_sim.meta())
 	world.show_gifts(campaign.home.buildings)
 	world.show_snapshot(CoreCodec.unpack(CoreCodec.pack(_sim)))
@@ -284,6 +322,9 @@ func _on_tile(tile: int) -> void:
 			sfx.play("roar", -4.0)
 			world.effects.puff(world.terrain.tile_top(tile) + Vector3(0, 0.8, 0), Palette.EMBER, 20, 0.22)
 			hud.ask_name(campaign, true)
+		elif kind == "fox_den":
+			if int(campaign.home.picks) > 0:
+				hud.ask_unlock(campaign)
 		elif kind == "siege_workshop":
 			world.effects.puff(world.terrain.tile_top(tile) + Vector3(0, 0.6, 0), Palette.GOLD, 18, 0.2)
 			hud.banner("The engineer moves in!")

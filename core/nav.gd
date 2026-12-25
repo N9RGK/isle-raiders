@@ -7,6 +7,7 @@ var island: CoreIsland
 var blocked := {}
 var gates := {}  # tiles that stop raiders and let your side through
 var walls := {}  # walls and gatehouses: the only buildings that shut the gap at a corner
+var tunnels := {}  # tile -> [tiles]: burrows and magic doors, for soldiers only
 var _cliffs := {}  # a * 4096 + b: steps round a corner where one side is a cliff or the sea, so there is no walking straight across
 var _adjacent: Array = []  # per tile: flat [tile, cost, corner a, corner b, ...]
 var _near := {}
@@ -80,6 +81,32 @@ func squeezes(a: int, b: int, home: bool) -> bool:
 	return _cliffs.has(a * 4096 + b) or shut(a / island.size * island.size + b % island.size, home) or shut(b / island.size * island.size + a % island.size, home)
 
 
+## The way for a giant, who steps over walls and between houses: only cliffs and the sea matter. Never through the middle of a building that isn't a wall.
+func stride_to(goal: int) -> PackedInt32Array:
+	var key := "stride%d" % goal
+	if _cache.has(key):
+		return _cache[key]
+	var next := PackedInt32Array()
+	next.resize(island.level.size())
+	next.fill(-1)
+	var seen := {goal: true}
+	var queue: Array[int] = [goal]
+	var head := 0
+	while head < queue.size():
+		var t := queue[head]
+		head += 1
+		for dir in 4:
+			if island.can_step(t, dir):
+				var b := island.step_tile(t, dir)
+				if not seen.has(b):
+					seen[b] = true
+					next[b] = t
+					if not blocked.has(b) or walls.has(b):  # out of a building, but not on through it
+						queue.append(b)
+	_cache[key] = next
+	return next
+
+
 ## home: soldiers and sheep, who may use gatehouses, and slip past the corners of walls. Raiders slip past any building but a wall. Give each key to only one side.
 func field_to(key: String, goals: Array, home: bool) -> PackedInt32Array:
 	if _cache.has(key):
@@ -111,5 +138,11 @@ func field_to(key: String, goals: Array, home: bool) -> PackedInt32Array:
 				dist[b] = d
 				next[b] = t
 				queue.append(b)
+		if home and tunnels.has(t):
+			for b: int in tunnels[t]:
+				if dist[t] + 14 < dist[b]:
+					dist[b] = dist[t] + 14
+					next[b] = t
+					queue.append(b)
 	_cache[key] = next
 	return next

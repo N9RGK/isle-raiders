@@ -28,6 +28,14 @@ func think() -> void:
 		sim.apply(id, {"c": "next_wave"})
 	if passive or sim.tick % 20 != 0:
 		return
+	if not sim.lawn.is_empty():
+		_garden()
+		return
+	if not sim.hunt.is_empty() and not sim.hunt.caged and rng.below(3) == 0:
+		_horn()
+	var ruins: Array = sim.works.filter(func(w: Dictionary) -> bool: return w.state == "ruin")
+	if not ruins.is_empty():
+		sim.apply(id, {"c": "rebuild", "tile": int(ruins[rng.below(ruins.size())].tile)})
 	_spend()
 	if style == "towers" or (style == "casual" and rng.below(4) > 0):
 		return
@@ -56,6 +64,65 @@ func think() -> void:
 				if sim.buildings[t].spec.family == "house":
 					for dir in 4:
 						sim.apply(id, {"c": "move", "squad": s.id, "tile": sim.island.step_tile(t, dir)})
+
+
+## A foghorn on the shore of the kraken's pool, away from the gap it should go through. Three or four for each pool.
+func _horn() -> void:
+	var n := sim.island.size
+	var pool: Array = sim.hunt.by_pool[int(sim.hunt.pool)]
+	var way: Array = sim.island.pools.gaps[int(sim.hunt.pool)] if int(sim.hunt.pool) < 3 else [sim.island.pools.cage]
+	var here := 0
+	for b: CoreBuilding in sim.buildings.values():
+		here += 1 if b.spec.has("scares") and pool.any(func(t: int) -> bool: return Vector2(t % n - b.tile % n, t / n - b.tile / n).length() < 2.5) else 0
+	if here >= 4:
+		return
+	var best := -1
+	var most := -99.0
+	for i in 60:
+		var t := rng.below(n * n)
+		if sim.why_not_build(t, "foghorn") != "":
+			continue
+		var near := 99.0
+		for p: int in pool:
+			near = minf(near, Vector2(p % n - t % n, p / n - t / n).length())
+		var off := Vector2(int(way[0]) % n - t % n, int(way[0]) / n - t / n).length()
+		var score := off * 0.5 - near * 2.0 + rng.unit() * 2.0
+		if near < 3.0 and score > most:
+			most = score
+			best = t
+	if best >= 0:
+		sim.apply(id, {"c": "build", "kind": "foghorn", "tile": best})
+
+
+## On the giant's lawn: helpers in the emptiest rows, squads where most zombies are. Slow to notice, like a young player.
+func _garden() -> void:
+	var n := sim.island.size
+	var middle := int(sim.island.lawn.mound)
+	var rows: Array = []
+	for r: Array in CoreLawn.open_rows(sim) if sim.wave > 0 else [[middle, 1], [middle - 1, 1], [middle + 1, 1]]:
+		var threat := 0.0
+		for u in sim.units:
+			if not u.home and u.row == r[0] and u.side == r[1]:
+				threat += u.hp * (1.6 - absf(u.x - middle) / n)
+		rows.append([threat, r[0], r[1]])
+	if rng.below(3) == 0:
+		var pick: Array = rows[rng.below(rows.size())]
+		var kind: String = ["beehive", "beehive", "scarecrow", "sprinkler", "compost", "garden_gate"][rng.below(6)]
+		sim.apply(id, {"c": "build", "kind": kind, "tile": int(pick[1]) * n + middle + int(pick[2]) * (2 + rng.below(4))})
+	for s in sim.squads_of(id):
+		if s.members.size() < 3:
+			sim.apply(id, {"c": "reinforce", "squad": s.id})
+	if sim.wave >= 2 and rng.below(4) == 0:
+		sim.apply(id, {"c": "recruit"})
+	if rng.below(3) > 0:
+		return
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var i := 0
+	for s in sim.squads:
+		if s.owner in [id, -1] and not s.members.is_empty():
+			var r: Array = rows[(i + id) % mini(rows.size(), 4)]
+			sim.apply(id, {"c": "move", "squad": s.id, "tile": int(r[1]) * n + middle + int(r[2]) * (2 if s.kind != "archer" else 1)})
+			i += 1
 
 
 ## What a good player does: every squad takes a different threat, nearest to the houses first, stands between it and the house,

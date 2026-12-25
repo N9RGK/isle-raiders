@@ -240,6 +240,71 @@ Islands 1 and 2 have a smaller hunter boss around round 5.
 - Its own choice at the horn. Winning opens the next island; losing means trying the same one again. Whoever helps win the crags gets an egg.
 - Until a player has beaten it, the nest is shown nowhere, not even locked.
 
+## Quests are surprises (Dan, 2026-12-24; built in 0.16)
+
+You sail on an ordinary trip and sometimes it turns out to be a quest; nothing at the horn gives it away. `trip` in `quests` says which kind of trip: kraken and dragon on
+scary ones, everything else on normal ones. `CoreCampaign.surprise` rolls it: `quest_chance`, plus `quest_sooner` for every trip since the last quest. `home.met` lists the quests
+you have been to: from then on the next island (or another try) is a choice at the horn. Won quests stop turning up unless a friend on the trip still needs one.
+
+## Giant quest (built in 0.16; Dan, 2026-12-24)
+
+1. **The smashed village, 6 rounds.** Boulders come over the hill, then a giant drops by three times and wanders off tired, then fights. Beaten, he sits down and cries: zombies took over his lawn.
+2. **The giant's lawn, 10 rounds.** A tribute to the classic zombies-on-the-lawn game, in our own style: no names, looks, music or words from it. `core/lawn.gd`.
+   - Rows. Zombies climb out of graves (a grave shakes first; a squad standing on it keeps it shut) and never leave their row. **Squads stand in rows too** and mind their own row.
+   - Clutter keeps you from building, and never stops a zombie.
+   - Garden helpers only here: beehive, scarecrow, sprinkler, compost, garden gate. Rock towers work too.
+   - One boulder for each row and side when a zombie reaches the end; after that they pound on his door.
+   - Gravedigger in round 5, Bell Ringer in round 10, when the giant bursts out and anyone may lead him.
+- **The prize:** heavy boots after island 1. Then the giant: **one named unit of his own, not a squad turned into him** (Dan), who **takes one squad's spot on the boat** (Dan). Swings at
+  everybody in front of him, steps over walls, stomps, eats a snack beside a house to heal. One each. Ogres are something else, smaller, for later.
+- Keepsake: the giant's flower.
+
+## Fairy fox quest (built in 0.17; Dan, 2026-12-24)
+
+Three islands with a look of their own (`fairy`): she steals your flag (mushroom meadow, 8 rounds, the Toad Baron who leaps on a marked spot), runs through magic doors that your
+squads can use too (lantern woods, 8, the Twin Tricksters who swap places), and leads you to her forest (10, guard the great tree from creeping brambles, the Bramble King who heals
+while brambles stand).
+
+- **Tag:** the fox runs about in some rounds. Two squads close to her at once catch her: 5 supplies each, and one squad turns into animals until the round ends. Nobody hurts her.
+- **The prize:** her den at home, where you pick an animal for each squad. In battle the button above a card turns them into it, **until you turn them back** (Dan).
+  Each animal is a class of its own: cows charge, dogs or cats fight as a pack, bears block, owls fly over anything, bunnies dig a burrow from where they stand to where you send them
+  that every squad can hop through (`core/animals.gd`). An animal has `pack` in `data/units.json`: how many of them a squad of five becomes.
+- **One animal for each win** (Dan). She keeps turning up (`again` in the quest) until you have them all. More can be added to `animals` in `data/campaign.json`.
+- On the way: lucky paw (squads 12% faster), fox lantern (boats take 25% longer). Keepsake: the fox's bell.
+
+## Farm quest (built in 0.18; Dan, 2026-12-24)
+
+One island, eight rounds (`harvest`). Three fields that grow after rounds 2, 4 and 7. A field is a nest whose eggs are crops (`eggs`, `replant`: two supplies a crop). Raccoons carry crops to
+the boats, crows fly over everything (only arrows and magic reach them), goats and hogs eat on the spot (`gobbles`). The Raccoon Boss in round 4, the Great Gobbler in round 8.
+
+- **Nobody has a farm before winning this.** It has `first`, so it is the first surprise on normal trips. A farm from before 0.18 is packed away on loading (`farm_was`): its gold and Star
+  Hearts stay in it, and **it comes back at its old size** with the first win (Dan).
+- **Every return and win unlocks the next size** (Dan): `farm_size`, up to the windmill farm. Magic seeds, the keepsake, count as having won.
+
+## Old keep quest (built in 0.18; Dan, 2026-12-24)
+
+One island made by `core/oldkeep.gd`, ten rounds (`ruins`). A hall on a hill with sixteen ruins round it. After every round each player taps ruins (three alone, two each for two, one each for
+more) and **the Crenellator** walks there and builds them back, hiding under his bucket when raiders come close. Ladder crews climb walls nobody guards, siege towers pour raiders over them. The Wall Breaker in
+round 5, the Raider Warlord in round 10.
+
+- **The prize:** he moves in with a License to Crenellate and opens the later upgrades of the hall: the royal castle, and a new fourth level, the crenellated castle, whose archers shoot by themselves.
+  The mine and the farm get a fourth level with it. The stone keep stays open to everyone, and nobody loses a castle they have (Dan). Until then the hall shows no next level.
+- Keepsake: the golden trowel. This replaces the broken fortress island; super walls could come from him later.
+
+## Kraken quest (built in 0.19; Dan, 2026-12-24)
+
+One giant island made by `core/kraken.gd`: a ship graveyard atoll, a ring of land round a lagoon of four pools with a gap between each. Only on scary trips. A wild young kraken swims in the lagoon.
+**Herd it into the cage in the last pool with foghorns** (3 supplies each, only on this island): it swims to the quietest water it can reach, so put them behind it and leave the way ahead quiet.
+
+- **It goes by pools, not by rounds** (Dan). Raiders keep coming, three kinds of round for each pool, until the kraken has had enough of a pool. Its bar shows how close it is. Good places are three to
+  five times faster than bad ones, but any horn helps, so nobody gets stuck. Old Pincher guards the second gap and the Chain Captain the third. With every horn smashed it slips back a pool.
+- Every new pool is saved (`home.pool`): lose or leave, and next time you start there. About 17 rounds in all, 10 to 20 minutes.
+- Noise on every side makes it panic and smash a horn. It splashes squads that stand by the water; they fall over and get up again.
+- **The Wreckers:** wreckers, divers (come up on any beach, only bubbles give them away), chain hookers (pull a soldier out of line), crab riders, horn breakers (go for the foghorns).
+- Once it is caged, the Wreck Queen comes to steal it, in a ship made of a hundred wrecks. When she is down to a third, the kraken pulls her under by itself: now it trusts you.
+- **The prize** (Dan): a kraken of your own, with a name. It never takes a place on the boat and takes no orders: in every battle it pulls a raider boat under now and then (every other round; every round once it has
+  grown twice; sometimes two when it is full grown), and holds a boss's ship still for a moment. It lives in the water by your boat at home. Keepsake: the kraken whistle.
+
 ## Siege quest (built in 0.13)
 
 One island, ten rounds, open from the third trip on. An old quarry: raiders want the engineer's machines. **Keep her workshop standing.** A trebuchet already stands there and everyone

@@ -55,6 +55,23 @@ func _ready() -> void:
 	k.ball(0.06, Vector3.ZERO, Color("7a4a3a"), Vector3.ONE, 6)
 	k.ball(0.04, Vector3(-0.05, 0.03, 0), Palette.EMBER, Vector3.ONE, 6)
 	_shots["pot"] = k.build()
+	k = MeshKit.new()
+	k.cone(0.014, 0.014, 0.16, Vector3.ZERO, Palette.CHALK, 5, Vector3(0, 0, PI / 2))
+	for x: float in [-0.08, 0.08]:
+		k.ball(0.026, Vector3(x, 0, 0.012), Palette.CHALK, Vector3.ONE, 5)
+		k.ball(0.026, Vector3(x, 0, -0.012), Palette.CHALK, Vector3.ONE, 5)
+	_shots["bone"] = k.build()
+	k = MeshKit.new()
+	for i in 4:
+		k.ball(0.02, Vector3(-0.05 - i * 0.06, 0, 0), Palette.STEEL, Vector3.ONE, 4)
+	k.cone(0.03, 0.0, 0.12, Vector3(0.03, 0.03, 0), Palette.STEEL, 5, Vector3(0, 0, -0.8))
+	k.cone(0.03, 0.0, 0.12, Vector3(0.03, -0.03, 0), Palette.STEEL, 5, Vector3(0, 0, -2.3))
+	_shots["hook"] = k.build()
+	k = MeshKit.new()
+	for at: Vector3 in [Vector3.ZERO, Vector3(-0.09, 0.05, 0.05), Vector3(-0.12, -0.03, -0.04), Vector3(-0.02, -0.05, 0.06)]:
+		k.ball(0.024, at, Palette.GOLD, Vector3(1.4, 1, 1), 5)
+		k.box(Vector3(0.014, 0.036, 0.05), at, Palette.INK)
+	_shots["bees"] = k.build()
 	var ball := SphereMesh.new()
 	ball.radial_segments = 8
 	ball.rings = 4
@@ -126,7 +143,7 @@ func shot(kind: String, from: Vector3, target: Callable, seconds: float) -> void
 	var state := {"to": target.call()}
 	if state.to == Vector3.INF:
 		return
-	var arch: float = {"bolt": 0.03, "arrow": 0.22, "rock": 0.4, "fire": 0.18, "fireball": 0.12, "hex": 0.2, "boulder": 0.42, "great_boulder": 0.38, "comet": 0.36, "pot": 0.3}.get(kind, 0.2)
+	var arch: float = {"bone": 0.35, "hook": 0.1, "bees": 0.16, "bolt": 0.03, "arrow": 0.22, "rock": 0.4, "fire": 0.18, "fireball": 0.12, "hex": 0.2, "boulder": 0.42, "great_boulder": 0.38, "comet": 0.36, "pot": 0.3}.get(kind, 0.2)
 	if kind in ["boulder", "great_boulder", "comet"]:
 		get_tree().create_timer(seconds).timeout.connect(func() -> void: crash(state.to, kind))
 	if kind in ["fire", "fireball", "pot"]:

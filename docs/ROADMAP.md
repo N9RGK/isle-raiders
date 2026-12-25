@@ -52,6 +52,16 @@ sets and every tower in the map maker.
 
 **Fixed, 0.15.2:** whole armies dropping dead at once. A blow that hits a crowd never fells a healthy soldier, and only three can fall to such blows in half a second. Troops who leave without dying no longer fall over on screen.
 
+**Done, 0.16.0:** the giant quest (the smashed village, the giant's lawn, a giant of your own), and quests as surprises on ordinary trips.
+
+**Done, 0.17.0:** the fairy fox quest: tag, magic doors, brambles, her den at home, and squads that turn into animals.
+
+**Done, 0.18.0:** the farm quest (today's farm goes behind it) and the old keep quest (the Crenellator, a fourth level for the hall, the mine and the farm).
+
+**Done, 0.19.0:** the kraken quest: the ship graveyard atoll, foghorns, the Wreckers, and a kraken of your own that sinks raider boats.
+
+*Average young player alone (bot):* village 10 of 16, lawn 6 of 10, tag 7 of 8, brambles 6 of 10, dark wood 7 of 8, farm 6 of 10, old keep 6 of 12, kraken 12 of 16. Groups won all of theirs. To watch when real children play: the old keep alone.
+
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
 
 1. **One update at a time.** Dan says "go", and only that update is built.
@@ -67,6 +77,8 @@ The family reads the same plan in the "Build plan" tab of the design doc. Keep b
 1. **The dragon series.** *Built in 0.12.0.* Three islands, the mother dragon, your own dragon at home.
 2. **Siege.** *Built in 0.13.0.* One island, the engineer, catapult crews, trebuchets, the catapult ship.
 3. **Your own boat.** *Built in 0.15.0.* The shipwright, the sailing ship, landing where you tap. A sunk ship is whole again at home.
+**New order (Dan, 2026-12-24): these five first, in one pass, then the rest below.** Each has its own tab in the family's doc.
+   giant (*built in 0.16.0*), fairy fox (*built in 0.17.0*), kraken (*built in 0.19.0*), farm and old keep (*built in 0.18.0*).
 4. **Mages and sheep.** Mage college, sheep island; the same buildings at home and away, opened unlock by unlock from wooden stockades. *Decide first: do
    players keep what they can build now? Suggested: yes.*
 5. **Bigger ships.** Lumber camp, shipyard and warship, raider camp, shooting boats before they land, choosing a trip's length.

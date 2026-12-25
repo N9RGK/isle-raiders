@@ -11,9 +11,9 @@
   "move_gold": 5,
   "cottage_gold": 2,
   "main": {
-    "keep": [{}, {"gold": 40, "hearts": 1}, {"gold": 80, "hearts": 2}],
-    "mine": [{"gold": 20, "supplies": 3}, {"gold": 35, "hearts": 1, "supplies": 6}, {"gold": 60, "hearts": 1, "supplies": 10}],
-    "farm": [{"gold": 20, "soldiers": 1}, {"gold": 35, "hearts": 1, "soldiers": 2}, {"gold": 60, "hearts": 1, "soldiers": 3}]
+    "keep": [{}, {"gold": 40, "hearts": 1}, {"gold": 80, "hearts": 2}, {"gold": 130, "hearts": 3}],
+    "mine": [{"gold": 20, "supplies": 3}, {"gold": 35, "hearts": 1, "supplies": 6}, {"gold": 60, "hearts": 1, "supplies": 10}, {"gold": 100, "hearts": 2, "supplies": 14}],
+    "farm": [{"gold": 20, "soldiers": 1}, {"gold": 35, "hearts": 1, "soldiers": 2}, {"gold": 60, "hearts": 1, "soldiers": 3}, {"gold": 100, "hearts": 2, "soldiers": 4}]
   },
   "everyday": {"cottage": 10, "tower": 8, "wall": 3, "gatehouse": 6, "healer": 20},
   "start_squads": ["guard", "archer", "guard"],
@@ -36,8 +36,8 @@
   },
   "boss_power": {"normal": [0.55, 0.75, 1.0], "scary": [0.8, 1.05, 1.3], "last": [0.95]},
   "trip_scale": {"normal": 1.0, "scary": 1.25, "last": 1.0},
-  "attack_waves": [[1, 1, 2, 2, 3, 3, 4, 4], [1, 2, 3, 3, 4, 4, 5, 5, 6, 6]],
-  "attack_bosses": [{"4": "rat_king", "8": "captain"}, {"5": "rat_king", "10": "giant"}],
+  "attack_waves": [[1, 1, 2, 2, 3, 3, 4, 4], [1, 2, 3, 3, 4, 4, 5, 5, 6, 6], [2, 3, 4, 4, 5, 6, 6, 7, 7, 8]],
+  "attack_bosses": [{"4": "rat_king", "8": "captain"}, {"5": "rat_king", "10": "giant"}, {"4": "captain", "7": "witch_queen", "10": "warlord"}],
   "islands": {
     "village": {"bosses": {"5": "rat_king", "10": "captain"}, "title": "Spear village", "story": "A small village is about to be raided. Its spearmen will fight beside you.", "unit": "spear", "villagers": "spear"},
     "cove": {"bosses": {"5": "captain", "10": "giant"}, "title": "Smugglers' cove", "story": "There is gold hidden all over this island.", "gold": 15},
@@ -47,9 +47,43 @@
   "last": {"bosses": {"4": "captain", "7": "rat_king", "9": "witch_queen", "10": "giant"}, "title": "The last battle", "story": "Every raider ship there is, and their king. Hold out through all ten waves."},
   "dragon_names": ["Ember", "Pepper", "Biscuit", "Storm", "Clawdia", "Sizzle", "Moss", "Comet", "Waffle", "Thunder", "Cinder", "Pickle"],
   "nest_back": 24,
+  "quest_chance": 0.3,
+  "quest_sooner": 0.25,
+  "animals": ["cow", "dog", "bear", "owl", "bunny"],
+  "kraken_names": ["Inky", "Squish", "Bubbles", "Gulp", "Wiggles", "Captain Eight", "Pearl", "Slosh", "Noodle", "Tangle"],
+  "giant_names": ["Boulder", "Gus", "Bramble", "Tiny", "Hugo", "Mossy", "Thud", "Barnaby", "Clover", "Humphrey"],
   "quests": {
+    "giant": {"from_trip": 1, "trip": "normal", "name": "Giant quest", "icon": "my_giant", "islands": [
+        {"island": "smashed", "look": "smashed", "title": "The smashed village", "story": "Thump. Thump. THUMP. Somebody very big is very angry.", "about": "Who is stomping about?", "gold": 40, "hearts": 1, "gives": "boots",
+         "scale": 0.95, "fierce": 1.0, "boss_power": 0.76, "bosses": {}, "supplies": 6,
+         "volleys": {"1": 2, "2": 4}, "giant": {"3": {"leaves": 0.22, "stays": 40}, "4": {"leaves": 0.3, "stays": 50}, "5": {"leaves": 0.38, "stays": 60}, "6": {}},
+         "waves": [
+          [{"kind": "soggy", "count": 4, "delay": 0}],
+          [{"kind": "soggy", "count": 6, "delay": 4}],
+          [{"kind": "soggy", "count": 5, "delay": 6}],
+          [{"kind": "soggy", "count": 8, "delay": 2}],
+          [{"kind": "soggy", "count": 9, "delay": 2}],
+          [{"kind": "soggy", "count": 6, "delay": 8}]
+         ]},
+        {"island": "lawn", "look": "lawn", "title": "The giant's lawn", "story": "There are zombies on his lawn! Guard his front door, row by row.", "about": "Help the giant get his lawn back!", "gold": 70, "hearts": 2, "gives": "giant",
+         "scale": 1.0, "fierce": 1.0, "boss_power": 0.9, "bosses": {"5": "gravedigger", "10": "bell_ringer"}, "supplies": 6,
+         "lawn": {"clutter": {"gravestone": 6, "stump": 3, "broken_fence": 3, "old_urn": 2}, "wide_from": 3, "back_from": 6, "helper_wave": 10},
+         "waves": [
+          [{"kind": "zombie", "count": 6, "delay": 0}],
+          [{"kind": "zombie", "count": 9, "delay": 0}],
+          [{"kind": "zombie", "count": 10, "delay": 0}, {"kind": "digger", "count": 2, "delay": 8}],
+          [{"kind": "zombie", "count": 11, "delay": 0}, {"kind": "bone_thrower", "count": 3, "delay": 6}],
+          [{"kind": "zombie", "count": 9, "delay": 0}, {"kind": "wheelbarrow", "count": 1, "delay": 9}],
+          [{"kind": "zombie", "count": 14, "delay": 0}, {"kind": "digger", "count": 3, "delay": 8}],
+          [{"kind": "wheelbarrow", "count": 3, "delay": 0}, {"kind": "zombie", "count": 13, "delay": 3}, {"kind": "bone_thrower", "count": 4, "delay": 9}],
+          [{"kind": "digger", "count": 6, "delay": 0}, {"kind": "zombie", "count": 16, "delay": 3}],
+          [{"kind": "zombie", "count": 18, "delay": 0}, {"kind": "wheelbarrow", "count": 4, "delay": 6}, {"kind": "bone_thrower", "count": 5, "delay": 12}],
+          [{"kind": "zombie", "count": 18, "delay": 0}, {"kind": "digger", "count": 5, "delay": 8}, {"kind": "wheelbarrow", "count": 4, "delay": 16}]
+         ]}
+      ]
+    },
     "dragon": {
-      "from_trip": 1, "name": "Dragon quest", "icon": "egg", "last_icon": "mother",
+      "from_trip": 1, "trip": "scary", "name": "Dragon quest", "icon": "egg", "last_icon": "mother",
       "islands": [
         {"island": "burned", "look": "burned", "title": "The burned village", "story": "Something huge burned this village. Now hunters are landing. Watch the sky!",
          "about": "What is burning islands?", "gold": 40, "hearts": 1, "gives": "sky", "scale": 1.1, "fierce": 1.3, "boss_power": 1.0,
@@ -99,7 +133,103 @@
           [{"kind": "hunter", "count": 8, "delay": 0}, {"kind": "trapper", "count": 3, "delay": 16}, {"kind": "hunter", "count": 9, "delay": 30}, {"kind": "thief", "count": 5, "delay": 34}, {"kind": "trapper", "count": 4, "delay": 46}]]}
       ]
     },
-    "siege": {"from_trip": 2, "name": "Siege quest", "icon": "trebuchet", "islands": [
+    "fox": {"from_trip": 1, "trip": "normal", "again": 3, "name": "Fairy fox quest", "icon": "fairy_fox", "islands": [
+        {"island": "meadow", "look": "fairy", "title": "The mushroom meadow", "story": "Something quick and glowing just stole the flag off your hall. After her!", "about": "Who took your flag?", "gold": 40, "hearts": 1, "gives": "paw",
+         "scale": 1.25, "fierce": 2.3, "boss_power": 1.7, "bosses": {"8": "toad_baron"}, "fox": [2, 4, 6],
+         "waves": [
+          [{"kind": "thornling", "count": 7, "delay": 0}],
+          [{"kind": "thornling", "count": 10, "delay": 0}],
+          [{"kind": "puffcap", "count": 3, "delay": 0}, {"kind": "thornling", "count": 8, "delay": 4}],
+          [{"kind": "thornling", "count": 12, "delay": 0}, {"kind": "roller", "count": 1, "delay": 7}],
+          [{"kind": "puffcap", "count": 5, "delay": 0}, {"kind": "thornling", "count": 9, "delay": 5}],
+          [{"kind": "roller", "count": 2, "delay": 0}, {"kind": "thornling", "count": 12, "delay": 4}],
+          [{"kind": "puffcap", "count": 5, "delay": 0}, {"kind": "roller", "count": 2, "delay": 6}, {"kind": "thornling", "count": 9, "delay": 9}],
+          [{"kind": "thornling", "count": 12, "delay": 0}, {"kind": "puffcap", "count": 3, "delay": 6}]
+         ]},
+        {"island": "lanterns", "look": "fairy", "title": "The lantern woods", "story": "She ran through a magic door! Squads can use the doors too. Raiders can't.", "about": "Follow the fox through the magic doors!", "gold": 50, "hearts": 1, "gives": "lantern",
+         "scale": 1.2, "fierce": 1.75, "boss_power": 1.2, "bosses": {}, "doors": 2, "fox": [1, 3, 5, 7],
+         "waves": [
+          [{"kind": "thornling", "count": 9, "delay": 0}],
+          [{"kind": "wisp", "count": 2, "delay": 0}, {"kind": "thornling", "count": 9, "delay": 4}],
+          [{"kind": "puffcap", "count": 5, "delay": 0}, {"kind": "thornling", "count": 8, "delay": 5}],
+          [{"kind": "roller", "count": 3, "delay": 0}, {"kind": "wisp", "count": 2, "delay": 6}, {"kind": "thornling", "count": 9, "delay": 8}],
+          [{"kind": "thornling", "count": 18, "delay": 0}, {"kind": "puffcap", "count": 3, "delay": 6}],
+          [{"kind": "wisp", "count": 4, "delay": 0}, {"kind": "puffcap", "count": 5, "delay": 5}, {"kind": "thornling", "count": 9, "delay": 9}],
+          [{"kind": "roller", "count": 4, "delay": 0}, {"kind": "thornling", "count": 14, "delay": 5}, {"kind": "wisp", "count": 2, "delay": 9}],
+          [{"kind": "thornling", "count": 12, "delay": 0}, {"kind": "puffcap", "count": 4, "delay": 5}, {"kind": "trickster", "count": 2, "delay": 10}]
+         ]},
+        {"island": "heart", "look": "fairy", "title": "The heart of the forest", "story": "So this is why she led you here. Brambles are swallowing her forest! Guard the great tree.", "about": "The fox needs your help!", "gold": 70, "hearts": 2, "gives": "fox",
+         "scale": 1.25, "fierce": 2.1, "boss_power": 1.6, "bosses": {"10": "bramble_king"}, "supplies": 5, "doors": 1, "fox": [2, 4, 6, 8], "brambles": {"2": 1, "4": 1, "5": 2, "7": 2, "8": 2, "9": 3},
+         "homes": {"kind": "great_tree", "count": 1, "middle": true},
+         "waves": [
+          [{"kind": "thornling", "count": 9, "delay": 0}],
+          [{"kind": "thornling", "count": 9, "delay": 0}, {"kind": "puffcap", "count": 3, "delay": 5}],
+          [{"kind": "wisp", "count": 3, "delay": 0}, {"kind": "thornling", "count": 10, "delay": 5}],
+          [{"kind": "roller", "count": 3, "delay": 0}, {"kind": "thornling", "count": 10, "delay": 5}],
+          [{"kind": "puffcap", "count": 6, "delay": 0}, {"kind": "wisp", "count": 2, "delay": 5}, {"kind": "thornling", "count": 9, "delay": 8}],
+          [{"kind": "thornling", "count": 20, "delay": 0}],
+          [{"kind": "roller", "count": 4, "delay": 0}, {"kind": "puffcap", "count": 5, "delay": 6}, {"kind": "thornling", "count": 8, "delay": 9}],
+          [{"kind": "wisp", "count": 4, "delay": 0}, {"kind": "thornling", "count": 14, "delay": 5}, {"kind": "puffcap", "count": 4, "delay": 9}],
+          [{"kind": "roller", "count": 5, "delay": 0}, {"kind": "wisp", "count": 3, "delay": 6}, {"kind": "thornling", "count": 14, "delay": 9}],
+          [{"kind": "thornling", "count": 14, "delay": 0}, {"kind": "puffcap", "count": 5, "delay": 6}]
+         ]}
+      ]
+    },
+    "farm": {"from_trip": 1, "trip": "normal", "first": true, "again": 1, "name": "Farm quest", "icon": "farm1", "islands": [
+        {"island": "valley", "look": "harvest", "title": "The hungry valley", "story": "It's nearly harvest time, and every hungry critter for miles has noticed. Guard the fields!", "about": "Save the harvest!", "gold": 40, "hearts": 1, "gives": "farm",
+         "scale": 1.25, "fierce": 1.7, "boss_power": 1.3, "bosses": {"4": "raccoon_boss", "8": "gobbler"}, "supplies": 5,
+         "homes": {"kind": "field1", "count": 3, "grows": [2, 4, 7]},
+         "waves": [
+          [{"kind": "raccoon", "count": 4, "delay": 0}],
+          [{"kind": "raccoon", "count": 5, "delay": 0}, {"kind": "crow", "count": 3, "delay": 5}],
+          [{"kind": "goat", "count": 6, "delay": 0}, {"kind": "raccoon", "count": 3, "delay": 6}],
+          [{"kind": "raccoon", "count": 6, "delay": 0}, {"kind": "crow", "count": 4, "delay": 5}],
+          [{"kind": "hog", "count": 2, "delay": 0}, {"kind": "raccoon", "count": 6, "delay": 4}],
+          [{"kind": "crow", "count": 8, "delay": 0}, {"kind": "goat", "count": 5, "delay": 6}, {"kind": "raccoon", "count": 4, "delay": 10}],
+          [{"kind": "hog", "count": 3, "delay": 0}, {"kind": "goat", "count": 5, "delay": 5}, {"kind": "raccoon", "count": 7, "delay": 9}, {"kind": "crow", "count": 4, "delay": 13}],
+          [{"kind": "raccoon", "count": 9, "delay": 0}, {"kind": "goat", "count": 5, "delay": 6}, {"kind": "hog", "count": 2, "delay": 10}]
+         ]}
+      ]
+    },
+    "keep": {"from_trip": 2, "trip": "normal", "name": "Old keep quest", "icon": "crenellator", "islands": [
+        {"island": "oldkeep", "look": "ruins", "title": "The old keep", "story": "The Crenellator's keep is falling down, and raiders are coming! Tap a ruin and he builds it back.", "about": "Help him build it back strong!", "gold": 70, "hearts": 2, "gives": "keep",
+         "scale": 1.25, "fierce": 2.5, "boss_power": 2.0, "bosses": {"5": "wall_breaker", "10": "warlord"}, "supplies": 5, "oldkeep": true,
+         "waves": [
+          [{"kind": "raider", "count": 8, "delay": 0}],
+          [{"kind": "raider", "count": 9, "delay": 0}, {"kind": "ladder", "count": 3, "delay": 6}],
+          [{"kind": "ladder", "count": 7, "delay": 0}, {"kind": "raider", "count": 7, "delay": 5}],
+          [{"kind": "hammerer", "count": 4, "delay": 0}, {"kind": "ladder", "count": 6, "delay": 5}, {"kind": "raider", "count": 6, "delay": 9}],
+          [{"kind": "shield", "count": 7, "delay": 0}, {"kind": "ladder", "count": 5, "delay": 5}],
+          [{"kind": "siege_tower", "count": 1, "delay": 0}, {"kind": "raider", "count": 9, "delay": 3}, {"kind": "ladder", "count": 5, "delay": 8}],
+          [{"kind": "ram", "count": 3, "delay": 0}, {"kind": "hammerer", "count": 4, "delay": 5}, {"kind": "ladder", "count": 8, "delay": 9}],
+          [{"kind": "siege_tower", "count": 2, "delay": 0}, {"kind": "shield", "count": 8, "delay": 4}, {"kind": "ladder", "count": 6, "delay": 9}],
+          [{"kind": "hammerer", "count": 7, "delay": 0}, {"kind": "ladder", "count": 10, "delay": 5}, {"kind": "siege_tower", "count": 2, "delay": 9}, {"kind": "raider", "count": 8, "delay": 13}],
+          [{"kind": "raider", "count": 10, "delay": 0}, {"kind": "ladder", "count": 8, "delay": 5}, {"kind": "siege_tower", "count": 2, "delay": 9}, {"kind": "hammerer", "count": 4, "delay": 14}]
+         ]}
+      ]
+    },
+    "kraken": {"from_trip": 2, "trip": "scary", "name": "Kraken quest", "icon": "wild_kraken", "islands": [
+        {"island": "atoll", "look": "atoll", "title": "The ship graveyard", "story": "Something in this lagoon pulls ships under. Scare it into the cage with foghorns, pool by pool!", "about": "What sank all those ships?", "gold": 120, "hearts": 4, "gives": "kraken",
+         "scale": 0.85, "fierce": 1.2, "boss_power": 1.0, "bosses": {}, "supplies": 8, "size": 27, "kraken": {}, "villagers": "guard",
+         "homes": {"kind": "house", "count": 5},
+         "waves": [
+          [{"kind": "wrecker", "count": 7, "delay": 0}],
+          [{"kind": "wrecker", "count": 9, "delay": 0}, {"kind": "horn_breaker", "count": 1, "delay": 6}],
+          [{"kind": "wrecker", "count": 8, "delay": 0}, {"kind": "diver", "count": 3, "delay": 6}],
+          [{"kind": "wrecker", "count": 10, "delay": 0}, {"kind": "horn_breaker", "count": 2, "delay": 5}],
+          [{"kind": "crab_rider", "count": 3, "delay": 0}, {"kind": "wrecker", "count": 9, "delay": 5}],
+          [{"kind": "diver", "count": 5, "delay": 0}, {"kind": "hooker", "count": 3, "delay": 5}, {"kind": "wrecker", "count": 7, "delay": 8}],
+          [{"kind": "diver", "count": 7, "delay": 0}, {"kind": "horn_breaker", "count": 3, "delay": 5}, {"kind": "wrecker", "count": 8, "delay": 8}],
+          [{"kind": "hooker", "count": 5, "delay": 0}, {"kind": "crab_rider", "count": 4, "delay": 5}, {"kind": "wrecker", "count": 9, "delay": 8}],
+          [{"kind": "wrecker", "count": 15, "delay": 0}, {"kind": "diver", "count": 5, "delay": 6}, {"kind": "horn_breaker", "count": 2, "delay": 10}],
+          [{"kind": "crab_rider", "count": 6, "delay": 0}, {"kind": "horn_breaker", "count": 4, "delay": 5}, {"kind": "wrecker", "count": 10, "delay": 8}],
+          [{"kind": "diver", "count": 8, "delay": 0}, {"kind": "hooker", "count": 5, "delay": 5}, {"kind": "wrecker", "count": 11, "delay": 9}],
+          [{"kind": "wrecker", "count": 16, "delay": 0}, {"kind": "crab_rider", "count": 5, "delay": 6}, {"kind": "horn_breaker", "count": 4, "delay": 10}],
+          [{"kind": "wrecker", "count": 12, "delay": 0}, {"kind": "wreck_queen", "count": 1, "delay": 6}, {"kind": "crab_rider", "count": 4, "delay": 14}, {"kind": "diver", "count": 6, "delay": 24}]
+         ]}
+      ]
+    },
+    "siege": {"from_trip": 2, "trip": "normal", "name": "Siege quest", "icon": "trebuchet", "islands": [
         {"island": "quarry", "look": "quarry", "title": "The siege engineer", "story": "Raiders want her machines! Keep the workshop standing. You can build trebuchets here.",
          "about": "Somebody is throwing rocks. Big ones.", "gold": 60, "hearts": 2, "gives": "siege", "scale": 1.1, "fierce": 1.35, "boss_power": 0.75, "supplies": 8,
          "homes": {"kind": "great_workshop", "count": 1, "middle": true}, "siege": true, "extras": ["trebuchet"], "bosses": {"5": "great_ram", "10": "siege_ship"},
@@ -117,7 +247,7 @@
          ]}
       ]
     },
-    "boat": {"from_trip": 2, "name": "Ship quest", "icon": "landed_ship", "islands": [
+    "boat": {"from_trip": 2, "trip": "normal", "name": "Ship quest", "icon": "landed_ship", "islands": [
         {"island": "cove", "look": "cove", "title": "The shipwright", "story": "Raiders locked him up! Break him out, bring him to the beach, and guard the ship he builds.",
          "about": "Somebody is hammering on the bars.", "gold": 60, "hearts": 2, "gives": "ship", "scale": 1.15, "fierce": 2.0, "boss_power": 1.7, "supplies": 6,
          "homes": {"kind": "ship_frame1", "count": 1, "shore": true, "grows": [3, 6, 9]}, "captive": {"guards": [{"kind": "raider", "count": 5}, {"kind": "shield", "count": 1}]},
@@ -138,6 +268,10 @@
     }
   },
   "keepsakes": {
+    "giant_flower": {"name": "Giant's flower", "blurb": "A giant is waiting for you on your next island.", "needs": "quest:giant", "icon": "my_giant"},
+    "fox_bell": {"name": "Fox's bell", "blurb": "The fairy fox comes along, and one animal of your choice.", "needs": "quest:fox", "icon": "fairy_fox"},
+    "golden_trowel": {"name": "Golden trowel", "blurb": "The Crenellator is waiting on your next island.", "needs": "quest:keep", "icon": "crenellator"},
+    "kraken_whistle": {"name": "Kraken's whistle", "blurb": "A tame kraken comes along to your next island.", "needs": "quest:kraken", "icon": "wild_kraken"},
     "dragon_egg": {"name": "Dragon egg", "blurb": "Your next island starts with a dragon egg.", "needs": "quest:dragon", "icon": "egg"},
     "siege_plans": {"name": "Siege plans", "blurb": "The engineer is waiting on your next island.", "needs": "quest:siege", "icon": "trebuchet"},
     "ship_wheel": {"name": "Ship's wheel", "blurb": "Your next island starts with a ship of your own.", "needs": "quest:boat", "icon": "landed_ship"},

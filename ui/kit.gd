@@ -269,7 +269,7 @@ static func portrait(parent: Node, kind: String, tint := Palette.PLAYERS[0]) -> 
 	var tall := 1.0
 	var node: Node3D
 	if GameData.all().buildings.has(kind):
-		node = WorldView.make_building(kind, -1, Menu.saved_color() if kind.begins_with("keep") or kind == "landed_ship" else -1)
+		node = WorldView.make_building(kind, -1, Menu.saved_color() if Models.FLAGS.has(kind) or kind == "landed_ship" else -1)
 		tall = maxf(1.0, WorldView.building_height(kind))
 	else:
 		node = MeshInstance3D.new()
@@ -278,7 +278,9 @@ static func portrait(parent: Node, kind: String, tint := Palette.PLAYERS[0]) -> 
 		mat.shader = load("res://view/units.gdshader")
 		mat.set_shader_parameter("tint", tint)
 		node.material_override = mat
-		tall = {"catapult": 0.62, "ram": 0.8, "siege_ship": 3.0, "engineer": 0.5, "dragon": 1.5, "boat": 1.7, "mother": 3.6, "egg": 0.3}.get(kind.get_slice(":", 0), 0.5)
+		tall = {"wild_kraken": 2.6, "tame_kraken": 2.6, "wreck_queen": 3.0, "raccoon": 0.5, "crenellator": 0.56, "cow": 0.55, "bear": 0.62, "dog": 0.4, "cat": 0.4, "bunny": 0.36, "owl": 0.6, "fairy_fox": 0.52, "my_giant": 1.7, "hill_giant": 1.7, "catapult": 0.62, "ram": 0.8, "siege_ship": 3.0, "engineer": 0.5, "dragon": 1.5, "boat": 1.7, "mother": 3.6, "egg": 0.3}.get(kind.get_slice(":", 0), 0.5)
+		if kind == "owl":
+			node.position.y = -0.5
 		if kind == "mother":
 			node.position.y = 1.4
 		if kind == "dragon":
