@@ -83,6 +83,9 @@ and the big one: when the host of a battle went home (or came back) while friend
 spread out, a visible addition on the same model in between, no new art past the top), a top step about half again as strong, cheaper steps; forge down to 2 levels of each; `level_power` 0.15 -> about 0.25 with
 visible gear at squad levels 3, 6 and 9. Check it with `tests/balance.gd`. Same text in Dan's build plan.
 
+**Planned, waiting for Dan's go: the Grail quest** (Dan, 2026-12-26). For King Arthur: the Grail is in a castle, you lay siege to it, and the prize is battering rams of your own. Suggested as three islands: the king's
+camp (guard the ram being built), the castle gate (walk the ram to it), the Grail (take the towers and the keep, then hold the castle). Full text in the Grail quest tab of Dan's doc. Our rams need a use when defending: a charge.
+
 **Asked for by Dan, 2026-12-26, not built:** tile sets that differ more (grass colors, kinds of trees); the raider camp's fort on many kinds of islands; a real prize for the last battle; pages in the
 background should not report a freeze.
 
