@@ -2730,23 +2730,67 @@ static func _bear(k: MeshKit) -> void:
 	k.ball(0.04, Vector3(-0.27, 0.28, 0), fur.darkened(0.12), Vector3.ONE, 6)
 
 
+## Modeled sitting on the ground, with its wings spread flat. The shader folds them, or lifts it off and beats them.
 static func _owl(k: MeshKit) -> void:
-	var down := Color("f4e6cf")
-	k.part(0).from(Vector3(0, 0.75, 0))
-	k.ball(0.09, Vector3.ZERO, down, Vector3(1.15, 1.05, 0.95), 9)
-	k.ball(0.065, Vector3(0.05, -0.015, 0), Palette.PAPER, Vector3(0.8, 1.05, 0.8), 8)
-	k.ball(0.075, Vector3(0.06, 0.09, 0), down, Vector3(0.95, 0.9, 1.1), 8)
-	for z: float in [0.035, -0.035]:
-		k.ball(0.03, Vector3(0.12, 0.1, z), Palette.GOLD, Vector3(0.5, 1, 1), 7)
-		k.ball(0.014, Vector3(0.135, 0.1, z), Palette.INK, Vector3(0.6, 1, 1), 5)
-		k.cone(0.02, 0.0, 0.05, Vector3(0.05, 0.165, z * 1.3), down.darkened(0.2), 4)
-	k.cone(0.014, 0.0, 0.04, Vector3(0.14, 0.075, 0), Palette.EMBER, 4, Vector3(0, 0, -PI / 2 - 0.5))
-	k.cone(0.07, 0.07, 0.024, Vector3(0.035, 0.045, 0), MeshKit.TINT, 9, Vector3(0, 0, -0.2))
-	k.box(Vector3(0.12, 0.014, 0.08), Vector3(-0.13, -0.02, 0), down.darkened(0.2))
-	for z: float in [1.0, -1.0]:
-		k.part(5 if z > 0 else 6, 0.02).box(Vector3(0.13, 0.016, 0.24), Vector3(-0.01, 0.02, 0.19 * z), down.darkened(0.12))
-		k.box(Vector3(0.09, 0.014, 0.1), Vector3(-0.025, 0.02, 0.35 * z), down.darkened(0.25))
-	k.part(0).from(Vector3.ZERO)
+	var back := Color("cdb59a")
+	var light := Color("f7e8cf")
+	k.part(11).ball(0.095, Vector3(0, 0.145, 0), back, Vector3(0.95, 1.2, 1.0), 12)
+	k.ball(0.082, Vector3(0.028, 0.14, 0), light, Vector3(0.95, 1.2, 0.95), 12)
+	for spot: Vector2 in [Vector2(0.17, 0.0), Vector2(0.145, 0.03), Vector2(0.145, -0.03), Vector2(0.115, 0.0), Vector2(0.09, 0.03), Vector2(0.09, -0.03)]:  # a speckled chest
+		k.ball(0.011, Vector3(0.028 + 0.078 * sqrt(maxf(0.1, 1.0 - pow((spot.x - 0.14) / 0.1, 2) - pow(spot.y / 0.08, 2))), spot.x, spot.y), back, Vector3(0.5, 0.8, 1.2), 5)
+	for z: float in [0.036, -0.036]:
+		for x: float in [0.0, 0.028]:
+			k.ball(0.014, Vector3(0.035 + x, 0.014, z), Palette.GOLD, Vector3(1.3, 0.8, 0.8), 5)
+	for z: float in [-0.03, 0.0, 0.03]:  # the tail, a fan
+		k.box(Vector3(0.022, 0.12, 0.036), Vector3(-0.085, 0.055, z), back.darkened(0.15 if z == 0.0 else 0.28), Vector3(z * 5.0, 0, -0.45))
+	k.part(12)
+	k.ball(0.092, Vector3(0.012, 0.285, 0), back, Vector3(0.95, 0.9, 1.12), 12)
+	for side: float in [1.0, -1.0]:
+		k.ball(0.052, Vector3(0.062, 0.29, 0.04 * side), light, Vector3(0.6, 1.12, 1.0), 12)  # the face: two pale plates
+		k.ball(0.034, Vector3(0.083, 0.295, 0.041 * side), Palette.GOLD, Vector3(0.5, 1, 1), 12)
+		k.ball(0.02, Vector3(0.096, 0.295, 0.04 * side), Palette.INK, Vector3(0.5, 1, 1), 10)
+		k.ball(0.006, Vector3(0.106, 0.304, 0.034 * side), Color.WHITE, Vector3.ONE, 5)
+		k.box(Vector3(0.02, 0.016, 0.085), Vector3(0.077, 0.341, 0.052 * side), back.darkened(0.35), Vector3(-0.4 * side, 0, 0))  # brows that sweep outward
+	k.cone(0.017, 0.0, 0.045, Vector3(0.107, 0.262, 0), Palette.EMBER, 5, Vector3(0, 0, PI + 0.35))
+	k.cone(0.085, 0.09, 0.028, Vector3(0.008, 0.212, 0), MeshKit.TINT, 12)  # a scarf in its owner's color
+	for side: float in [1.0, -1.0]:
+		k.part(9 if side > 0 else 10, 0.2)
+		_owl_wing(k, side, back, light)
+	k.part(0)
+
+
+## Broad and round, darker toward the edge, with loose feathers at the tip.
+static func _owl_wing(k: MeshKit, side: float, back: Color, light: Color) -> void:
+	var spots := 8
+	var edge := func(s: float, across: float) -> Vector3:  # s: from shoulder to tip. across: from the front edge to the back
+		var front := 0.07 + 0.025 * sin(PI * s) - 0.06 * s * s * s
+		var rear := -0.1 - 0.035 * sin(PI * s) + 0.08 * s * s * s
+		return Vector3(lerpf(front, rear, across), 0.2 + 0.018 * sin(PI * across), side * (0.06 + 0.3 * s))
+	var bands: Array = [0.0, 0.34, 0.64, 1.0]
+	for i in spots:
+		for j in 3:
+			var p: Vector3 = edge.call(i / float(spots), bands[j])
+			var q: Vector3 = edge.call((i + 1.0) / spots, bands[j])
+			var r: Vector3 = edge.call((i + 1.0) / spots, bands[j + 1])
+			var t: Vector3 = edge.call(i / float(spots), bands[j + 1])
+			var top: Color = [back, back.lightened(0.16), back.darkened(0.2 if i % 2 else 0.4)][j]
+			_leaf(k, p, q, r, t, top, light.darkened(0.0 if j < 2 or i % 2 else 0.14), side)
+	for i in 6:  # the long feathers at the end, spread like fingers
+		var a := lerpf(0.35, -1.0, i / 5.0)
+		var root: Vector3 = edge.call(1.0, i / 5.0) - Vector3(0, 0, 0.03 * side)
+		var way := Vector3(sin(a), 0, cos(a) * side)
+		var wide := Vector3(cos(a), 0, -sin(a) * side) * 0.017
+		var long := 0.12 - absf(i - 2.0) * 0.012
+		_leaf(k, root + wide, root + way * long + wide * 0.55, root + way * long - wide * 0.55, root - wide, back.darkened(0.16 if i % 2 else 0.32), light, side)
+
+
+static func _leaf(k: MeshKit, p: Vector3, q: Vector3, r: Vector3, t: Vector3, top: Color, under: Color, side: float) -> void:
+	if side < 0:
+		k.quad(p, t, r, q, top)
+		k.quad(p, q, r, t, under)
+	else:
+		k.quad(p, q, r, t, top)
+		k.quad(p, t, r, q, under)
 
 
 static func _bunny(k: MeshKit) -> void:

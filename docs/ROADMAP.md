@@ -75,6 +75,8 @@ is caught as soon as it is in the cage, takes boats in a proper scene, and shows
 **Done, 0.21.2 (bugs):** squads turn into animals on the home island and sail like that; an Animals button; owls and bunnies are bigger; never more than three soldiers fall in a second;
 and the big one: when the host of a battle went home (or came back) while friends fought on, everybody's army was wiped out. `tests/online.gd` checks it now.
 
+**Done, 0.21.3:** owls redrawn (Dan: "floating cats with boards smacking into them"): a round face, wings that bend, and they sit down and fold them when they stand still.
+
 **Planned, waiting for Dan's go: more steps for towers, stronger squads** (Dan, 2026-12-26). The younger kids upgrade towers and walls but never the forge. So: towers 4 -> 7 steps and walls 3 -> 5 (today's looks
 spread out, a visible addition on the same model in between, no new art past the top), a top step about half again as strong, cheaper steps; forge down to 2 levels of each; `level_power` 0.15 -> about 0.25 with
 visible gear at squad levels 3, 6 and 9. Check it with `tests/balance.gd`. Same text in Dan's build plan.

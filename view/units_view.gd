@@ -50,6 +50,7 @@ var _sizes: Array = GameData.all().units.values().map(func(s: Dictionary) -> flo
 var _afloat: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("afloat", false))
 var _swims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("swims", false))
 var _toad: int = GameData.all().units.keys().find("toad_baron")
+var _owl: int = GameData.all().units.keys().find("owl")
 var _my_giant: int = GameData.all().units.keys().find("my_giant")
 var _mother: int = GameData.all().units.keys().find("mother")
 var _rustles: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.has("rustles"))
@@ -195,7 +196,10 @@ func _process(delta: float) -> void:
 			look.at = Vector3(x, lerpf(look.at.y, terrain.ground(x, z), minf(1.0, smooth * 1.6)), z)
 		look.facing = lerp_angle(look.facing, look.want_facing, smooth * 0.8)
 		var going := Vector2(look.at.x - before.x, look.at.z - before.z).length()
-		look.walk = lerpf(look.walk, 1.0 if look.moving else 0.0, minf(1.0, delta * 10.0))
+		if look.kind == _owl:  # stays in the air while it fights, and lands softly
+			look.walk = move_toward(look.walk, 1.0 if look.moving or look.fighting or look.acting else 0.0, delta * 2.5)
+		else:
+			look.walk = lerpf(look.walk, 1.0 if look.moving else 0.0, minf(1.0, delta * 10.0))
 		look.phase += going * 26.0 / _sizes[look.kind]
 		look.flash = maxf(0.0, look.flash - delta * 5.0)
 		var aims: bool = _aims[look.kind]

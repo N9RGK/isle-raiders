@@ -1,6 +1,7 @@
 shader_type spatial;
 // Little people, rats and sheep. One draw call per kind and color; limbs swing here, not in script.
-// UV2.x is the part: 0 body, 1 and 2 legs, 3 weapon arm, 4 off arm or tail, 5 and 6 wings, 7 a catapult's arm, 8 a ram's log. UV2.y is the pivot height.
+// UV2.x is the part: 0 body, 1 and 2 legs, 3 weapon arm, 4 off arm or tail, 5 and 6 wings, 7 a catapult's arm, 8 a ram's log,
+// 9 and 10 an owl's wings, 11 its body, 12 its head. UV2.y is the pivot height.
 // INSTANCE_CUSTOM: x walk phase, y walk amount, z action (0 to 1), w hurt flash.
 render_mode specular_disabled;
 uniform vec3 tint : source_color = vec3(1.0);
@@ -39,6 +40,34 @@ void vertex() {
 		vec2 w = vec2(VERTEX.z, VERTEX.y - UV2.y);
 		VERTEX.z = w.x * cos(beat) - w.y * sin(beat) * side;
 		VERTEX.y = w.x * sin(beat) * side + w.y * cos(beat) + UV2.y;
+	}
+	if (part >= 9) {  // an owl: sits upright with folded wings, and leans forward to fly
+		float fly = smoothstep(0.0, 1.0, walk);
+		float beat_at = TIME * 8.5 + float(INSTANCE_ID) * 1.9;
+		float lean = -1.1 * fly;
+		vec2 middle = vec2(0.0, 0.15);
+		vec2 up = vec2(0.0, fly * (0.46 + sin(float(INSTANCE_ID) * 2.4) * 0.16 - cos(beat_at) * 0.03) - sin(act * PI) * 0.2 * fly);
+		if (part == 11) {
+			VERTEX.xy = middle + swing(VERTEX.xy - middle, 0.0, lean);
+			NORMAL.xy = swing(NORMAL.xy, 0.0, lean);
+		} else if (part == 12) {  // it looks where it goes, however it leans
+			vec2 neck = vec2(0.01, 0.12);
+			up += swing(neck, 0.0, lean) - neck;
+		} else {
+			float side = part == 9 ? 1.0 : -1.0;
+			float out_to = VERTEX.z * side - 0.06;
+			float beat = sin(beat_at - out_to * 4.5) * 0.7 + 0.12;  // the tip follows the shoulder, so the wing bends
+			float turn = mix(-1.5, beat, fly);
+			float far = out_to * mix(0.52, 0.86, fly);
+			float over = VERTEX.y - UV2.y;
+			VERTEX.z = side * (mix(0.085, 0.05, fly) + far * cos(turn) - over * sin(turn));
+			VERTEX.y = UV2.y + far * sin(turn) + over * cos(turn);
+			VERTEX.x += 0.03 * fly;
+			vec2 n = vec2(NORMAL.z * side, NORMAL.y);
+			NORMAL.z = side * (n.x * cos(turn) - n.y * sin(turn));
+			NORMAL.y = n.x * sin(turn) + n.y * cos(turn);
+		}
+		VERTEX.xy += up;
 	}
 	VERTEX.xy = swing(VERTEX.xy, UV2.y, angle);
 	NORMAL.xy = swing(NORMAL.xy, 0.0, angle);
