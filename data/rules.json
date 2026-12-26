@@ -97,6 +97,7 @@
   "ship_glides": 1.8,
   "ship_mends": 0.012,
   "timber": {"trees": 8, "few": 3, "falls": 0.9, "damage": 170, "boss": 260, "stun": 1.2},
+  "grail": {"keep": 0.45, "takes": 6.0, "stone": 0.08, "stones": 0.7, "cheer": 6.0, "patience": 25.0, "banner": 0.3, "shield": 0.2, "shots": {"range": 3.2, "every": 2.8, "damage": 11, "splash": 0.25}},
   "fort": {"range": 3.3, "every": 2.4, "damage": 13, "splash": 0.3},
   "foe_scale": [0.95, 1.1, 1.6, 2.2, 2.7, 3.2],
   "repair_after_wave": 0.35,

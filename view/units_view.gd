@@ -51,6 +51,7 @@ var _afloat: Array = GameData.all().units.values().map(func(s: Dictionary) -> bo
 var _swims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("swims", false))
 var _toad: int = GameData.all().units.keys().find("toad_baron")
 var _bunny: int = GameData.all().units.keys().find("bunny")
+var _arthur: int = GameData.all().units.keys().find("arthur")
 var _owl: int = GameData.all().units.keys().find("owl")
 var _my_giant: int = GameData.all().units.keys().find("my_giant")
 var _mother: int = GameData.all().units.keys().find("mother")
@@ -221,6 +222,8 @@ func _process(delta: float) -> void:
 			look.at += Vector3(cos(look.facing), 0, sin(look.facing)) * 0.16 * leap
 			_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), 0.35 * cos(look.phase * 0.5) * signf(sin(look.phase * 0.5)) * look.walk - 0.3 * leap), 0.26 * hop + 0.3 * leap)
 			look.at = stood
+		elif look.kind == _arthur and look.down:  # on one knee, leaning on his sword
+			_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), -0.42), -0.09)
 		else:
 			_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), look.lean * 1.1), -0.46 * look.sunk + 0.05 * look.lean + look.jump)
 		if look.carries:

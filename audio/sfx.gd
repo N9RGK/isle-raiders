@@ -136,6 +136,15 @@ func on_events(list: Array) -> void:
 			"spring", "crash": play("build", -5.0, 0.1)
 			"bell": play("clang", -2.0, 0.5)
 			"ambush": play("horn", -4.0)
+			"ram_hit", "kings_stone", "gate_down": play("boom" if e.e != "ram_hit" else "thud", -2.0, 0.1)
+			"sally": play("horn", -9.0, 0.6)
+			"tower_taken", "rises", "grail_taken": play("win", -6.0, 0.2)
+			"grail", "grail_given":
+				play("win", -1.0)
+				get_tree().create_timer(0.9).timeout.connect(func() -> void: play("win", -3.0))
+			"kneels": play("lose", -7.0)
+			"lance": play("horn", -5.0, 0.3)
+			"charge": play("creak", -5.0, 0.1)
 			"freed", "aboard", "ship_grows", "wood_grows", "fort_taken": play("win", -5.0)
 			"timber":
 				play("creak", -2.0)

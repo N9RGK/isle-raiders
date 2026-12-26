@@ -270,6 +270,54 @@
          ]}
       ]
     },
+    "grail": {"from_trip": 3, "trip": "scary", "name": "Grail quest", "icon": "grail", "islands": [
+        {"island": "kings_camp", "look": "britain", "title": "The king's camp", "story": "The Black Baron stole the Grail! King Arthur is building a great ram to get it back. Guard it until it is ready.",
+         "about": "A king needs your help!", "gold": 60, "hearts": 2, "gives": "banner", "scale": 1.15, "fierce": 2.4, "boss_power": 1.75, "supplies": 6,
+         "homes": {"kind": "ram_frame1", "count": 1, "middle": true, "grows": [2, 4, 6]}, "grail": {"part": 1}, "bosses": {"8": "black_knight"},
+         "waves": [
+          [{"kind": "raider", "count": 8, "delay": 0}],
+          [{"kind": "raider", "count": 6, "delay": 0}, {"kind": "knight", "count": 2, "delay": 6}],
+          [{"kind": "rider", "count": 3, "delay": 0}, {"kind": "raider", "count": 7, "delay": 4}],
+          [{"kind": "knight", "count": 4, "delay": 0}, {"kind": "bowman", "count": 3, "delay": 5}],
+          [{"kind": "torch", "count": 4, "delay": 0}, {"kind": "raider", "count": 7, "delay": 4}, {"kind": "knight", "count": 2, "delay": 9}],
+          [{"kind": "rider", "count": 5, "delay": 0}, {"kind": "bowman", "count": 4, "delay": 6}],
+          [{"kind": "knight", "count": 5, "delay": 0}, {"kind": "torch", "count": 4, "delay": 6}, {"kind": "rider", "count": 3, "delay": 11}],
+          [{"kind": "raider", "count": 8, "delay": 0}, {"kind": "knight", "count": 4, "delay": 6}, {"kind": "bowman", "count": 4, "delay": 10}]
+         ]},
+        {"island": "castle_gate", "look": "britain", "title": "The castle gate", "story": "This time YOU attack! Walk beside the king's ram and it rolls to the gate and breaks it down.",
+         "about": "Knock, knock.", "gold": 70, "hearts": 2, "gives": "shield", "scale": 1.2, "fierce": 2.25, "boss_power": 1.4, "supplies": 8, "size": 17,
+         "grail": {"part": 2}, "siege": true, "bosses": {"10": "gatekeeper"},
+         "waves": [
+          [{"kind": "raider", "count": 7, "delay": 0}, {"kind": "knight", "count": 1, "delay": 14, "from": "castle"}],
+          [{"kind": "rider", "count": 3, "delay": 0, "from": "castle"}, {"kind": "raider", "count": 6, "delay": 5}],
+          [{"kind": "knight", "count": 4, "delay": 0, "from": "castle"}, {"kind": "bowman", "count": 3, "delay": 4, "from": "castle"}],
+          [{"kind": "raider", "count": 8, "delay": 0}, {"kind": "rider", "count": 3, "delay": 8, "from": "castle"}],
+          [{"kind": "knight", "count": 4, "delay": 0, "from": "castle"}, {"kind": "torch", "count": 4, "delay": 5}, {"kind": "bowman", "count": 3, "delay": 9, "from": "castle"}],
+          [{"kind": "rider", "count": 5, "delay": 0, "from": "castle"}, {"kind": "raider", "count": 8, "delay": 6}],
+          [{"kind": "knight", "count": 6, "delay": 0, "from": "castle"}, {"kind": "bowman", "count": 4, "delay": 5, "from": "castle"}, {"kind": "raider", "count": 5, "delay": 9}],
+          [{"kind": "brute", "count": 2, "delay": 0, "from": "castle"}, {"kind": "raider", "count": 8, "delay": 4}, {"kind": "rider", "count": 3, "delay": 10, "from": "castle"}],
+          [{"kind": "knight", "count": 6, "delay": 0, "from": "castle"}, {"kind": "torch", "count": 4, "delay": 4}, {"kind": "rider", "count": 4, "delay": 9, "from": "castle"}, {"kind": "bowman", "count": 4, "delay": 12, "from": "castle"}],
+          [{"kind": "knight", "count": 4, "delay": 0, "from": "castle"}, {"kind": "raider", "count": 6, "delay": 6}]
+         ]},
+        {"island": "grail_castle", "look": "britain", "title": "The Grail", "story": "Take the four towers, break into the keep, and hold it. The Grail is so close!",
+         "about": "Something shines in the castle.", "gold": 100, "hearts": 3, "gives": "rams", "scale": 1.25, "fierce": 2.5, "boss_power": 2.15, "supplies": 10, "size": 19,
+         "grail": {"part": 3, "first_half": 6}, "siege": true, "bosses": {"9": "black_knight", "12": "black_baron"},
+         "waves": [
+          [{"kind": "knight", "count": 2, "delay": 0, "from": "castle"}, {"kind": "raider", "count": 4, "delay": 14}],
+          [{"kind": "bowman", "count": 4, "delay": 0, "from": "castle"}, {"kind": "knight", "count": 3, "delay": 4, "from": "castle"}, {"kind": "raider", "count": 5, "delay": 10}],
+          [{"kind": "rider", "count": 4, "delay": 0, "from": "castle"}, {"kind": "knight", "count": 3, "delay": 6, "from": "castle"}],
+          [{"kind": "knight", "count": 5, "delay": 0, "from": "castle"}, {"kind": "bowman", "count": 4, "delay": 5, "from": "castle"}, {"kind": "raider", "count": 6, "delay": 10}],
+          [{"kind": "rider", "count": 4, "delay": 0, "from": "castle"}, {"kind": "knight", "count": 5, "delay": 5, "from": "castle"}, {"kind": "bowman", "count": 3, "delay": 10, "from": "castle"}],
+          [{"kind": "brute", "count": 2, "delay": 0, "from": "castle"}, {"kind": "knight", "count": 5, "delay": 5, "from": "castle"}, {"kind": "rider", "count": 3, "delay": 11, "from": "castle"}],
+          [{"kind": "raider", "count": 12, "delay": 0}, {"kind": "rider", "count": 3, "delay": 8}],
+          [{"kind": "ladder", "count": 6, "delay": 0}, {"kind": "knight", "count": 4, "delay": 6}, {"kind": "bowman", "count": 4, "delay": 11}],
+          [{"kind": "raider", "count": 8, "delay": 0}, {"kind": "knight", "count": 3, "delay": 6}],
+          [{"kind": "ram", "count": 2, "delay": 0}, {"kind": "rider", "count": 5, "delay": 5}, {"kind": "raider", "count": 9, "delay": 9}],
+          [{"kind": "brute", "count": 3, "delay": 0}, {"kind": "knight", "count": 6, "delay": 5}, {"kind": "bowman", "count": 5, "delay": 10}, {"kind": "torch", "count": 4, "delay": 14}],
+          [{"kind": "knight", "count": 5, "delay": 0}, {"kind": "raider", "count": 9, "delay": 5}, {"kind": "rider", "count": 4, "delay": 30}]
+         ]}
+      ]
+    },
     "siege": {"from_trip": 2, "trip": "scary", "name": "Siege quest", "icon": "trebuchet", "islands": [
         {"island": "quarry", "look": "quarry", "title": "The siege engineer", "story": "Raiders want her machines! Keep the workshop standing. You can build trebuchets here.",
          "about": "Somebody is throwing rocks. Big ones.", "gold": 60, "hearts": 2, "gives": "siege", "scale": 1.1, "fierce": 1.35, "boss_power": 0.75, "supplies": 8,
@@ -341,6 +389,7 @@
     }
   },
   "keepsakes": {
+    "kings_crown": {"name": "King's crown", "blurb": "You still rule the Britons, and your battering rams come along.", "needs": "quest:grail", "icon": "grail"},
     "mage_hat": {"name": "Mage's hat", "blurb": "Mages and their towers are yours from the very start.", "needs": "quest:mage", "icon": "mage"},
     "shepherd_bell": {"name": "Shepherd's bell", "blurb": "Your next island starts with a sheep farm.", "needs": "quest:sheep", "icon": "fold1"},
     "giant_flower": {"name": "Giant's flower", "blurb": "A giant is waiting for you on your next island.", "needs": "quest:giant", "icon": "my_giant"},

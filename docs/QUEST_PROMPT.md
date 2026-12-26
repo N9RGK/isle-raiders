@@ -70,7 +70,7 @@ You can use these for free. Anything new costs building time.
 
 **Towers and buildings in battle:** rock tower, arrow tower, crossbow tower, crossbow castle, mage tower, crystal tower, star tower, three sizes of trebuchet (earned), walls, archer walls, gatehouses, forge, houses that grow from a cottage to a stronghold. Exploding sheep can be sent out.
 
-**Home buildings:** main hall, gold mine, farm, cottages, healer's hut, towers, walls, dragon nest, siege workshop, fox den and a sheep farm that sends exploding sheep into battle by itself (only once earned). Players can also earn a sailing ship and a tame kraken that sinks raider boats.
+**Home buildings:** main hall, gold mine, farm, cottages, healer's hut, towers, walls, dragon nest, siege workshop, fox den and a sheep farm that sends exploding sheep into battle by itself (only once earned). Players can also earn battering rams and the crown of the Britons, a sailing ship and a tame kraken that sinks raider boats.
 
 **Enemies:**
 
@@ -89,12 +89,15 @@ You can use these for free. Anything new costs building time.
 - *Wreckers:* wrecker, diver, chain hooker, crab rider, horn breaker, Old Pincher, the Chain Captain, the Wreck Queen
 - *Loose spells:* spellbook, empty armor, golem (falls apart into pebbles), husher (towers near it stop shooting), the Great Golem, the Great Hush
 - *Sheep thieves:* rustler (carries sheep off), wolf in sheep's clothing, wolf, the Shear Terror, the Big Bad Wolf (blows squads over)
+- *Knights:* knight, rider with a lance, bowman, the Black Knight (picks one squad after another), the Gatekeeper, the Black Baron on his horse (charges in a straight line)
 - *Dragon:* the mother dragon, who flies, burns strips of ground and lands to rest
 
 **Things a battle can already do:**
 
 - Defend houses, several small things, or one big thing in the middle
 - Enemies who steal something and carry it back to their boats, and drop it if stopped
+- A castle to attack: a ram that needs a squad beside it, gates to break, towers to take over, and then holding what you took
+- Something precious a squad carries to somebody
 - A trap that holds a squad until a friend comes over
 - A big flyer that passes over, burns a strip that glows first as a warning, or comes down to fight
 - A ship that circles the island and bombards it, marking each spot first

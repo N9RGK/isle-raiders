@@ -128,6 +128,17 @@ func _ready() -> void:
 		campaign.name_kraken(called)
 		_done("horn")
 		hud.banner("Welcome, %s!" % campaign.home.kraken.name))
+	hud.crowned.connect(func(what: String) -> void:
+		campaign.set_crown(what)
+		_done("win")
+		world.effects.fireworks(world.terrain.tile_top(int(campaign.home.buildings[0].tile)), 9)
+		hud.banner("Long live the %s!" % what)
+		hud.toast("Tap Rams to give a squad your new battering rams", 7.0))
+	hud.ram_picked.connect(func(sid: int, on: bool) -> void:
+		campaign.set_ram(sid, on)
+		if on:
+			campaign.squad(sid).wild = false
+		_done("tap"))
 	hud.giant_named.connect(func(called: String) -> void:
 		campaign.name_giant(called)
 		_done("horn")
@@ -204,6 +215,10 @@ func _arrive() -> void:
 		campaign.home.erase("kraken_new")
 		changed.emit()
 		hud.ask_kraken(campaign, true)
+	elif campaign.home.get("crown_new", false):
+		campaign.home.erase("crown_new")
+		changed.emit()
+		hud.ask_crown(campaign)
 	elif campaign.home.get("giant_new", false):
 		campaign.home.erase("giant_new")
 		changed.emit()
@@ -237,6 +252,7 @@ func _refresh() -> void:
 	world.show_my_kraken(berth, maxi(0, Menu.saved_color()), int(campaign.home.kraken.grown) if not campaign.home.kraken.is_empty() else -1)
 	world.show_meta(_sim.meta())
 	world.show_gifts(campaign.home.buildings)
+	world.show_crown(int(campaign.home.buildings[0].tile), WorldView.building_height(str(campaign.home.buildings[0].kind)), campaign.quest_done("grail"))
 	world.show_snapshot(CoreCodec.unpack(CoreCodec.pack(_sim)))
 	hud.show_campaign(campaign, _tool)
 	if party != null:

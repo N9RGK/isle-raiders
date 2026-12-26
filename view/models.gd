@@ -291,7 +291,9 @@ static func get_mesh(key: String) -> ArrayMesh:
 			"bush": _bush(k)
 			"rock": _rock(k)
 			"rubble": _rubble(k)
-			_: assert(false, "no model called " + key)
+			_:
+				assert(parts[0] in GrailModels.KINDS, "no model called " + key)
+				GrailModels.make(k, parts[0])
 		_cache[key] = k.build()
 	return _cache[key]
 
@@ -2213,6 +2215,8 @@ static func crew(kind: String, arms: int) -> Array:
 		"great_ship2": return [["crossbow", Vector3(0.6, 0.72, 0)]]
 		"great_ship3": return [["crossbow", Vector3(0.6, 0.72, 0)], ["crossbow", Vector3(-0.6, 0.72, 0)]]
 		"captured_fort": return [["crossbow", Vector3(0, 1.22, 0)]]
+		"our_tower": return [["crossbow", Vector3(0, 1.24, 0)]]
+		"castle_tower": return [["bowman", Vector3(-0.12, 1.22, 0.1)], ["bowman", Vector3(0.14, 1.22, -0.08)]]
 		"cage": return [["shipwright", Vector3(0, 0.08, 0)]]
 		"siege_workshop": return [["engineer", Vector3(0.02, 0.1, 0.24)]]
 		"great_workshop": return [["engineer", Vector3(0.02, 0.1, 0.24)]]

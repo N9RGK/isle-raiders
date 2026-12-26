@@ -55,6 +55,8 @@ func _init() -> void:
 	_test_walled_in_house()
 	_test_campaign()
 	_test_lasting_squads()
+	_test_grail_quest()
+	_test_my_rams()
 	_test_dragon_quest()
 	_test_everyone_meets_every_quest()
 	_test_sunk_boats_pay()
@@ -1385,7 +1387,7 @@ func _test_everyone_meets_every_quest() -> void:
 		if trip.kind == "quest":
 			met[trip.quest] = int(met.get(trip.quest, 0)) + 1
 	print("and with a farm: %s" % [met])
-	ok(["giant", "fox", "keep", "siege", "boat", "mage", "sheep"].all(func(q: String) -> bool: return int(met.get(q, 0)) > 15), "then all the others, each as likely")
+	ok(["giant", "fox", "keep", "siege", "boat", "mage", "sheep", "grail"].all(func(q: String) -> bool: return int(met.get(q, 0)) > 12), "then all the others, each as likely")
 	p.free()
 
 
@@ -1404,6 +1406,229 @@ func _test_sunk_boats_pay() -> void:
 	var due := int(sim.rules.kill_supplies) + 2 * int(sim.rules.sunk_supplies)
 	ok(sim.boats.is_empty() and int(sim.players[0].supplies) == had[0] + due and int(sim.players[1].supplies) == had[1] + due, "sinking the whole wave pays everyone all of it, and extra for each boat")
 	ok(int(sim.players[1].score) == 2 * int(sim.rules.sunk_score), "and points for everyone")
+
+
+func _gone(sim: CoreSim) -> void:
+	for u in sim.units:
+		if not u.home:
+			u.dead = true
+			u.away = true
+	sim._pending_boats.clear()
+	sim.boats.clear()
+
+
+## King Arthur, the Black Baron's castle and the Grail (Dan, 2026-12-26).
+func _test_grail_quest() -> void:
+	var c := _campaign()
+	c.home.trips = 5
+	# 1: the king never dies, and the ram grows
+	var setup := c.trip_setup("grail:1")
+	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Dan", -1, c.perks())
+	var king := CoreGrail._arthur(sim)
+	ok(king != null and sim.buildings.values().any(func(b: CoreBuilding) -> bool: return b.kind == "ram_frame1") and sim.meta().grail.part == 1, "Arthur and his carpenters")
+	sim._start_wave()
+	sim._hurt(king, 99999.0)
+	ok(not king.dead and king.down and king in sim.units, "he kneels, he doesn't fall")
+	sim._hurt(king, 99999.0)
+	sim._sweep_dead()
+	ok(king in sim.units, "and nobody hits a kneeling king")
+	for m in sim.squads[0].members:
+		m.x = king.x + 0.5
+		m.y = king.y
+	for i in 40:
+		sim.squads[0].tile = sim._free_tile_near(sim.island.tile_at(king.x, king.y))
+		sim.step()
+	ok(not king.down and king.hp > 100.0, "a friend beside him gets him up")
+	for n in 6:
+		if sim.phase == CoreSim.LULL:
+			sim._start_wave()
+		_gone(sim)
+		sim.step()
+		sim.step()
+	ok(sim.buildings.values().any(func(b: CoreBuilding) -> bool: return b.kind == "ram_frame4"), "after six rounds the ram is finished")
+	sim.dispose()
+	# 2: one gate and one ram for every two players; the ram needs company; the last gate brings the Gatekeeper
+	c.home.quest.grail = 1
+	for people in [1, 2, 3, 4, 6]:
+		setup = c.trip_setup("grail:2")
+		setup.coming = people
+		sim = CoreSim.new(GameData.all(), int(setup.seed), setup)
+		for p in people:
+			sim.add_player(p, "P%d" % p, -1, c.perks())
+		ok(CoreGrail.gates_left(sim).size() == ceili(people / 2.0) and sim.grail.rams.size() == ceili(people / 2.0), "%d players, %d gates" % [people, ceili(people / 2.0)])
+		ok(sim.island.landings.all(func(l: Array) -> bool: return sim.island.level[l[0]] == 1) and sim.squads.all(func(s: CoreSquad) -> bool: return sim.island.level[s.tile] == 1), "nobody starts or lands inside the castle")
+		var tent := sim._some_house()
+		for l: Array in sim.island.landings:
+			ok(l[0] == tent or sim.nav.field_to("tent", [tent], false)[l[0]] >= 0, "every beach leads somewhere")
+		ok(range(sim.island.level.size()).all(func(t: int) -> bool: return sim.island.level[t] != 2 or sim.why_not_build(t, "tower") != ""), "and nobody builds in there")
+		if people == 1:
+			var ram: CoreUnit = sim.grail.rams[0]
+			var was := ram.y
+			sim._start_wave()
+			sim._pending_boats.clear()
+			var far := sim.island.landings[0][0] as int
+			sim.squads[0].tile = far
+			for s in sim.squads:
+				for m in s.members:
+					m.x = sim.island.center_x(far)
+					m.y = sim.island.center_y(far)
+				s.tile = far
+			var foe := sim._add_unit("raider", 1.0, 1.0)  # so the round goes on
+			foe.stun = 9999.0
+			for i in 60:
+				sim.step()
+			ok(is_equal_approx(ram.y, was), "alone it stays where it is")
+			for i in 900:
+				if i % 20 == 0:
+					for s in sim.squads:
+						s.tile = sim._free_tile_near(sim.island.tile_at(ram.x, ram.y + 0.8))
+				foe.stun = 9999.0
+				for t: int in CoreGrail._towers(sim):  # not today
+					sim.buildings[t].wait = 9.0
+				sim.step()
+			var gate: CoreBuilding = sim.buildings.get(CoreGrail.gates_left(sim)[0]) if not CoreGrail.gates_left(sim).is_empty() else null
+			ok(gate == null or gate.hp < gate.max_hp * 0.9, "with a squad beside it, it goes and knocks")
+			if gate != null:
+				CoreGrail.hurt(sim, gate, 99999.0)
+			ok(sim.waves.size() == sim.wave and sim._pending_boats.any(func(b: Dictionary) -> bool: return b.kind == "gatekeeper"), "the last gate falls and the Gatekeeper comes, in this very round")
+			_gone(sim)
+			sim.step()
+			sim.step()
+			ok(sim.phase == CoreSim.WON, "and beating him wins it")
+		else:
+			for n in 12:  # even if nobody ever walks with a ram, the king's stone throwers get there
+				if sim.phase in [CoreSim.PREP, CoreSim.LULL]:
+					sim._start_wave()
+				_gone(sim)
+				sim.step()
+				sim.step()
+			ok(sim.phase == CoreSim.WON and sim.wave <= 10, "it always ends: round %d" % sim.wave)
+		sim.dispose()
+	# 3: towers, keep, Grail, Baron, and home to Arthur
+	c.home.quest.grail = 2
+	setup = c.trip_setup("grail:3")
+	sim = CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Dan", -1, c.perks())
+	ok(CoreGrail._towers(sim).size() == 4 and sim.waves.size() == 12 and sim.squads.all(func(s: CoreSquad) -> bool: return sim.island.level[s.tile] == 1), "a castle with four towers, and we start outside")
+	sim._start_wave()
+	sim._pending_boats.clear()
+	var tower: int = CoreGrail._towers(sim)[0]
+	var beside := sim._free_tile_near(tower)
+	for m in sim.squads[0].members:
+		m.x = sim.island.center_x(tower) + signf(sim.island.size / 2.0 - sim.island.center_x(tower)) * 0.9
+		m.y = sim.island.center_y(tower) + signf(sim.island.size / 2.0 - sim.island.center_y(tower)) * 0.9
+	sim.squads[0].tile = sim.island.tile_at(sim.squads[0].members[0].x, sim.squads[0].members[0].y)
+	var far_foe := sim._add_unit("raider", sim.island.size / 2.0, sim.island.size - 2.0)
+	for i in 160:
+		far_foe.stun = 9999.0
+		far_foe.hp = 9999.0
+		for m in sim.squads[0].members:
+			m.hp = m.max_hp
+		sim.step()
+	ok(sim.buildings[tower].kind == "our_tower", "stand beside a tower and it is ours")
+	var middle := sim.island.size / 2 * sim.island.size + sim.island.size / 2
+	CoreGrail.hurt(sim, sim.buildings[middle], 99999.0)
+	ok(sim.buildings[middle].kind == "castle_keep", "the keep is shut while a tower is still theirs")
+	for u in sim.squads[1].members.duplicate():
+		u.dead = true
+	sim._sweep_dead()
+	ok(sim.squads[1].members.is_empty(), "a squad falls")
+	for t: int in CoreGrail._towers(sim):
+		CoreGrail._take(sim, t)
+	CoreGrail.hurt(sim, sim.buildings[middle], 99999.0)
+	ok(sim.grail.state == "found" and sim.buildings[middle].kind == "grail_hall" and sim.squads[1].members.size() == sim.squad_size(sim.squads[1]), "the Grail! Everyone who fell stands up")
+	ok(sim.waves.size() == 7 and not sim.buildings.values().any(func(b: CoreBuilding) -> bool: return b.spec.family == "castle") and sim.why_not_build(middle + 2, "tower") == "", "the castle is ours, and six rounds are left")
+	sim.wave = sim.waves.size() - 1
+	sim.phase = CoreSim.LULL
+	sim._start_wave()
+	ok(sim._pending_boats.any(func(b: Dictionary) -> bool: return b.kind == "black_baron"), "the Baron comes last")
+	_gone(sim)
+	sim.step()
+	sim.step()
+	ok(sim.phase == CoreSim.FIGHT and sim.grail.state in ["loose", "carried"], "then the Grail wants to go to the king")
+	king = CoreGrail._arthur(sim)
+	for i in 1600:
+		if i % 10 == 0 and sim.grail.state == "loose":
+			sim.squads[0].tile = sim._free_tile_near(middle)
+		elif i % 10 == 0 and sim.grail.state == "carried":
+			sim.squad_by_id(int(sim.grail.by)).tile = sim._free_tile_near(sim.island.tile_at(king.x, king.y))
+		sim.step()
+	ok(sim.grail.state == "given" and sim.phase == CoreSim.WON, "Arthur has it, and that is the end")
+	sim.dispose()
+	# Nobody carries it: he comes for it himself
+	sim = CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Dan", -1, c.perks())
+	sim._start_wave()
+	for s in sim.squads:
+		s.tile = sim.island.landings[0][0]
+		for m in s.members:
+			m.x = sim.island.center_x(s.tile)
+			m.y = sim.island.center_y(s.tile)
+	CoreGrail._find(sim)
+	sim.wave = sim.waves.size()
+	_gone(sim)
+	for i in 2400:
+		sim.step()
+	ok(sim.phase == CoreSim.WON, "nobody has to do anything for it to end")
+	sim.dispose()
+	# Doing nothing at the castle still gets there by round six
+	sim = CoreSim.new(GameData.all(), int(setup.seed), setup)
+	sim.add_player(0, "Dan", -1, c.perks())
+	for s in sim.squads:
+		s.tile = sim.island.landings[0][0]
+	for n in 6:
+		sim._start_wave()
+		_gone(sim)
+		sim.step()
+		sim.step()
+	ok(sim.grail.state == "found", "the king's knights help out: the Grail by round six at the latest")
+	sim.dispose()
+	# The prizes
+	c.home.quest.grail = 0
+	c.finish(c.trip_setup("grail:1").trip, {"won": true})
+	ok(c.perks().banner and not c.perks().shield and not c.quest_done("grail"), "his banner")
+	c.finish(c.trip_setup("grail:2").trip, {"won": true})
+	ok(c.perks().shield and c.set_ram(1, true) != "", "his shield")
+	c.finish(c.trip_setup("grail:3").trip, {"won": true})
+	ok(c.quest_done("grail") and c.home.crown == "king" and c.home.get("crown_new", false), "and his crown")
+	c.set_crown("queen")
+	c.set_crown("emperor")
+	var again := CoreCampaign.new(GameData.all())
+	var sid := int(c.boat_squads()[0].sid)
+	ok(c.set_ram(sid, true) == "" and c.is_ram(c.squad(sid)) and again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.home.crown == "queen" and again.is_ram(again.squad(sid)), "all of it is saved")
+
+
+## Battering rams of your own: a charge in a straight line.
+func _test_my_rams() -> void:
+	var isle := CoreIsland.new()  # open ground all over: a hill in the way stops a charge
+	isle.size = 13
+	isle.level.resize(169)
+	isle.ramp.resize(169)
+	isle.ramp.fill(-1)
+	for t in 169:
+		isle.level[t] = 1 if t % 13 in range(1, 12) and t / 13 in range(1, 12) else 0
+	isle._find_landings()
+	var sim := CoreSim.new(GameData.all(), 5, {"island": isle, "trip": {"kind": "trip", "title": "", "story": ""}, "buildings": [{"kind": "house", "tile": 6 * 13 + 3}]})
+	sim.add_player(0, "Dan", -1, {"squads": [{"sid": 1, "name": "Tilda", "kind": "guard", "ram": true}]})
+	var s := sim.squads_of(0)[0]
+	ok(s.kind == "my_ram" and s.members.size() == sim.squad_size(s) and s.members.size() < 5, "a few big machines")
+	sim._start_wave()
+	sim._pending_boats.clear()
+	var u := s.members[0]
+	var foes: Array = []
+	for i in 4:
+		foes.append(sim._add_unit("shield", u.x + 1.4 + i * 0.3, u.y))
+	var boss := sim._add_unit("captain", u.x + 2.6, u.y)
+	var had := boss.hp
+	boss.hurt_room = 200.0  # he has been here a while
+	var flying := 0
+	for i in 60:
+		sim.step()
+		flying = maxi(flying, foes.filter(func(f: CoreUnit) -> bool: return f.dead or f.stun > 0.0).size())
+	ok(flying >= 3, "%d of 4 go flying" % flying)
+	ok(boss.hp < had, "and a boss feels it too: %d of %d" % [boss.hp, had])
+	sim.dispose()
 
 
 func _test_dragon_quest() -> void:

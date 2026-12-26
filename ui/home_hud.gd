@@ -25,6 +25,8 @@ signal dragon_named(called: String)
 signal rider_picked(sid: int)
 signal ship_named(called: String)
 signal giant_named(called: String)
+signal crowned(what: String)
+signal ram_picked(sid: int, on: bool)
 signal kraken_named(called: String)
 signal animal_unlocked(kind: String)
 signal animal_picked(sid: int, kind: String)
@@ -43,6 +45,7 @@ var _kicking := -1
 var _party_open := false
 var _party_button: Button
 var _blow: Button
+var _rams: Button  # Arthur's battering rams, once they are yours
 var _animals: Button  # once the fox has given you one
 var _party: Party
 var _invite: Button
@@ -100,13 +103,17 @@ func _ready() -> void:
 	fight.tooltip_text = "Raiders attack your own island, whenever you like."
 	mine.add_child(fight)
 	left.add_child(mine)
+	var magic := HBoxContainer.new()
+	magic.add_theme_constant_override("separation", 8)
 	_animals = UiKit.button("Animals", func() -> void: ask_animals(_campaign), true)
-	_animals.expand_icon = true
-	_animals.add_theme_constant_override("icon_max_width", 56)
-	_animals.custom_minimum_size = Vector2(170, 66)
-	_animals.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_animals.visible = false
-	left.add_child(_animals)
+	_rams = UiKit.button("Rams", func() -> void: ask_rams(_campaign), true)
+	for b: Button in [_animals, _rams]:
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 56)
+		b.custom_minimum_size = Vector2(170 if b == _animals else 140, 66)
+		b.visible = false
+		magic.add_child(b)
+	left.add_child(magic)
 	left.add_child(_colors)
 	var allies := PanelContainer.new()
 	allies.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -247,6 +254,10 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 	_animals.visible = not c.animal_choices().is_empty()
 	if _animals.visible:
 		_animals.icon = _portrait(str(home.animals[-1]), color)
+	_rams.visible = c.quest_done("grail")
+	if _rams.visible:
+		_rams.icon = _portrait("my_ram", color)
+		_trip.text = "%s %s of the Britons" % [str(home.crown).capitalize(), Menu.player_name()]
 	_empty(_me)
 	_me.add_child(UiKit.portrait_button(_portrait("guard", color), Palette.player(color), func() -> void:
 		if _colors.get_child_count() > 0:
@@ -314,7 +325,7 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 
 ## A squad may be somebody else on this trip: a dragon, or a catapult crew.
 static func _looks_like(c: CoreCampaign, s: Dictionary) -> String:
-	return "dragon" if c.rider() == int(s.sid) else (str(s.animal) if c.is_wild(s) else ("catapult" if c.is_crew(s) else str(s.kind)))
+	return "dragon" if c.rider() == int(s.sid) else (str(s.animal) if c.is_wild(s) else ("catapult" if c.is_crew(s) else "my_ram" if c.is_ram(s) else str(s.kind)))
 
 
 func _squad_card(c: CoreCampaign, one: Dictionary, color: int) -> Button:
@@ -802,7 +813,7 @@ func _ask_animal(c: CoreCampaign, sid: int) -> void:
 	var s := c.squad(sid)
 	var stack := _open_card("What should %s's squad be?" % s.name, "")
 	var row := _row(stack)
-	var plain := "catapult" if c.is_crew(s) else str(s.kind)
+	var plain := "catapult" if c.is_crew(s) else "my_ram" if c.is_ram(s) else str(s.kind)
 	var now := str(s.animal) if c.is_wild(s) else ""
 	for kind: String in [""] + c.animal_choices():
 		if row.get_child_count() == 4:
@@ -832,6 +843,35 @@ func ask_giant(c: CoreCampaign, fresh := false) -> void:
 		giant_named.emit(line.text)
 	line.text_submitted.connect(func(_text: String) -> void: done.call())
 	_choice(stack, "That's the one!", done, true)
+
+
+## Arthur has retired, and somebody has to rule the Britons.
+func ask_crown(c: CoreCampaign) -> void:
+	var stack := _open_card("King Arthur retires!", "He has his Grail, and he is off to look at it by the sea. He hands you his crown. From now on you rule the Britons!")
+	var row := _row(stack)
+	for what: String in ["king", "queen"]:
+		row.add_child(UiKit.picture_card(_portrait("crown"), "%s %s" % [what.capitalize(), Menu.player_name()], "of the Britons", func() -> void:
+			close_card()
+			crowned.emit(what)))
+
+
+## Tap a squad and it brings a battering ram, on every trip until you tap again.
+func ask_rams(c: CoreCampaign) -> void:
+	var stack := _open_card("Battering rams", "Tap a squad to give it rams, and tap again to change back.")
+	var row := _row(stack)
+	for s: Dictionary in c.boat_squads() + c.home.squads.filter(func(s: Dictionary) -> bool: return not s.aboard):
+		if s.kind == "my_giant" or c.rider() == int(s.sid):
+			continue
+		if row.get_child_count() == 5:
+			row = _row(stack)
+		var on := c.is_ram(s)
+		var card := UiKit.picture_card(_portrait(_looks_like(c, s), maxi(0, Menu.saved_color())), str(s.name), "On the boat" if s.aboard else "Staying home", func() -> void:
+			ram_picked.emit(int(s.sid), not on)
+			ask_rams(c), 196)
+		if on:
+			UiKit.gold_edge(card)
+		row.add_child(card)
+	_choice(stack, "Done", close_card, true)
 
 
 ## Whoever rides stays a dragon for the whole trip, and every trip after, until someone else is picked.
@@ -886,6 +926,9 @@ func _show_treasures() -> void:
 		lines.append("")
 	if not c.home.kraken.is_empty():
 		lines.append("Kraken quest: %s, who sinks raider boats in every battle" % c.home.kraken.name)
+		lines.append("")
+	if int(c.home.quest.grail) > 0:
+		lines.append("Grail quest: " + ", ".join(["Arthur's banner", "the king's shield", "his crown and battering rams"].slice(0, int(c.home.quest.grail))))
 		lines.append("")
 	if c.quest_done("mage"):
 		lines.append("Mage college: mages, mage towers and crystal towers")

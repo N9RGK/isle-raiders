@@ -24,6 +24,8 @@ var _hover_wait := 0.0
 var _reported := false
 var _was_at_sea := false
 var _told_sunk := false
+var _told_kneel := false
+var _told_lance := false
 var _touch := false  # a finger, not a mouse: the outline can't follow it, so the first tap shows and the second lands
 var _landing_her := false  # my squads are ashore and I am choosing another beach for the ship
 var _berth := -1  # the beach where the outline of my ship lies
@@ -217,7 +219,7 @@ func _on_events(list: Array) -> void:
 						hud.toast("%s bought %s for everyone" % ["You" if int(p.id) == session.my_id else str(p.name), str(item.name).to_lower()])
 			"fell":
 				if GameData.all().buildings[e.kind].family == "house" and not GameData.all().buildings[e.kind].has("eggs") and _meta.trip.get("kind", "") != "attack":
-					hud.banner({"great_workshop": "The workshop fell!", "great_barn": "The barn fell!", "great_crystal1": "The crystal broke!", "great_crystal2": "The crystal broke!", "great_crystal3": "The crystal broke!", "great_crystal4": "The crystal broke!", "old_hall": "The old keep has fallen!", "great_tree": "The great tree fell!", "giant_hill": "They broke down his door!", "sawmill1": "The sawmill fell!", "sawmill2": "The sawmill fell!", "sawmill3": "The sawmill fell!", "sawmill4": "The sawmill fell!", "war_camp": "They wrecked our camp!"}.get(e.kind, "They wrecked the ship!" if str(e.kind).begins_with("ship_frame") or str(e.kind).begins_with("great_ship") else "A house fell!"))
+					hud.banner({"great_workshop": "The workshop fell!", "great_barn": "The barn fell!", "great_crystal1": "The crystal broke!", "great_crystal2": "The crystal broke!", "great_crystal3": "The crystal broke!", "great_crystal4": "The crystal broke!", "old_hall": "The old keep has fallen!", "great_tree": "The great tree fell!", "giant_hill": "They broke down his door!", "sawmill1": "The sawmill fell!", "sawmill2": "The sawmill fell!", "sawmill3": "The sawmill fell!", "sawmill4": "The sawmill fell!", "war_camp": "They wrecked our camp!", "king_tent": "A tent fell!", "grail_hall": "The castle is lost!", "ram_frame1": "They burned the ram!", "ram_frame2": "They burned the ram!", "ram_frame3": "They burned the ram!", "ram_frame4": "They burned the ram!"}.get(e.kind, "They wrecked the ship!" if str(e.kind).begins_with("ship_frame") or str(e.kind).begins_with("great_ship") else "A house fell!"))
 				elif CoreShip.is_ship(e.kind):
 					hud.toast("A ship is sinking! She will be as good as new at home", 5.0)
 			"sold":
@@ -316,10 +318,35 @@ func _on_events(list: Array) -> void:
 			"ship_grows":
 				hud.banner("The ship is growing!")
 			"wood_grows":
-				hud.banner("More wood is ready!")
+				hud.banner("The ram is growing!" if str(e.kind).begins_with("ram_frame") else "More wood is ready!")
 			"fort_taken":
 				hud.banner("The fort is ours!")
 				hud.toast("It shoots for us now. Hold on, they want it back!", 6.0)
+			"gate_down":
+				hud.banner("The gate is down!")
+			"tower_taken":
+				hud.banner("A tower is ours!" if int(e.left) > 0 else "All four towers!")
+				if int(e.left) == 0:
+					hud.toast("Now walk with the king's ram to the keep", 5.0)
+			"grail":
+				hud.banner("The Grail!")
+				hud.toast("Every squad stands up again. The Baron is coming back for his castle. Hold it!", 7.0)
+			"grail_loose":
+				hud.banner("The Baron is beaten!")
+				hud.toast("Send a squad to the Grail, then bring it to King Arthur", 8.0)
+			"grail_taken":
+				hud.toast("They have it! Now bring it to King Arthur", 6.0)
+			"grail_given":
+				hud.banner("The Grail is home!")
+				hud.toast("King Arthur can rest at last", 6.0)
+			"kneels":
+				if not _told_kneel:
+					_told_kneel = true
+					hud.toast("The king is down! Stand a squad beside him and he gets up", 5.0)
+			"lance":
+				if not _told_lance:
+					_told_lance = true
+					hud.toast("He's going to charge! Get off the red ground", 4.0)
 			"boat_sunk":
 				if not _told_sunk:
 					_told_sunk = true

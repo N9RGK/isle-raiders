@@ -105,6 +105,7 @@ var _fox_waves: Array = []
 var _brambles := {}  # wave -> how many creep ashore
 var volleys := 0
 var volley_wait := 0.0
+var grail := {}  # King Arthur and the Black Baron, see core/grail.gd
 var flock := {}  # sheep island: where they graze, see core/flock.gd
 var sheep_wait := {}  # player -> seconds until their sheep farm sends the next one
 var _quiet: Array[CoreUnit] = []  # hushers: no tower near them makes a sound
@@ -152,6 +153,8 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 		setup = setup.merged({"island": CoreKraken.make_island(int(setup.size), seed_value)})
 	if setup.get("oldkeep", false):
 		setup = setup.merged({"island": CoreOldKeep.make_island(int(rules.island_size), seed_value)})
+	if int(setup.get("grail", {}).get("part", 1)) > 1:
+		setup = setup.merged({"island": CoreGrail.make_island(int(setup.size), seed_value, int(setup.grail.part), CoreGrail.gates_for(_coming))})
 	island = setup.island if setup.has("island") else CoreIsland.generate(int(setup.get("size", rules.island_size)), seed_value, true, setup.get("cliffs", false))
 	if setup.has("look"):
 		island.look = str(setup.look)
@@ -163,6 +166,8 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 		CoreLawn.begin(self, setup.lawn)
 	elif setup.get("oldkeep", false):
 		CoreOldKeep.begin(self)
+	elif int(setup.get("grail", {}).get("part", 1)) > 1:
+		CoreGrail.begin(self, setup.grail)
 	elif setup.has("buildings"):
 		for b: Dictionary in setup.buildings:
 			_add_building(str(b.kind), int(b.tile))
@@ -181,6 +186,9 @@ func _init(data: Dictionary, seed_value: int, setup := {}) -> void:
 		_place_cage("raider_fort" if setup.captive.get("fort", false) else "cage")
 	if setup.has("timber"):
 		CoreTimber.begin(self, setup.timber)
+	if int(setup.get("grail", {}).get("part", 0)) == 1:
+		_rebuild_buckets()
+		CoreGrail.begin(self, setup.grail)
 	if setup.has("villagers"):
 		_add_squad(-1, str(setup.villagers), int(setup.get("villager_tile", -1)))
 		squads[-1].villagers = true
@@ -379,10 +387,14 @@ func _fair_perks(perks: Dictionary) -> Dictionary:
 					out.squads[-1].dragon = {"name": str(s.dragon.get("name", "")).left(14), "grown": clampi(_whole(s.dragon.get("grown")), 0, rules.dragon_grows.size() - 1), "auto": s.dragon.get("auto") != false}
 				elif s.get("crew") == true:  # this one brings catapults
 					out.squads[-1].crew = true
+				elif s.get("ram") == true:  # or battering rams
+					out.squads[-1].ram = true
 				if s.get("animal") is String and unit_specs.get(s.animal, {}).has("pack"):
 					out.squads[-1].animal = s.animal
 					out.squads[-1].wild = s.get("wild") == true  # comes along as an animal
 	out.siege = perks.get("siege") == true
+	out.banner = perks.get("banner") == true
+	out.shield = perks.get("shield") == true
 	out.fold = clampi(_whole(perks.get("fold")), 0, rules.fold_seconds.size())
 	if perks.get("knows") is Array:
 		out.knows = gated().filter(func(k: String) -> bool: return k in perks.knows)
@@ -553,7 +565,7 @@ func _count_votes() -> void:
 func reinforce_cost(s: CoreSquad) -> int:
 	if unit_specs[s.kind].has("pack"):
 		return maxi(1, roundi(5.0 / float(unit_specs[s.kind].pack)))
-	return int(rules.dragon_return_cost if s.kind in ["dragon", "my_giant"] and s.members.is_empty() else 1 if s.kind == "my_giant" else (rules.catapult_cost if s.kind == "catapult" else rules.reinforce_cost))
+	return int(rules.dragon_return_cost if s.kind in ["dragon", "my_giant"] and s.members.is_empty() else 1 if s.kind == "my_giant" else (rules.catapult_cost if s.kind in ["catapult", "my_ram"] else rules.reinforce_cost))
 
 
 ## Fills a squad up again, one supply for each soldier. Works for a fallen squad too, which comes back beside a house.
@@ -1080,6 +1092,10 @@ func card_power(card: String) -> float:
 
 ## Beating raiders makes a squad better, so one that is led well can carry a battle.
 func _did_well(s: CoreSquad, deeds: int) -> void:
+	if players.has(s.owner) and players[s.owner].perks.get("banner", false):  # under Arthur's banner they learn faster
+		s.learned += deeds * float(rules.grail.banner)
+		deeds += int(s.learned)
+		s.learned -= int(s.learned)
 	s.deeds += deeds
 	var steps: Array = rules.squad_levels if s.sid == 0 else rules.rank_deeds  # a squad with a name keeps its level, so it takes longer
 	while s.level <= steps.size() and s.deeds >= int(steps[s.level - 1]):
@@ -1130,6 +1146,8 @@ func why_not_build(tile: int, kind := "") -> String:
 		var why := CoreLawn.why_not_build(island, tile)
 		if why != "":
 			return why
+	if not grail.is_empty() and CoreGrail.theirs(self, tile):
+		return "that castle is the Baron's. Take it first"
 	for u: CoreUnit in _buckets[tile]:
 		if not u.home:
 			return "enemies in the way"
@@ -1226,7 +1244,7 @@ func _add_squad(owner: int, kind: String, near := -1, who := {}) -> void:
 				s.animal = one.animal
 	s.id = _new_id()
 	s.owner = owner
-	s.kind = "dragon" if who.has("dragon") else ("catapult" if who.get("crew") == true else kind)
+	s.kind = "dragon" if who.has("dragon") else ("catapult" if who.get("crew") == true else "my_ram" if who.get("ram") == true else kind)
 	if s.animal != "" and who.get("wild") == true and not s.kind in ["dragon", "my_giant"]:
 		s.base = s.kind
 		s.kind = s.animal
@@ -1264,7 +1282,7 @@ func squad_size(s: CoreSquad) -> int:
 	var more := gear_level("muster") * int(gear_specs.muster.soldiers) + trained("more") * int(cards.more.soldiers) + int(perks.soldiers)
 	if unit_specs[s.kind].has("pack"):  # fewer big ones, more small ones
 		return clampi(roundi((int(rules.squad_size) + more) * float(unit_specs[s.kind].pack) / 5.0), 1, 12)
-	if s.kind == "catapult":  # a few big machines: what brings three soldiers elsewhere brings one more of these
+	if s.kind in ["catapult", "my_ram"]:  # a few big machines: what brings three soldiers elsewhere brings one more of these
 		return mini(int(rules.most_catapults), int(rules.catapults) + more / 3)
 	return mini(int(rules.most_in_squad), int(rules.squad_size) + more)
 
@@ -1274,13 +1292,13 @@ const PLACES: Array[int] = [4, 0, 2, 6, 8, 1, 7, 3, 5]
 
 
 func _slot_x(slot: int, kind := "") -> float:
-	if kind == "catapult":
+	if kind in ["catapult", "my_ram"]:
 		return [-0.23, 0.23, -0.23, 0.23][slot % 4]
 	return (PLACES[slot % 9] % 3 - 1) * 0.27
 
 
 func _slot_y(slot: int, kind := "") -> float:
-	if kind == "catapult":
+	if kind in ["catapult", "my_ram"]:
 		return [-0.2, 0.2, 0.27, -0.27][slot % 4]
 	return (PLACES[slot % 9] / 3 - 1) * 0.27
 
@@ -1520,7 +1538,7 @@ func _start_wave() -> void:
 		while left > 0:  # a boat holds a dozen, or a few big ones; more of them bring more boats
 			var aboard := mini(left, room)
 			left -= aboard
-			_pending_boats.append({"kind": group.kind, "count": aboard, "delay": delay, "tough": tough})
+			_pending_boats.append({"kind": group.kind, "count": aboard, "delay": delay, "tough": tough, "from": str(group.get("from", ""))})
 			delay += 1.5 if lawn.is_empty() else float(rules.grave_gap)
 
 
@@ -1593,6 +1611,8 @@ func _step_waves() -> void:
 				CoreLawn.shake(self, p.kind, p.tough)
 				if unit_specs[p.kind].has("boss"):
 					_events.append({"e": "boss", "kind": p.kind})
+			elif str(p.get("from", "")) != "" and not grail.is_empty():
+				CoreGrail.sally(self, p.kind, p.count, p.tough)
 			elif unit_specs[p.kind].get("afloat", false):
 				_call_ship(p.kind, p.tough)
 			else:
@@ -1629,6 +1649,8 @@ func _step_waves() -> void:
 		return
 	if _pending_boats.is_empty() and not boats.any(func(b: Dictionary) -> bool: return not b.landed) \
 			and not units.any(func(u: CoreUnit) -> bool: return not u.home and (u != _mother or u.angry)):
+		if not grail.is_empty() and CoreGrail.holds(self):
+			return
 		_end_wave()
 
 
@@ -1652,6 +1674,8 @@ func _end_wave() -> void:
 		_grow_homes()
 	phase = LULL
 	lull_left = float(rules.lull_seconds)
+	if not grail.is_empty():
+		CoreGrail.end_wave(self)
 	var pay := int(rules.wave_supplies) + (int(rules.lawn_supplies) if not lawn.is_empty() else 0)
 	for b: CoreBuilding in buildings.values():
 		pay += int(b.spec.get("pay", 0))
@@ -1661,7 +1685,7 @@ func _end_wave() -> void:
 		p.supplies += pay
 		p.score += int(rules.wave_score) + saved * int(rules.saved_house_score)
 	for b: CoreBuilding in buildings.values():
-		if not b.spec.has("eggs"):
+		if not b.spec.has("eggs") and b.spec.family != "castle":
 			b.hp = minf(b.max_hp, b.hp + b.max_hp * float(rules.repair_after_wave))
 	# An upgraded house sends a fresh soldier to every squad that needs one, wherever it stands. Fallen squads stay fallen.
 	if buildings.values().any(func(b: CoreBuilding) -> bool: return b.spec.family == "house" and int(b.spec.tier) > 1):
@@ -1688,7 +1712,7 @@ func _grow_homes() -> void:
 			b.hp += better
 			b.kind = next
 			b.spec = building_specs[next]
-			_events.append({"e": "ship_grows" if next.contains("ship") else "wood_grows" if next.begins_with("sawmill") else ("crystal_grows" if next.begins_with("great_crystal") else "crops_grow"), "tile": b.tile, "kind": next})
+			_events.append({"e": "ship_grows" if next.contains("ship") else "wood_grows" if next.begins_with("sawmill") or next.begins_with("ram_frame") else ("crystal_grows" if next.begins_with("great_crystal") else "crops_grow"), "tile": b.tile, "kind": next})
 			_buildings_changed()
 
 
@@ -1750,10 +1774,16 @@ func step() -> void:
 				CoreGiant.step_mine(self, u)
 			elif u.spec.get("flying", false):
 				_step_dragon(u)
+			elif u.kind == "arthur":
+				CoreGrail.step_arthur(self, u)
+			elif u.kind == "kings_ram":
+				CoreGrail.step_ram(self, u)
 			elif u.kind == "shipwright":
 				_step_shipwright(u)
 			elif u.squad == null:
 				_step_sheep(u)
+			elif u.kind == "my_ram":
+				CoreGrail.step_mine(self, u)
 			elif u.kind == "catapult":
 				_step_catapult(u)
 			else:
@@ -1779,6 +1809,8 @@ func step() -> void:
 	if captive == "caged" and phase == FIGHT:
 		_step_cage()
 	CoreShip.step(self)
+	if not grail.is_empty():
+		CoreGrail.step(self)
 	if not timber.is_empty() and phase == FIGHT:
 		CoreTimber.step(self)
 	if kraken != null:
@@ -1835,7 +1867,7 @@ func _nearest(x: float, y: float, radius: float, want_home: bool, melee_from: in
 			if bucket.is_empty() or (_only_row >= 0 and ty != _only_row) or (melee_from >= 0 and not nav.is_near(melee_from, t) and not (_mother != null and _mother.down and _mother in bucket)):
 				continue
 			for u: CoreUnit in bucket:
-				if u.home == want_home and not u.dead and not u.under and not u.spec.has("sneaks") and not (u.spec.get("flying", false) and not u.down and (melee_from >= 0 or not u.fighting)) and not (skip.size() > 0 and skip.has(u)):
+				if u.home == want_home and not u.dead and not u.under and not u.spec.has("sneaks") and not (u.down and u.kind == "arthur") and not (u.spec.get("flying", false) and not u.down and (melee_from >= 0 or not u.fighting)) and not (skip.size() > 0 and skip.has(u)):
 					var d := (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y)
 					if d < best_d and not u.spec.get("safe", false):
 						best_d = d
@@ -2094,6 +2126,8 @@ func _swing(u: CoreUnit) -> void:
 func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:
 	if u.dead or u.under or (u == giant and u.home) or u.spec.get("safe", false) or (u == _mother and not u.angry):  # nothing touches her while she only flies over
 		return
+	if u.kind == "arthur" and u.down:
+		return
 	if u.squad != null and phase == PREP:  # nobody dies before the first wave, whatever happens
 		return
 	if u.squad != null:
@@ -2109,6 +2143,15 @@ func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:
 			CoreGiant.calm(self)
 		else:
 			u.hp = 1.0
+		return
+	if u.hp <= 0.0 and u.kind == "arthur":  # he kneels, and that is all
+		u.hp = 1.0
+		u.down = true
+		u.course = 0.0
+		for f in units:
+			if f.target == u:
+				f.target = null
+		_events.append({"e": "kneels", "x": u.x, "y": u.y})
 		return
 	if u.hp <= 0.0 and u == _mother:
 		_calm_mother()
@@ -2173,6 +2216,8 @@ func _step_foe(u: CoreUnit) -> void:
 	u.fighting = false
 	if u.spec.has("nets"):
 		_throw_net(u)
+	if u.spec.has("lance") and CoreGrail.lance(self, u):
+		return
 	if u.post >= 0:
 		if captive == "caged" and _cage_time < float(rules.guards_wait):
 			_step_guard(u)
@@ -2199,6 +2244,8 @@ func _step_foe(u: CoreUnit) -> void:
 		else:
 			u.target = null
 		return
+	if u.spec.has("duels") and CoreGrail.duel(self, u):
+		return
 	var goals: Array = []
 	var any: bool = u.spec.goal == "any"
 	if u.spec.goal == "horn":  # foghorns first, and houses once there are none
@@ -2215,13 +2262,13 @@ func _step_foe(u: CoreUnit) -> void:
 				return
 			goals = []
 	for t: int in buildings:
-		if (any and not buildings[t].spec.family in ["tree", "cage"]) or (buildings[t].spec.family == "house" and (not buildings[t].spec.has("eggs") or buildings[t].hp > 0.5)):
+		if (any and not buildings[t].spec.family in ["tree", "cage", "castle"]) or (buildings[t].spec.family == "house" and (not buildings[t].spec.has("eggs") or buildings[t].hp > 0.5)):
 			goals.append(t)
 	if goals.is_empty():
 		return
 	var next := _follow(u, nav.field_to("any" if any else "house", goals, false))
 	if next < 0:  # the houses are fully walled in by other buildings: break through those
-		next = _follow(u, nav.field_to("any", buildings.keys().filter(func(t: int) -> bool: return not buildings[t].spec.family in ["tree", "cage"]), false))  # never what can't be broken
+		next = _follow(u, nav.field_to("any", buildings.keys().filter(func(t: int) -> bool: return not buildings[t].spec.family in ["tree", "cage", "castle"]), false))  # never what can't be broken
 	if next < 0 and buildings.has(here):  # someone built where their boat was landing: break it from on top
 		next = here
 	if next >= 0 and buildings.has(next):
@@ -2290,6 +2337,9 @@ func _bite(u: CoreUnit, b: CoreBuilding) -> void:
 
 
 func _hurt_building(b: CoreBuilding, damage: float) -> void:
+	if b.spec.family == "castle":
+		CoreGrail.hurt(self, b, damage)
+		return
 	if b.spec.has("eggs"):
 		return  # eggs can only be carried off
 	b.hp -= damage
@@ -2930,7 +2980,20 @@ func _step_catapult(u: CoreUnit) -> void:
 			_hits.append({"t": flight, "unit": at, "damage": float(lob.damage) * _gear_factor(u, "bows") * (1.0 + card_power("boulders")), "splash": float(lob.splash) * (1.0 + card_power("boulders") * 0.6), "by": u.squad})
 			_events.append({"e": "shot", "k": "boulder", "x": u.x, "y": u.y, "h": 0.45, "to": at.id, "t": flight, "id": u.id})
 			return
+		if _throw_at_castle(u.x, u.y, 0.45, reach, float(lob.damage) * _gear_factor(u, "bows"), u.id):
+			u.wait = float(lob.every)
+			return
 	_walk_to(u, island.center_x(post) + _slot_x(u.slot, u.kind) + u.squad.nudge, island.center_y(post) + _slot_y(u.slot, u.kind) + u.squad.nudge)
+
+
+func _throw_at_castle(x: float, y: float, h: float, reach: float, damage: float, id := -1) -> bool:
+	var t := CoreGrail.target_for(self, x, y, reach + 0.6)
+	if t < 0:
+		return false
+	var flight := 0.55 + sqrt((island.center_x(t) - x) ** 2 + (island.center_y(t) - y) ** 2) * 0.13
+	_hits.append({"t": flight, "tile": t, "damage": damage * float(rules.grail.stones)})
+	_events.append({"e": "shot", "k": "boulder", "x": x, "y": y, "h": h, "tile": t, "t": flight}.merged({"id": id} if id >= 0 else {}))
+	return true
 
 
 ## A barrel of powder goes off wherever its carrier falls: among his friends, if you are quick.
@@ -3083,7 +3146,7 @@ func _push_apart() -> void:
 		var u := units[i]
 		if (i + tick) % 2 == 0 or u.under or u == kraken or u.spec.get("flying", false) or u.spec.get("afloat", false):
 			continue
-		if (u.kind == "catapult" and u.moving) or (u == giant and u.beach):  # a rolling machine is not shoved: at a corner that held one back for ever. Others step aside
+		if (u.kind in ["catapult", "my_ram", "kings_ram"] and u.moving) or (u == giant and u.beach):  # a rolling machine is not shoved: at a corner that held one back for ever. Others step aside
 			continue
 		var here := island.tile_at(u.x, u.y)
 		var px := 0.0
@@ -3146,6 +3209,8 @@ func _step_buildings() -> void:
 			b.targets.append(more)
 		if b.targets.is_empty():
 			b.wait = 0.2
+			if lobs and _throw_at_castle(x, y, float(b.spec.muzzle), reach, float(b.spec.damage)):
+				b.wait = float(b.spec.cooldown)
 			continue
 		b.wait = float(b.spec.cooldown) / (1.0 + card_power("crews"))
 		var damage := float(b.spec.damage) * (1.0 + card_power("boulders") if lobs else 1.0)
@@ -3216,7 +3281,7 @@ func _step_hits() -> void:
 			if not h.get("burn", {}).is_empty() and not u.spec.get("afloat", false):  # the sea doesn't burn
 				_fires.append({"x": u.x, "y": u.y, "r": h.splash, "t": float(h.burn.seconds), "damage": float(h.burn.damage), "by": null})
 				_events.append({"e": "burning", "x": u.x, "y": u.y, "r": h.splash, "t": float(h.burn.seconds)})
-		elif rng.unit() < float(u.spec.get("arrow_block", 0.0)):
+		elif rng.unit() < float(u.spec.get("arrow_block", 0.0)) + (float(rules.grail.shield) if u.squad != null and players.has(u.squad.owner) and players[u.squad.owner].perks.get("shield", false) else 0.0):
 			if not u.dead:
 				_events.append({"e": "block", "to": u.id})  # caught on a shield
 		else:
@@ -3252,7 +3317,7 @@ func _step_heal() -> void:
 			s.heal = 0.0
 			continue
 		s.heal += dt * (1.0 if phase == LULL else 0.25)
-		if s.heal >= float(rules.heal_every) * (4.0 if s.kind == "catapult" else 1.0):
+		if s.heal >= float(rules.heal_every) * (4.0 if s.kind in ["catapult", "my_ram"] else 1.0):
 			s.heal = 0.0
 			_add_member(s, island.center_x(s.tile), island.center_y(s.tile))
 			meta_version += 1
@@ -3292,7 +3357,7 @@ func _sweep_dead() -> void:
 			if u.squad != null:
 				u.squad.members.erase(u)
 				meta_version += 1
-				if u.squad.members.size() == 1 and phase == FIGHT and u.squad.kind != "catapult" and lawn.is_empty():
+				if u.squad.members.size() == 1 and phase == FIGHT and not u.squad.kind in ["catapult", "my_ram"] and lawn.is_empty():
 					u.squad.members[0].fleeing = true
 			if u.kind == "dragon":
 				_events.append({"e": "downed", "id": u.id, "x": u.x, "y": u.y, "owner": u.squad.owner if u.squad != null else -1})
@@ -3309,7 +3374,7 @@ func _sweep_dead() -> void:
 func meta() -> Dictionary:
 	return {
 		"phase": phase, "trip": trip, "place": place, "paused": paused, "paused_by": paused_by, "wave": wave, "waves": 0 if endless or not hunt.is_empty() else waves.size(), "boss_next": _boss_of(wave + 1), "next_in": ceili(lull_left),
-		"hunt": {} if hunt.is_empty() else {"pool": hunt.pool, "caged": hunt.caged}, "works": works.filter(func(w: Dictionary) -> bool: return w.state != "done").map(func(w: Dictionary) -> Dictionary: return {"tile": w.tile, "kind": w.kind, "asked": w.state == "asked"}), "burrows": burrows.values(), "doors": doors, "lawn": lawn.get("boulders", {}).keys(), "mother": _mother != null and _mother.angry, "siege": knows_siege(), "locked": gated().filter(func(k: String) -> bool: return not knows(k)), "flock": {} if flock.is_empty() else {"meadow": flock.meadow, "few": flock.few, "count": CoreFlock.count(self)}, "captive": captive, "timber": timber.get("spots", {}).keys().map(func(t: int) -> Array: return [t, timber.spots[t]]), "cage": cage, "eggs_lost": eggs_lost, "squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
+		"grail": {} if grail.is_empty() else {"part": grail.part, "state": grail.state, "by": grail.by, "towers": CoreGrail._towers(self).size(), "gates": CoreGrail.gates_left(self).size()}, "hunt": {} if hunt.is_empty() else {"pool": hunt.pool, "caged": hunt.caged}, "works": works.filter(func(w: Dictionary) -> bool: return w.state != "done").map(func(w: Dictionary) -> Dictionary: return {"tile": w.tile, "kind": w.kind, "asked": w.state == "asked"}), "burrows": burrows.values(), "doors": doors, "lawn": lawn.get("boulders", {}).keys(), "mother": _mother != null and _mother.angry, "siege": knows_siege(), "locked": gated().filter(func(k: String) -> bool: return not knows(k)), "flock": {} if flock.is_empty() else {"meadow": flock.meadow, "few": flock.few, "count": CoreFlock.count(self)}, "captive": captive, "timber": timber.get("spots", {}).keys().map(func(t: int) -> Array: return [t, timber.spots[t]]), "cage": cage, "eggs_lost": eggs_lost, "squad_cap": squad_cap(), "houses_lost": houses_lost, "relic": relic, "relic_tile": relic_tile,
 		"early": early_bonus(), "endless": endless, "stay": votes_for("stay"), "sail": votes_for("sail"), "enough": players.size() / 2 + 1,
 		"players": players.values().map(func(p: Dictionary) -> Dictionary:
 			var out := p.duplicate(true)

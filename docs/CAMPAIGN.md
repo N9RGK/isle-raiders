@@ -338,6 +338,21 @@ One giant island made by `core/kraken.gd`: a ship graveyard atoll, a ring of lan
 - **Taking a boat is a show** (Dan, 2026-12-25), over five seconds: arms come up, the boat stops and shakes, breaks in two and is pulled under. It looks out of the water here and there all through a battle.
   Then it rests: 20 seconds for one player, 10 more for each friend (`kraken_rests`; Dan). A boss whose boat is taken swims ashore, soaked and sore, with 70% of his health.
 
+## Grail quest (built in 0.22; Dan, 2026-12-26)
+
+For King Arthur. Three islands, from the fourth trip on (`britain`, `core/grail.gd`, models in `view/models_grail.gd`). The only quest where **you attack**.
+
+- **Arthur** fights beside you and never dies: beaten, he kneels until a squad stands beside him or the round is over.
+- **1. The king's camp,** 8 rounds. Guard the ram while it is built (it grows after rounds 2, 4 and 6). The Black Knight walks from squad to squad and leaves houses alone (`duels`). Prize: Arthur's banner, squads
+  learn 30% faster (`banner`).
+- **2. The castle gate,** up to 10 rounds. **One gate and one ram for every two players.** A ram rolls and knocks only with a squad beside it and no enemy close. Each round the king's stone thrower takes a bit off
+  every gate, so it always ends. When the last gate falls the Gatekeeper comes out in that very round, and beating him wins it. Prize: the king's shield, 20% more arrows bounce off (`shield`).
+- **3. The Grail,** 6 rounds or fewer to take the castle, then 6 to hold it. Stand beside a tower with no enemy near and it is yours. With all four, the ram breaks into the keep, the Grail stands up every fallen squad,
+  and the castle is ours. If a round goes by without a tower, the king's knights take one; by round 6 it is found anyway. The Baron rides at people in a straight line, shown on the ground first (`lance`).
+- **The end:** a squad picks up the Grail and brings it to Arthur, and he keeps it (Dan). If nobody does, he comes for it. **He retires and names you king or queen of the Britons** (Dan): a crown over your hall, and your title at home.
+- **The prize: battering rams.** Any squad can bring them (`ram`, the Rams button at home). They charge in a straight line and send everyone flying, bosses too. Keepsake: the king's crown.
+- Boulders from catapults and trebuchets keep a castle tower quiet for four seconds and break gates.
+
 ## Siege quest (built in 0.13)
 
 One island, ten rounds, open from the third trip on. An old quarry: raiders want the engineer's machines. **Keep her workshop standing.** A trebuchet already stands there and everyone

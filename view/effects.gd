@@ -230,6 +230,16 @@ func mark(at: Vector3, radius: float, seconds: float) -> void:
 		node.scale = Vector3(radius, 0.04, radius) * maxf(0.02, t * 1.1))
 
 
+## Where somebody is about to ride. It fills up from his end, then he is there.
+func lane(path: PackedVector3Array, wide: float, wait: float) -> void:
+	for i in path.size():
+		var at := path[i] + Vector3(0, 0.05, 0)
+		var n := float(i) / path.size()
+		_spawn(_puff, _material(Color(Color("e8402a"), 0.42)), wait + n * 0.5, func(node: Node3D, t: float) -> void:
+			node.position = at
+			node.scale = Vector3(wide * 1.9, 0.04, wide * 1.9) * smoothstep(n * 0.5, n * 0.5 + 0.2, t + 0.02))
+
+
 ## Ground that burns for a while.
 func burning(at: Vector3, radius: float, seconds: float) -> void:
 	for i in int(seconds * 9.0):

@@ -18,6 +18,8 @@ var _marks: MultiMeshInstance3D
 var _ring: MeshInstance3D
 var _flags := {}
 var _relic: Node3D
+var _grail: Node3D = null
+var _crown: MeshInstance3D = null
 var _house_flags := {}
 var _gifts: Array[Node] = []
 var _holes := {}  # "tile kind" -> a burrow or a magic door
@@ -204,6 +206,7 @@ func show_meta(p_meta: Dictionary) -> void:
 		_show_building(int(b.tile), b.kind, float(b.hp), _arms_of(int(b.tile), b.kind))
 	_show_house_flags()
 	_show_relic(str(meta.relic) == "shore", int(meta.relic_tile))
+	_show_grail(str(meta.get("grail", {}).get("state", "")))
 	for t: int in _buildings.keys():
 		if not standing.has(t):
 			_topple(t)
@@ -655,6 +658,54 @@ func show_events(list: Array) -> void:
 				rig.shake(0.12)
 			"wood_grows":
 				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.5, 0), Palette.THATCH, 22, 0.2)
+			"sally":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.2, 0), Palette.CHALK, 14, 0.18)
+			"ram_hit":
+				units.act(int(e.id))
+				_shudder(int(e.tile), 0.07)
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.35, 0.4), Palette.WOOD, 9, 0.13)
+				effects.words(terrain.tile_top(int(e.tile)) + Vector3(0, 0.9, 0), "BOOM!")
+				rig.shake(0.09)
+			"kings_stone":
+				var there := terrain.tile_top(int(e.tile)) + Vector3(0, 0.6, 0)
+				effects.shot("great_boulder", Vector3(there.x, 1.2, island.size + 2.0), func() -> Vector3: return there, 1.4)
+				get_tree().create_timer(1.4).timeout.connect(func() -> void:
+					_shudder(int(e.tile), 0.1)
+					rig.shake(0.15))
+			"gate_down":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.5, 0), Palette.WOOD, 34, 0.26)
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 0.3, 0), Palette.STONE_DARK, 24, 0.3)
+				effects.words(terrain.tile_top(int(e.tile)) + Vector3(0, 1.1, 0), "CRASH!")
+				rig.shake(0.25)
+			"tower_taken":
+				effects.puff(terrain.tile_top(int(e.tile)) + Vector3(0, 1.1, 0), Palette.GOLD, 30, 0.28)
+				effects.words(terrain.tile_top(int(e.tile)) + Vector3(0, 1.0, 0), "Ours!")
+				rig.shake(0.08)
+			"grail":
+				_shine(terrain.tile_top(int(e.tile)))
+			"grail_loose", "grail_taken":
+				rig.shake(0.04)
+			"grail_given":
+				var king := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
+				_shine(king)
+				effects.fireworks(king, 8)
+			"kneels":
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), "Help the king!")
+			"rises":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.4, e.y), Palette.GOLD, 16, 0.16)
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), "Up again!")
+			"lance":
+				var lane := PackedVector3Array()
+				for i in 14:
+					var p := Vector2(e.x, e.y).lerp(Vector2(e.x2, e.y2), i / 13.0)
+					lane.append(Vector3(p.x, terrain.ground(p.x, p.y), p.y))
+				effects.lane(lane, float(e.r), float(e.wait))
+			"winded":
+				effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 1.2, e.y), "Puff, puff...")
+			"charge":
+				effects.puff(Vector3(e.x, terrain.ground(e.x, e.y) + 0.1, e.y), Palette.CHALK, 14, 0.18)
+				if e.get("lead", false):
+					effects.words(Vector3(e.x, terrain.ground(e.x, e.y) + 0.5, e.y), "Charge!")
 			"timber":
 				_fell_tree(int(e.tile), int(e.dir), float(e.t))
 			"sunk":
@@ -759,7 +810,7 @@ func _show_building(t: int, kind: String, hp: float, arms := -1) -> void:
 		# Turn each one a little differently, by quarter turns, so rows of houses look lived in.
 		if GameData.all().buildings[kind].family == "garden":  # garden things look down their row
 			node.rotation.y = 0.0 if t % island.size > island.size / 2 else PI
-		elif kind in ["giant_hill", "old_hall"]:
+		elif kind in ["giant_hill", "old_hall"] or kind in GrailModels.KINDS and not kind.begins_with("ram_frame") and kind != "king_tent":
 			node.rotation.y = 0.0
 		elif arms <= 0 and not kind in Models.FLAGS:  # a hall always shows its gate
 			node.rotation.y = (t * 7 % 4) * PI / 2.0 + (t * 13 % 7 - 3) * 0.04
@@ -1130,6 +1181,96 @@ func _show_relic(on: bool, t: int) -> void:
 		_relic = null
 
 
+## The Grail: over the hall once it is found, over the squad that carries it, and at last with the king.
+func _show_grail(state: String) -> void:
+	if not state in ["found", "loose", "carried", "given"]:
+		if _grail != null:
+			_grail.queue_free()
+			_grail = null
+		return
+	if _grail != null:
+		return
+	_grail = Node3D.new()
+	var cup := MeshInstance3D.new()
+	cup.name = "Cup"
+	cup.mesh = Models.get_mesh("grail")
+	cup.material_override = MeshKit.matte()
+	_grail.add_child(cup)
+	for i in 2:
+		var ray := MeshInstance3D.new()
+		var tube := CylinderMesh.new()
+		tube.top_radius = 0.5 - i * 0.25
+		tube.bottom_radius = 0.16 - i * 0.06
+		tube.height = 4.0
+		ray.mesh = tube
+		ray.position.y = 2.1
+		ray.material_override = MeshKit.glow(Color("fff0b0"), 0.14)
+		ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_grail.add_child(ray)
+	_grail.position = terrain.tile_top(island.size / 2 * island.size + island.size / 2) + Vector3(0, 2.5, 0)
+	add_child(_grail)
+
+
+func _move_grail(now: float, delta: float) -> void:
+	if _grail == null:
+		return
+	var g: Dictionary = meta.get("grail", {})
+	var goal := terrain.tile_top(island.size / 2 * island.size + island.size / 2) + Vector3(0, 2.5, 0)
+	match str(g.get("state", "")):
+		"loose": goal += Vector3(0, -1.3, 1.05)
+		"carried":
+			for i in meta.squads.size():
+				if int(meta.squads[i].id) == int(g.by):
+					for look: UnitsView.Look in units.looks.values():
+						if look.squad == i:
+							goal = look.at + Vector3(0, 0.95, 0)
+							break
+		"given":
+			for look: UnitsView.Look in units.looks.values():
+				if look.kind == units._arthur:
+					goal = look.at + Vector3(0, 0.95, 0)
+	_grail.position = _grail.position.lerp(goal + Vector3(0, sin(now * 2.2) * 0.06, 0), 1.0 - exp(-delta * 5.0))
+	_grail.get_node("Cup").rotation.y = now * 1.4
+
+
+## Light pours out over the island.
+func _shine(at: Vector3) -> void:
+	for ring in 5:
+		get_tree().create_timer(ring * 0.16).timeout.connect(func() -> void:
+			for i in 10 + ring * 4:
+				var a := i * TAU / (10 + ring * 4)
+				var spot := at + Vector3(cos(a), 0, sin(a)) * (0.8 + ring * 1.3)
+				effects.puff(Vector3(spot.x, terrain.ground(clampf(spot.x, 0, island.size - 0.01), clampf(spot.z, 0, island.size - 0.01)) + 0.35, spot.z), Palette.GOLD if i % 2 else Color("fff6cc"), 3, 0.15))
+	rig.shake(0.1)
+
+
+## A building that takes a heavy knock shakes where it stands.
+func _shudder(t: int, much: float) -> void:
+	if not _buildings.has(t):
+		return
+	var node: Node3D = _buildings[t].node
+	var rest := terrain.tile_top(t)
+	var tween := create_tween()
+	for i in 5:
+		tween.tween_property(node, "position", rest + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * much * (1.0 - i / 5.0), 0.04)
+	tween.tween_property(node, "position", rest, 0.05)
+
+
+## At home: Arthur's crown, over the roof of whoever rules the Britons.
+func show_crown(tile: int, high: float, on: bool) -> void:
+	if _crown != null:
+		_crown.queue_free()
+		_crown = null
+	if not on:
+		return
+	_crown = MeshInstance3D.new()
+	_crown.mesh = Models.get_mesh("crown")
+	_crown.material_override = MeshKit.matte()
+	_crown.scale = Vector3.ONE * 1.25
+	_crown.position = terrain.tile_top(tile) + Vector3(0, high + 0.12, 0)
+	add_child(_crown)
+
+
 ## Rings the chosen building and shows how far it shoots. -1 clears it.
 func mark_building(t: int, reach: float) -> void:
 	_chosen.visible = t >= 0
@@ -1321,6 +1462,9 @@ func _process(delta: float) -> void:
 			_drift_wait = 0.09 if terrain.look.drift == "ash" else 0.5
 			effects.drift(str(terrain.look.drift), Vector3(island.size / 2.0, 0, island.size / 2.0), island.size)
 	_update_shadow()
+	_move_grail(now, delta)
+	if _crown != null:
+		_crown.rotation.y = now * 0.7
 	_update_flags(now)
 	_update_big_bars()
 	for f: Node3D in _house_flags.values() + _gifts:

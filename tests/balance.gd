@@ -17,7 +17,7 @@ func _init() -> void:
 				_play("quickplay", style, people, "")
 	if not "quickplay" in args:
 		for built: bool in [false, true]:
-			for choice: String in ["normal", "scary", "last", "attack", "giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "dragon:1", "dragon:2", "dragon:3", "siege:1", "boat:1", "boat:2", "boat:3", "camp", "kraken:1"]:
+			for choice: String in ["normal", "scary", "last", "attack", "giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "dragon:1", "dragon:2", "dragon:3", "siege:1", "boat:1", "boat:2", "boat:3", "grail:1", "grail:2", "grail:3", "camp", "kraken:1"]:
 				if _skip(args, choice):
 					continue
 				for people: int in [1, 2, 4]:
@@ -45,6 +45,7 @@ func _play(where: String, style: String, people: int, choice: String) -> void:
 			c.start(200 + g)
 			if where == "good home":
 				_build_up(c, g)
+			c.home.quest.grail = int(choice.right(1)) - 1 if choice.begins_with("grail:") else 0
 			c.home.quest.dragon = int(choice.right(1)) - 1 if choice.begins_with("dragon:") else 0
 			if choice.begins_with("boat:") and int(choice.right(1)) > 1:  # with the ship you have by then
 				c.home.quest.boat = int(choice.right(1)) - 1
@@ -58,6 +59,7 @@ func _play(where: String, style: String, people: int, choice: String) -> void:
 				c.book.camp_chance = 100
 			setup = c.trip_setup("scary") if choice == "camp" else c.attack_setup() if choice == "attack" else c.trip_setup(choice)
 			perks = c.perks()
+		setup.coming = people
 		var sim := CoreSim.new(GameData.all(), int(setup.get("seed", 100 + g)), setup)
 		var bots: Array[TestBot] = []
 		for p in people:
@@ -75,7 +77,7 @@ func _play(where: String, style: String, people: int, choice: String) -> void:
 			sim.take_events()
 			foes = maxi(foes, sim.units.size())
 		if choice.contains(":") and "talk" in OS.get_cmdline_user_args():
-			print("   ", choice, " x", people, " ", sim.phase, " wave ", sim.wave, " eggs lost ", sim.eggs_lost, " left ", sim.units.filter(func(u: CoreUnit) -> bool: return not u.home).map(func(u: CoreUnit) -> String: return "%s %d %s" % [u.kind, int(u.hp), u.mode]))
+			print("   ", choice, " ", sim.grail.get("state", ""), " of ", sim.waves.size(), " x", people, " ", sim.phase, " wave ", sim.wave, " eggs lost ", sim.eggs_lost, " left ", sim.units.filter(func(u: CoreUnit) -> bool: return not u.home).map(func(u: CoreUnit) -> String: return "%s %d %s" % [u.kind, int(u.hp), u.mode]))
 		stuck += 1 if sim.phase == CoreSim.FIGHT else 0
 		wins += 1 if sim.phase == CoreSim.WON else 0
 		reached += sim.wave

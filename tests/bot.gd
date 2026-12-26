@@ -44,10 +44,19 @@ func think() -> void:
 	if style == "squads":
 		_lead()
 		return
+	var turn := 0
 	for s in sim.squads:
 		if s.owner != id or s.members.is_empty():
 			continue
+		turn += 1
 		var spot := _danger()
+		var goal := _castle()
+		if goal >= 0 and (spot < 0 or turn % 2 == 1):  # one squad in two goes for the castle while the rest fight
+			if sim._far(s.tile, goal) > 1:
+				for dir: int in [rng.below(4), 0, 1, 2, 3]:
+					if sim.apply(id, {"c": "move", "squad": s.id, "tile": sim.island.step_tile(goal, dir)}) == "":
+						break
+			continue
 		if spot >= 0 and s.kind != "archer":
 			sim.apply(id, {"c": "move", "squad": s.id, "tile": spot})
 		elif spot >= 0:
@@ -66,6 +75,25 @@ func think() -> void:
 				if sim.buildings[t].spec.family == "house":
 					for dir in 4:
 						sim.apply(id, {"c": "move", "squad": s.id, "tile": sim.island.step_tile(t, dir)})
+
+
+## Where there is something to do for King Arthur: beside a ram, at a tower, or with the Grail in hand. -1 for nowhere.
+func _castle() -> int:
+	if sim.grail.is_empty() or int(sim.grail.part) == 1:
+		return -1
+	var n := sim.island.size
+	var middle := n / 2 * n + n / 2
+	match str(sim.grail.state):
+		"loose": return middle
+		"carried":
+			var king := CoreGrail._arthur(sim)
+			return sim.island.tile_at(king.x, king.y)
+		"found", "given", "open": return -1
+	var towers := CoreGrail._towers(sim)
+	if int(sim.grail.part) == 3 and not towers.is_empty():
+		return towers[id % towers.size()]
+	var ram: CoreUnit = sim.grail.rams[id % sim.grail.rams.size()]
+	return sim.island.tile_at(ram.x, ram.y)
 
 
 ## A foghorn on the shore of the kraken's pool, away from the gap it should go through. Three or four for each pool.

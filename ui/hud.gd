@@ -409,7 +409,7 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 			_go.text = "Bring them on" + ("  +%d" % int(meta.early) if int(meta.early) > 0 else "")
 		"fight":
 			_wave.text = "Wave " + count
-			_sub.text = "Take the raiders' fort!" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "raider_fort") else "Guard the sawmill" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("sawmill")) else "Guard the great ship" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("great_ship")) else "Hold our camp" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "war_camp") else {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Guard the great crystal" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("great_crystal")) else "Guard the flock:  %d sheep" % int(meta.flock.count) if not meta.get("flock", {}).is_empty() else ["Scare the kraken on to the next pool", "Scare the kraken on to the next pool", "Scare the kraken on to the last pool", "Drive the kraken into the cage!"][int(meta.hunt.pool)] if not meta.get("hunt", {}).is_empty() and not meta.hunt.caged else "Guard the fields" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else "Hold the old keep" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "old_hall") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Guard the great tree" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_tree") else "Guard the giant's door" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "giant_hill") else "Protect the houses"
+			_sub.text = _castle_task(meta) if not meta.get("grail", {}).is_empty() else "Take the raiders' fort!" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "raider_fort") else "Guard the sawmill" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("sawmill")) else "Guard the great ship" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("great_ship")) else "Hold our camp" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "war_camp") else {"caged": "Break the shipwright out!", "walking": "Bring him to the beach"}[meta.captive] if str(meta.get("captive", "")) in ["caged", "walking"] else "Protect the ship" if str(meta.get("captive", "")) == "safe" else "Protect the workshop" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_workshop") else "Guard the great crystal" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("great_crystal")) else "Guard the flock:  %d sheep" % int(meta.flock.count) if not meta.get("flock", {}).is_empty() else ["Scare the kraken on to the next pool", "Scare the kraken on to the next pool", "Scare the kraken on to the last pool", "Drive the kraken into the cage!"][int(meta.hunt.pool)] if not meta.get("hunt", {}).is_empty() and not meta.hunt.caged else "Guard the fields" if meta.buildings.any(func(b: Dictionary) -> bool: return str(b.kind).begins_with("field")) else "Hold the old keep" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "old_hall") else "Protect the eggs" if meta.buildings.any(func(b: Dictionary) -> bool: return GameData.all().buildings[b.kind].has("eggs")) else "Guard the great tree" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "great_tree") else "Guard the giant's door" if meta.buildings.any(func(b: Dictionary) -> bool: return b.kind == "giant_hill") else "Protect the houses"
 		_:
 			_wave.text = "Wave " + count
 			_sub.text = ""
@@ -698,6 +698,20 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 		if not wanted.has(id):
 			_cards[id].queue_free()
 			_cards.erase(id)
+
+
+## What King Arthur needs right now.
+func _castle_task(meta: Dictionary) -> String:
+	var g: Dictionary = meta.grail
+	match int(g.part):
+		1: return "Guard the king's ram"
+		2: return "Walk with the ram to the gate" if int(g.gates) == 1 else "Walk with the rams to the gates" if int(g.gates) > 1 else "Beat the Gatekeeper!"
+	match str(g.state):
+		"loose": return "Pick up the Grail!"
+		"carried": return "Bring the Grail to King Arthur"
+		"given": return "The king has his Grail!"
+		"found": return "Hold the castle!"
+	return "Take the towers: %d to go" % int(g.towers) if int(g.towers) > 0 else "Walk with the ram to the keep"
 
 
 ## Everything a squad could be, other than what it is now.

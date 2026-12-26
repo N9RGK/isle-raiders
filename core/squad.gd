@@ -9,6 +9,7 @@ var heal := 0.0
 var wait := 0.0  # a dragon catching its breath
 var level := 1  # grows as the squad beats raiders and gets through waves
 var deeds := 0
+var learned := 0.0  # what is over from learning a bit faster, see _did_well
 var song := 0.0  # until the healing song brings another soldier
 var idle := 0.0  # how long a rested dragon has waited to be told where to FOOM
 var auto := true  # a dragon picks its own FOOM when nobody says where

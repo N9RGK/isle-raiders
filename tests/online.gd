@@ -129,7 +129,7 @@ func _quests() -> void:
 	var c := CoreCampaign.new(GameData.all())
 	c.start(11)
 	c.home["kraken"] = {"name": "Inky", "grown": 2}
-	for place: String in ["giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "boat:2", "boat:3", "kraken:1"]:
+	for place: String in ["giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "boat:2", "boat:3", "kraken:1", "grail:1", "grail:2", "grail:3"]:
 		c.home.quest.boat = 2 if place.begins_with("boat") else 0
 		c.home.ship = {"name": "Duck"} if place.begins_with("boat") else {}
 		var a := _net()
