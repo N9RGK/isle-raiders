@@ -222,7 +222,7 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 	_campaign = c
 	var home := c.home
 	_trip.text = "%s's island" % Menu.player_name()
-	_next_trip.text = "The last battle is next" if c.last_trip_next() else "Trip %d of %d is next" % [int(home.trips) + 1, int(c.book.trips)]
+	_next_trip.text = "The last battle is next" if c.last_trip_next() else "Trip %d is next" % (int(home.trips) + 1) if not c.book.last_battle else "Trip %d of %d is next" % [int(home.trips) + 1, int(c.book.trips)]
 	_empty(_purse)
 	for one: Array in [["chest", home.gold, "Gold"], ["star_heart", home.hearts, "Star Hearts"]]:
 		var pic := UiKit.big_picture(_portrait(str(one[0])), 46)

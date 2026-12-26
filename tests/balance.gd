@@ -17,7 +17,7 @@ func _init() -> void:
 				_play("quickplay", style, people, "")
 	if not "quickplay" in args:
 		for built: bool in [false, true]:
-			for choice: String in ["normal", "scary", "last", "attack", "giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "dragon:1", "dragon:2", "dragon:3", "siege:1", "boat:1", "boat:2", "boat:3", "quick", "camp", "kraken:1"]:
+			for choice: String in ["normal", "scary", "last", "attack", "giant:1", "giant:2", "fox:1", "fox:2", "fox:3", "farm:1", "mage:1", "sheep:1", "keep:1", "dragon:1", "dragon:2", "dragon:3", "siege:1", "boat:1", "boat:2", "boat:3", "camp", "kraken:1"]:
 				if _skip(args, choice):
 					continue
 				for people: int in [1, 2, 4]:
@@ -53,8 +53,8 @@ func _play(where: String, style: String, people: int, choice: String) -> void:
 			if choice == "camp":
 				c.home.trips = maxi(4, int(c.home.trips))
 				c.home.units.spear = 1
-				c.home.dry = -99
 				c.book = c.book.duplicate()
+				c.book.quest_chance = 0.0
 				c.book.camp_chance = 100
 			setup = c.trip_setup("scary") if choice == "camp" else c.attack_setup() if choice == "attack" else c.trip_setup(choice)
 			perks = c.perks()

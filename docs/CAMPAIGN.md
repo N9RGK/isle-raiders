@@ -7,7 +7,7 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 
 ## Shape
 
-**Words:** a *campaign* is the whole thing, from an empty home island to the last battle, many expeditions long. An
+**Words:** a *campaign* is the whole thing, from an empty home island onwards, many expeditions long. An
 *expedition* is one trip. One keepsake is earned per campaign, so a big collection takes a long time.
 
 - **Campaign is its own mode,** chosen on the first screen. Quests, home islands, horns and heroes belong to it and stay out of
@@ -243,8 +243,8 @@ Islands 1 and 2 have a smaller hunter boss around round 5.
 
 ## Quests are surprises (Dan, 2026-12-24; built in 0.16)
 
-You sail on an ordinary trip and sometimes it turns out to be a quest; nothing at the horn gives it away. `trip` in `quests` says which kind of trip: kraken and dragon on
-scary ones, everything else on normal ones. `CoreCampaign.surprise` rolls it: `quest_chance`, plus `quest_sooner` for every trip since the last quest. `home.met` lists the quests
+**All quests are on super scary trips, and half of those trips are a quest** (`quest_chance`), as long as there is one left to find. Normal trips are just normal; short trips are gone, and the
+last battle is on hold (`last_battle` in `campaign.json`) until its prize is worth it (Dan, 2026-12-26). `CoreCampaign.surprise` throws the coin anew every sailing (`home.sailed`). `home.met` lists the quests
 you have been to: from then on the next island (or another try) is a choice at the horn. Won quests stop turning up unless a friend on the trip still needs one.
 
 ## Giant quest (built in 0.16; Dan, 2026-12-24)
@@ -373,11 +373,11 @@ One island, ten rounds, open from the third trip on: a palm cove with old wrecks
 
 - **At sea:** your ship goes round and shoots. She glides in where you tap, in 1.8 seconds. Afterwards a tap on her card sets sail again and another tap picks a new beach; her squads stay ashore. She mends at sea.
 - **Boats can be sunk** by ships, trebuchets and the captured fort (`sinks` in `buildings.json`, `boat_hp` in `rules.json`), never those of bosses. Arrows don't.
+  A sunk boat pays everyone for each raider aboard, plus `sunk_supplies` and `sunk_score`, and teaches every squad a little (`level_for_boat`). The same goes for a boat your kraken takes.
 - **The lumber camp** (second island of the ship quest): guard the sawmill. Giant trees stand half cut through; when three raiders or something big walk where one would fall: TIMBER! Beavers gnaw wood three times as
   fast. Old Chompers, then King Gnaw. Prize: the big ship, with a tower on deck and room for four squads.
 - **The shipyard** (third): the biggest ship ever is built here and starts shooting from her second stage on. Raider gunboats stay at sea. The Jailer returns, then the Iron Lobster. Prize: the warship, five squads, throws rocks.
-- **The raider camp** turns up on about three in ten scary trips: storm the fort, stand beside it, and it is yours; then they want it back.
-- **Short trips:** five rounds, one boss, 18 gold and a Star Heart, no quests.
+- **The raider camp** turns up on about three in ten scary trips that are not a quest: storm the fort, stand beside it, and it is yours; then they want it back.
 - The ship's wheel starts the next island with the first ship; the bigger ones you win again.
 
 ### Upgrading the ship (2026-12-23)

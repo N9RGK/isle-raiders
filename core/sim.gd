@@ -714,15 +714,30 @@ func _cmd_color(player: int, color: int) -> String:
 ## Beating raiders pays at once, so there is something to spend while the fight is on. A whole wave pays every
 ## player kill_supplies, however many raiders it has, a supply at a time as they fall.
 func _pay_for_kill(u: CoreUnit) -> void:
-	_wave_kills += 1
+	_pay_for_kills(1, u.x, u.y)
+
+
+## Everyone aboard is beaten at once: they pay like raiders on land, with something extra for the boat, and every squad learns from it.
+func boat_beaten(boat: Dictionary) -> void:
+	for p: Dictionary in players.values():
+		p.score += int(rules.sunk_score)
+	for s in squads:
+		if not s.members.is_empty():
+			_did_well(s, int(rules.level_for_boat))
+	_pay_for_kills(int(boat.count), boat.x, boat.y, int(rules.sunk_supplies))
+
+
+func _pay_for_kills(count: int, x: float, y: float, extra := 0) -> void:
+	_wave_kills += count
 	var most := int(rules.kill_supplies) + roundi(card_power("bounty"))
 	var earned := mini(most, most * _wave_kills / maxi(1, _wave_foes))
-	if earned <= _wave_loot:
+	var pay := maxi(0, earned - _wave_loot) + extra
+	if pay <= 0:
 		return
 	for p: Dictionary in players.values():
-		p.supplies += earned - _wave_loot
-	_events.append({"e": "loot", "x": u.x, "y": u.y, "pay": earned - _wave_loot})
-	_wave_loot = earned
+		p.supplies += pay
+	_events.append({"e": "loot", "x": x, "y": y, "pay": pay})
+	_wave_loot = maxi(_wave_loot, earned)
 	meta_version += 1
 
 

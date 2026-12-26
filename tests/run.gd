@@ -56,6 +56,8 @@ func _init() -> void:
 	_test_campaign()
 	_test_lasting_squads()
 	_test_dragon_quest()
+	_test_everyone_meets_every_quest()
+	_test_sunk_boats_pay()
 	_test_giant_quest()
 	_test_animals()
 	_test_fox_quest()
@@ -913,7 +915,7 @@ func _test_bosses() -> void:
 	for choice: String in book.trip_waves:
 		ok(book.boss_power[choice].size() == book.trip_waves[choice].size(), "boss power for every stage of %s" % choice)
 		for list: Array in book.trip_waves[choice]:
-			ok(list.size() == (5 if choice == "quick" else 10), "ten waves, or five on a short trip")
+			ok(list.size() == 10, "ten waves")
 	for isle: Dictionary in book.islands.values() + [book.last] + [{"bosses": GameData.all().rules.quick_bosses}] + book.attack_bosses.map(func(b: Dictionary) -> Dictionary: return {"bosses": b}):
 		ok(not isle.bosses.is_empty() and isle.bosses.values().all(func(k: String) -> bool: return GameData.all().units[k].has("boss")), "every battle has a real boss")
 
@@ -1284,7 +1286,7 @@ func _test_campaign() -> void:
 			all_in = all_in and _home_build(c, kind) >= 0
 		ok(all_in, "room for everything on island %d" % n)
 	var c := _campaign()
-	ok(c.home.gold == 30 and c.level_of("keep") == 1 and c.choices() == ["quick", "normal", "scary"], "a campaign begins")
+	ok(c.home.gold == 30 and c.level_of("keep") == 1 and c.choices() == ["normal", "scary"], "a campaign begins")
 	var mine := _home_build(c, "mine1")
 	ok(mine >= 0 and c.home.gold == 10 and c.perks().supplies == 3, "the mine helps in battle")
 	ok(not c.shop().has("mine1") and c.shop().has("cottage"), "one of each main building, any number of others")
@@ -1316,6 +1318,11 @@ func _test_campaign() -> void:
 	ok(c.home.trips == 3 and c.home.gold == 294, "losing counts, and pays a little")
 	for i in 9:
 		c.finish({"kind": "trip", "island": "cove", "danger": "normal"}, {"won": true})
+	c.finish(c.trip_setup("normal").trip, {"won": true})
+	ok(c.home.trips > 9 and c.choices() == ["normal", "scary"], "with the last battle on hold the trips go on")
+	c.home.trips = 9
+	c.book = c.book.duplicate()
+	c.book.last_battle = true
 	ok(c.home.trips == 9 and c.choices() == ["last"], "helping friends never skips your own last battle")
 	c.finish(c.trip_setup("last").trip, {"won": false})
 	ok(not c.home.won and c.choices() == ["last"], "the last battle can be tried again")
@@ -1337,6 +1344,68 @@ func _test_campaign() -> void:
 	ok(c.level_of("keep") == 2 and c.home.gold == 80 + 45 and c.home.hearts == 1, "helpers go home with gold")
 
 
+## Dan's family, 2026-12-26: three players who had done the scary quests and sailed nine trips never met another one.
+func _test_everyone_meets_every_quest() -> void:
+	var c := _campaign()
+	c.home.trips = 12
+	c.home.units.spear = 1
+	c.home.met = ["dragon", "kraken"]
+	c.home.quest.dragon = 3
+	c.home.quest.kraken = 1
+	var p := Party.new()
+	p.campaign = c
+	for id in 3:
+		p.members[id] = {"id": id, "name": "P%d" % id, "trips": 12, "spear": true, "in": true, "vote": "scary", "quest": c.home.quest.duplicate(), "met": c.home.met.duplicate(), "more": []}
+	p._make_choices()
+	ok(p.choices.any(func(o: Dictionary) -> bool: return o.id == "scary") and not p.choices.any(func(o: Dictionary) -> bool: return o.id in ["last", "quick"]), "there is always a scary trip to go on")
+	var met := {}
+	var camps := 0
+	for n in 600:
+		c.home.sailed = n
+		c.home.trips = 12 + n / 3
+		var trip: Dictionary = p._setup_for("scary").trip
+		if trip.kind == "quest":
+			met[trip.quest] = int(met.get(trip.quest, 0)) + 1
+		elif trip.island == "raider_camp":
+			camps += 1
+		ok(p._setup_for("normal").trip.kind == "trip", "normal is normal")
+	var all := 0
+	for q: String in met:
+		all += met[q]
+	print("600 scary trips of a family of three: %s quests, %d raider camps" % [met, camps])
+	ok(met.keys() == ["farm"] and all > 250 and all < 350, "the farm first, half the time")
+	met.clear()
+	for m: Dictionary in p.members.values():
+		m.quest.farm = 1
+		m.met.append("farm")
+	for n in 600:
+		c.home.sailed = n
+		c.home.trips = 12 + n / 3
+		var trip: Dictionary = p._setup_for("scary").trip
+		if trip.kind == "quest":
+			met[trip.quest] = int(met.get(trip.quest, 0)) + 1
+	print("and with a farm: %s" % [met])
+	ok(["giant", "fox", "keep", "siege", "boat", "mage", "sheep"].all(func(q: String) -> bool: return int(met.get(q, 0)) > 15), "then all the others, each as likely")
+	p.free()
+
+
+## A sunk boat used to pay nothing, and if it was the last one, its supplies were lost (Dan, 2026-12-26).
+func _test_sunk_boats_pay() -> void:
+	var sim := CoreSim.new(GameData.all(), 5)
+	sim.add_player(0, "A")
+	sim.add_player(1, "B")
+	sim._wave_foes = 6
+	sim._wave_kills = 0
+	sim._wave_loot = 0
+	var had := [int(sim.players[0].supplies), int(sim.players[1].supplies)]
+	for n in 2:
+		sim._launch_boat("rat", 3)
+		CoreShip.hit_boat(sim, int(sim.boats[-1].id), 99999.0)
+	var due := int(sim.rules.kill_supplies) + 2 * int(sim.rules.sunk_supplies)
+	ok(sim.boats.is_empty() and int(sim.players[0].supplies) == had[0] + due and int(sim.players[1].supplies) == had[1] + due, "sinking the whole wave pays everyone all of it, and extra for each boat")
+	ok(int(sim.players[1].score) == 2 * int(sim.rules.sunk_score), "and points for everyone")
+
+
 func _test_dragon_quest() -> void:
 	var c := _campaign()
 	var home_nest := _home_spot(c, "tower")
@@ -1351,7 +1420,7 @@ func _test_dragon_quest() -> void:
 	p.members[0] = {"id": 0, "name": "Ann", "trips": 1, "quest": {}, "vote": ""}
 	p.members[1] = {"id": 1, "name": "Ben", "trips": 5, "quest": {"dragon": 2, "siege": 1}, "met": ["boat"], "vote": ""}
 	p._make_choices()
-	ok(p.choices.map(func(o: Dictionary) -> String: return o.id) == ["quick", "normal", "scary", "dragon:3", "boat:1"], "only quests somebody has met are at the horn: %s" % [p.choices.map(func(o: Dictionary) -> String: return o.id)])
+	ok(p.choices.map(func(o: Dictionary) -> String: return o.id) == ["normal", "scary", "dragon:3", "boat:1"], "only quests somebody has met are at the horn: %s" % [p.choices.map(func(o: Dictionary) -> String: return o.id)])
 	p.free()
 	for stage in [1, 2, 3]:
 		var setup := c.trip_setup("dragon:%d" % stage)
@@ -2099,20 +2168,24 @@ func _test_surprises() -> void:
 			if found != "":
 				seen[found] = choice
 				ok(str(c.book.quests[found.get_slice(":", 0)].trip) == choice, "%s belongs to %s trips" % [found, choice])
-	ok(seen.has("farm:1") and seen.has("dragon:1") and not seen.has("giant:1"), "the farm comes before the rest: %s" % [seen.keys()])
+	ok(seen.has("farm:1") and not seen.has("giant:1"), "the farm comes before the rest: %s" % [seen.keys()])
 	for seed_value in range(1, 200):
 		c = _campaign(seed_value)
 		c.home.trips = 3
 		c.home.met = ["farm"]
-		seen[c.surprise("normal", false, c.my_needs())] = true
-	ok(["giant:1", "fox:1", "keep:1", "siege:1", "boat:1"].all(func(q: String) -> bool: return seen.has(q)), "every quest turns up: %s" % [seen.keys()])
-	c.home.dry = 9
-	ok(c.surprise("normal", false, c.my_needs()) != "", "nobody waits for ever")
-	c.home.met = c.book.quests.keys().filter(func(q: String) -> bool: return c.book.quests[q].trip == "normal")
-	ok(c.surprise("normal", false, c.my_needs()) == "", "a quest you have met is at the horn instead")
+		seen[c.surprise("scary", false, c.my_needs())] = true
+		ok(c.surprise("normal", false, c.my_needs()) == "", "a normal trip is just that")
+	ok(["giant:1", "fox:1", "keep:1", "siege:1", "boat:1", "dragon:1", "kraken:1", "mage:1", "sheep:1"].all(func(q: String) -> bool: return seen.has(q)), "every quest turns up: %s" % [seen.keys()])
+	var hits := 0
+	for n in 1000:  # a new throw every time, also right after a quest
+		c.home.sailed = n
+		hits += 1 if c.surprise("scary", false, c.my_needs()) != "" else 0
+	ok(hits > 440 and hits < 560, "half of all scary trips: %d of 1000" % hits)
+	c.home.met = c.book.quests.keys()
+	ok(c.surprise("scary", false, c.my_needs()) == "", "a quest you have met is at the horn instead")
 	var trips: int = c.home.trips
 	c.finish(c.trip_setup("giant:1").trip, {"won": false})
-	ok(c.home.dry == 0 and c.home.trips == trips and "giant" in c.home.met, "lost or won, you know about it now")
+	ok(c.home.trips == trips and "giant" in c.home.met, "lost or won, you know about it now")
 
 
 func _test_cards() -> void:
@@ -2512,7 +2585,6 @@ func _test_villages_and_cliffs() -> void:
 	for n in 60:
 		var c := _campaign(n * 13 + 5)
 		c.home.trips = 4
-		c.home.dry = -99
 		c.home.units.spear = 1
 		var setup := c.trip_setup("normal")
 		if setup.trip.kind != "trip":
@@ -2708,14 +2780,13 @@ func _test_bigger_ships() -> void:
 	c.home.units.spear = 1
 	for n in 60:
 		c.home.seed = n
-		c.home.dry = -99
 		if c.next_island("scary") == "raider_camp":
 			fort = c.trip_setup("scary")
 			break
 	ok(fort.get("trip", {}).get("island", "") == "raider_camp", "the raider camp turns up on scary trips")
 	ok(range(60).all(func(n: int) -> bool:
 		c.home.seed = n
-		return c.next_island("normal") != "raider_camp" and c.next_island("quick") != "raider_camp"), "and only there")
+		return c.next_island("normal") != "raider_camp"), "and only there")
 	sim = CoreSim.new(GameData.all(), int(fort.seed), fort)
 	sim.add_player(0, "Ann", -1, {})
 	ok(sim.buildings[sim.cage].kind == "raider_fort" and sim.houses_standing() == 1, "their fort, and our camp on the beach")
@@ -2735,12 +2806,6 @@ func _test_bigger_ships() -> void:
 		hurt = hurt or sim.units.any(func(u: CoreUnit) -> bool: return u.home and u.hp < u.max_hp)
 	ok(hurt and sim.captive == "" and sim.buildings[sim.cage].kind == "captured_fort", "it shoots until it is taken, and then it is ours")
 	sim.dispose()
-	c.home.trips = 4
-	var short := c.trip_setup("quick")
-	ok(short.waves.size() == 5 and short.bosses.has("5") and c.surprise("quick", false, {"boat": 1}) == "", "a short trip has five waves, a boss at the end and no surprises")
-	var had: int = c.home.gold
-	c.finish(short.trip, {"won": true})
-	ok(c.home.gold >= had + 18 and c.home.trips == 5, "and it pays")
 
 
 func _test_new_squads() -> void:

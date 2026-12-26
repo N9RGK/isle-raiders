@@ -286,7 +286,7 @@ func _hear(id: int, d: Dictionary) -> void:
 	var m: Dictionary = members[id]
 	m.name = str(d.get("name", "Friend")).left(16)
 	m.color = _free_color(id, _whole(d.get("color")))
-	m.trips = clampi(_whole(d.get("trips")), 0, int(campaign.book.trips))
+	m.trips = clampi(_whole(d.get("trips")), 0, 9999)
 	m.quest = {}
 	for quest: String in campaign.book.quests:
 		m.quest[quest] = clampi(_whole(d.quest.get(quest)), 0, campaign.book.quests[quest].islands.size()) if d.get("quest") is Dictionary else 0
@@ -341,12 +341,11 @@ func _good_map(map: Variant) -> Dictionary:
 func _make_choices() -> void:
 	var gold: Dictionary = campaign.book.gold
 	var hearts: Dictionary = campaign.book.hearts
-	var final := int(campaign.book.trips) - 1
+	var final := int(campaign.book.trips) - 1 if campaign.book.last_battle else 99999
 	choices = []
 	if members.values().any(func(m: Dictionary) -> bool: return int(m.get("trips", 0)) < final):
-		choices.append({"id": "quick", "title": "Short trip", "about": "Only five waves. Win %d gold and %d Star Heart" % [int(gold.quick), int(hearts.quick)], "icon": "my_boat"})
 		choices.append({"id": "normal", "title": "Normal trip", "about": "Win %d gold and %d Star Heart" % [int(gold.normal), int(hearts.normal)], "icon": "boat"})
-		choices.append({"id": "scary", "title": "Super scary trip", "about": "Win %d gold and %d Star Hearts" % [int(gold.scary), int(hearts.scary)], "icon": "witch"})
+		choices.append({"id": "scary", "title": "Super scary trip", "about": "Win %d gold and %d Star Hearts, or find a quest!" % [int(gold.scary), int(hearts.scary)], "icon": "witch"})
 	if members.values().any(func(m: Dictionary) -> bool: return int(m.get("trips", 0)) >= final):
 		choices.append({"id": "last", "title": "The last battle", "about": "Win it to keep one thing forever", "icon": "star_heart"})
 	for id: String in campaign.book.quests:

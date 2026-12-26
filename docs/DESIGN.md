@@ -7,6 +7,7 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 
 ## Decided (2026-12-23)
 
+- **Quests live on super scary trips, fifty-fifty** (Dan, 2026-12-26). Normal is just normal. No short trips. The last battle is on hold until it gives something worth having.
 - **The kraken is herded, not beaten** (Dan, 2026-12-25): no bar, no waiting for the end of a round. In the cage means caught.
 - **A ship lands only where her captain says** (Dan, 2026-12-25). She sails on through the fight until then. A landed ship never blocks troops.
 - **You get every upgrade you earn** (Dan, 2026-12-25). Hands you have not picked from wait in line; the game never picks for you.

@@ -27,7 +27,7 @@ func begun() -> bool:
 ## A fresh island, with whatever your keepsakes give you.
 func start(seed_value: int) -> void:
 	home = {"version": int(book.save_version), "seed": seed_value, "trips": 0, "gold": int(book.start_gold), "hearts": 0, "hearts_won": 0, "dares": 0,
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "kraken": {}, "pool": 0, "egg": false, "dragon": {}, "ship": {}, "knows": []}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": false, "offer": [], "slopes": [], "quest": _no_quests(), "met": [], "sailed": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "kraken": {}, "pool": 0, "egg": false, "dragon": {}, "ship": {}, "knows": []}
 	home.slopes = _fresh_slopes(home)
 	for kind: String in book.start_units:
 		home.units[kind] = 1
@@ -813,13 +813,14 @@ func perks() -> Dictionary:
 	return out
 
 
+## The last battle is on hold until its prize is worth it (Dan, 2026-12-26): last_battle in campaign.json. Without it the trips go on and on.
 func last_trip_next() -> bool:
-	return int(home.trips) >= int(book.trips) - 1
+	return book.last_battle and int(home.trips) >= int(book.trips) - 1
 
 
 ## The horn's choices.
 func choices() -> Array:
-	return ["last"] if last_trip_next() else ["quick", "normal", "scary"]
+	return ["last"] if last_trip_next() else ["normal", "scary"]
 
 
 ## Where the next horn leads. The first island is always the village; after that the campaign's own mix.
@@ -828,7 +829,7 @@ func next_island(choice: String, someone_new := false) -> String:
 		return "last"
 	if someone_new or (int(home.trips) < 3 and not home.units.has("spear")):
 		return "village"
-	var names: Array = book.islands.keys().filter(func(n: String) -> bool: return book.islands[n].get("only", choice) == choice)
+	var names: Array = book.islands.keys().filter(func(n: String) -> bool: return n != "raider_camp")
 	if choice == "scary" and _roll(97) % 100 < int(book.camp_chance):
 		return "raider_camp"
 	return names[_roll(3 if choice == "scary" else 1) % names.size()]
@@ -868,8 +869,6 @@ func trip_setup(choice: String, someone_new := false, needs := {}) -> Dictionary
 	for more: String in ["look", "homes", "captive"]:
 		if isle.has(more):
 			out[more] = isle[more]
-	if choice == "quick" and not isle.get("bosses", {}).is_empty():  # half as many waves, with the first of its bosses at the end
-		out.bosses = {str(out.waves.size()): isle.bosses.values()[0]}
 	if isle.has("villagers"):  # every village has a name of its own. The first is always home to spearmen, after that it could be anyone
 		var folk := str(isle.villagers)
 		if not someone_new and home.units.has(folk):
@@ -902,7 +901,8 @@ func needs_of(far: Dictionary, met: Array, trips: int, more: Array) -> Dictionar
 	return out
 
 
-## An ordinary trip may turn out to be a quest, and nothing gives it away. The longer it has been, the likelier. "" when it is just a trip.
+## Half of all super scary trips turn out to be a quest, as long as there is one left to find (Dan, 2026-12-26). "" when it is just a trip.
+## Quests don't use up a trip, so home.sailed makes every sailing a new throw of the coin.
 func surprise(choice: String, someone_new: bool, needs: Dictionary) -> String:
 	if someone_new or not choice in ["normal", "scary"] or next_island(choice) == "village" and int(home.trips) == 0:
 		return ""
@@ -910,11 +910,12 @@ func surprise(choice: String, someone_new: bool, needs: Dictionary) -> String:
 	if there.is_empty():
 		return ""
 	var first: Array = there.filter(func(q: String) -> bool: return book.quests[q].get("first", false) and int(home.quest[q]) == 0)  # everyone needs a farm, so it comes early
-	if _roll(53) % 1000 >= int((float(book.quest_chance) * (1.0 if first.is_empty() else 2.0) + float(book.quest_sooner) * int(home.dry)) * 1000.0):
+	var coin := int(home.sailed) * 101
+	if _roll(53 + coin) % 1000 >= roundi(float(book.quest_chance) * 1000.0):
 		return ""
 	if not first.is_empty():
 		there = first
-	var q: String = there[_roll(59) % there.size()]
+	var q: String = there[_roll(59 + coin) % there.size()]
 	return "%s:%d" % [q, int(needs[q])]
 
 
@@ -999,7 +1000,7 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 		var danger := str(trip.get("danger", "normal"))
 		if not book.trip_waves.has(danger):
 			danger = "normal"
-		home.dry = int(home.dry) + 1
+		home.sailed = int(home.sailed) + 1
 		var isle: Dictionary = book.islands.get(str(trip.get("island")), {})
 		var last: bool = trip.get("last", false)
 		if won:
@@ -1035,7 +1036,7 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 				home.won = true
 				home.offer = _make_offer()
 		else:  # win or lose, a trip is a trip. Only the last battle can be tried again.
-			home.trips = mini(int(home.trips) + 1, int(book.trips) - 1)
+			home.trips = mini(int(home.trips) + 1, int(book.trips) - 1 if book.last_battle else 9999)
 		var cottages: int = home.buildings.filter(func(b: Dictionary) -> bool: return b.kind == "cottage").size()
 		home.gold += cottages * int(book.cottage_gold)
 	said.append_array(_come_home(facts.squads if facts.get("squads") is Array else [], trip.get("dare") == true))
@@ -1052,7 +1053,7 @@ func finish(trip: Dictionary, facts: Dictionary) -> Array[Dictionary]:
 func _finish_quest(quest: String, stage: int, won: bool, said: Array[Dictionary]) -> int:
 	var all: Array = book.quests[quest].islands
 	stage = clampi(stage, 1, all.size())
-	home.dry = 0
+	home.sailed = int(home.sailed) + 1
 	if not quest in home.met:
 		home.met.append(quest)
 	var isle: Dictionary = all[stage - 1]
@@ -1060,7 +1061,7 @@ func _finish_quest(quest: String, stage: int, won: bool, said: Array[Dictionary]
 		home.gold += int(book.gold.lost)
 		said.append({"icon": str(book.quests[quest].icon), "text": "The quest waits for you. Try again any time"})
 		return 0
-	home.gold += int(isle.gold)
+	home.gold += maxi(int(isle.gold), int(book.gold.scary))  # never less than the trip you chose
 	if quest_done(quest) and more_from(quest):
 		match quest:
 			"farm":
@@ -1129,7 +1130,7 @@ func _finish_quest(quest: String, stage: int, won: bool, said: Array[Dictionary]
 				home["ship_new"] = true
 				said.append({"icon": "landed_ship", "text": "The shipwright gives you the ship! It carries three squads"})
 			"siege": said.append({"icon": "trebuchet", "text": "The engineer comes home with you! Build her workshop, and build trebuchets in every battle"})
-	return int(isle.hearts)
+	return maxi(int(isle.hearts), int(book.hearts.scary))
 
 
 # ---------------------------------------------------------------- the end, and what you keep
@@ -1204,9 +1205,9 @@ func from_dict(d: Dictionary) -> bool:
 		return true
 	if not h.get("buildings") is Array or not h.get("units") is Dictionary or _number(h.get("seed"), 0) <= 0:
 		return false
-	var fresh := {"version": int(book.save_version), "seed": _number(h.seed, 1), "trips": clampi(_number(h.get("trips"), 0), 0, int(book.trips)),
+	var fresh := {"version": int(book.save_version), "seed": _number(h.seed, 1), "trips": clampi(_number(h.get("trips"), 0), 0, int(book.trips) if book.last_battle else 9999),
 		"gold": maxi(0, _number(h.get("gold"), 0)), "hearts": maxi(0, _number(h.get("hearts"), 0)), "hearts_won": maxi(0, _number(h.get("hearts_won"), 0)), "dares": clampi(_number(h.get("dares"), 0), 0, 99999),
-		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": _no_quests(), "met": [], "dry": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "kraken": {}, "pool": 0, "egg": h.get("egg") == true, "dragon": {}, "ship": {}, "knows": all_there_is()}
+		"units": {}, "squads": [], "next_sid": 1, "buildings": [], "won": h.get("won") == true, "offer": [], "quest": _no_quests(), "met": [], "sailed": 0, "animals": [], "picks": 0, "farm_size": 0, "farm_was": 0, "kraken": {}, "pool": 0, "egg": h.get("egg") == true, "dragon": {}, "ship": {}, "knows": all_there_is()}
 	if h.get("knows") is Array:  # without it the home is from before 0.20, and keeps everything it could build
 		fresh.knows = all_there_is().filter(func(k: String) -> bool: return k in h.knows)
 	if h.get("quest") is Dictionary:
@@ -1225,7 +1226,7 @@ func from_dict(d: Dictionary) -> bool:
 		var k: Dictionary = h.kraken if h.get("kraken") is Dictionary else {}
 		fresh.kraken = {"name": str(k.get("name", "Inky")).left(14), "grown": clampi(_number(k.get("grown"), 0), 0, 4)}
 	fresh.pool = clampi(_number(h.get("pool"), 0), 0, 3)
-	fresh.dry = clampi(_number(h.get("dry"), 0), 0, 99)
+	fresh.sailed = clampi(_number(h.get("sailed"), 0), 0, 99999)
 	if h.get("met") is Array:
 		fresh.met = h.met.filter(func(q: Variant) -> bool: return book.quests.has(q))
 	if int(fresh.quest.boat) > 0:

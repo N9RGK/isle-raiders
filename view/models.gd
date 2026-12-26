@@ -568,19 +568,43 @@ static func _farm(k: MeshKit, level: int) -> void:
 
 
 ## Only seen as pictures on cards. Half a tile tall, like a soldier.
+## A red heart with a deep notch and a sharp point, and a gold star on it.
 static func _star_heart(k: MeshKit) -> void:
-	var side := Vector3(0.7071, 0, -0.7071)  # square to the picture's camera
-	for way: float in [-1.0, 1.0]:
-		k.ball(0.125, side * 0.095 * way + Vector3(0, 0.33, 0), Palette.GOLD, Vector3.ONE, 14)
-	for i in 9:  # tapers down to the point
-		var f := i / 8.0
-		var wide := 0.105 * (1.0 - f * f)
+	_heart(k, 0.27, Color("e23b46"))
+	var side := Vector3(0.7071, 0, -0.7071)
+	var out := Vector3(0.7071, 0, 0.7071)
+	var middle := Vector3(0, 0.29, 0) + out * 0.1
+	for i in 5:  # five points, each two flat pieces
+		var a := PI / 2.0 + TAU * i / 5.0
+		var tip := middle + (side * cos(a) + Vector3.UP * sin(a)) * 0.115 - out * 0.02
 		for way: float in [-1.0, 1.0]:
-			k.ball(0.115 * (1.0 - f) + 0.012, side * wide * way + Vector3(0, 0.3 - f * 0.25, 0), Palette.GOLD, Vector3.ONE, 10)
-	k.ball(0.03, side * -0.12 + Vector3(0.08, 0.4, 0.08), Color.WHITE, Vector3.ONE, 8)
-	for i in 5:
-		var a := TAU * i / 5.0 + 0.3
-		k.ball(0.022, side * cos(a) * 0.25 + Vector3(0, 0.25 + sin(a) * 0.22, 0), Palette.CRYSTAL, Vector3.ONE, 6)
+			var b := a + way * TAU / 10.0
+			var dent := middle + (side * cos(b) + Vector3.UP * sin(b)) * 0.05 - out * 0.02
+			var color := Palette.GOLD if way > 0 else Palette.GOLD.lightened(0.3)
+			k.quad(middle + out * 0.03, tip, dent, dent, color)
+			k.quad(middle + out * 0.03, dent, dent, tip, color)
+
+
+## The outline everyone draws, not two balls side by side. Square to the picture's camera, thicker in the middle.
+static func _heart(k: MeshKit, wide: float, color: Color) -> void:
+	var side := Vector3(0.7071, 0, -0.7071)
+	var out := Vector3(0.7071, 0, 0.7071)
+	var middle := Vector3(0, 0.28, 0)
+	var rim: Array[Vector3] = []
+	for i in 36:
+		var t := TAU * i / 36.0
+		rim.append((side * 16.0 * pow(sin(t), 3) + Vector3.UP * (13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t))) / 17.0 * wide)
+	for i in 36:
+		var p := rim[i]
+		var q := rim[(i + 1) % 36]
+		var lit := color.lightened(0.16) if (p + q).dot(Vector3.UP - side) > 0 else color
+		for face: float in [1.0, -1.0]:
+			var ring := [middle + p, middle + q, middle + q * 0.72 + out * 0.07 * face, middle + p * 0.72 + out * 0.07 * face]
+			k.quad(ring[0], ring[1], ring[2], ring[3], lit)
+			k.quad(ring[3], ring[2], ring[1], ring[0], lit)
+			var top := middle + out * 0.085 * face
+			k.quad(ring[3], ring[2], top, top, color)
+			k.quad(top, top, ring[2], ring[3], color)
 
 
 ## Big plain pictures for the upgrade cards, square to the picture's camera (which looks along -1, 0, -1).
@@ -616,13 +640,7 @@ static func _picture(k: MeshKit, what: String) -> void:
 			for i in 9:
 				k.box(Vector3(0.44 - i * 0.052, 0.028, 0.06), Vector3(0, 0.285 + i * 0.027, 0), green, Vector3(0, turn, 0))
 		"pic_heart":
-			var side := Vector3(0.7071, 0, -0.7071)
-			for way: float in [-1.0, 1.0]:
-				k.ball(0.125, side * 0.085 * way + Vector3(0, 0.34, 0), Palette.PLAYERS[0], Vector3(1, 1, 1), 14)
-			for i in 7:
-				var f := i / 6.0
-				k.ball(0.15 * (1.0 - f * 0.88), Vector3(0, 0.29 - f * 0.2, 0), Palette.PLAYERS[0], Vector3(1.25 - f * 0.25, 1, 1.25 - f * 0.25), 12)
-			k.ball(0.035, side * -0.09 + Vector3(0.09, 0.39, 0.09), Color.WHITE, Vector3.ONE, 8)
+			_heart(k, 0.27, Palette.PLAYERS[0])
 		"pic_bow":
 			var side := Vector3(0.7071, 0, -0.7071)
 			for i in 13:

@@ -145,6 +145,6 @@ static func hit_boat(sim: CoreSim, id: int, damage: float) -> void:
 			sim._events.append({"e": "boat_hit", "x": b.x, "y": b.y})
 			if b.hp <= 0.0:
 				sim.boats.erase(b)
-				sim._wave_kills += int(b.count)
 				sim._events.append({"e": "boat_sunk", "x": b.x, "y": b.y, "count": b.count})
+				sim.boat_beaten(b)
 			return

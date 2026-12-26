@@ -331,12 +331,8 @@ static func pull_under(sim: CoreSim, boat: Dictionary) -> void:
 		sim.boats.erase(boat)
 		sim.meta_version += 1
 		return
-	var ghost := CoreUnit.new()
-	ghost.x = boat.x
-	ghost.y = boat.y
-	for i in int(boat.count):
-		sim._pay_for_kill(ghost)
 	sim.boats.erase(boat)
+	sim.boat_beaten(boat)
 	sim.meta_version += 1
 
 

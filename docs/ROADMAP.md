@@ -69,6 +69,12 @@ a home island can be built on; villages have random names and people, and other 
 **Done, 0.21.0:** ships that sail, shoot, glide in and set sail again; raider boats that can be sunk; the lumber camp, the shipyard and the raider camp; two bigger ships; short trips. The kraken is a squid, really swims,
 is caught as soon as it is in the cage, takes boats in a proper scene, and shows itself in every battle; one foghorn each per round.
 
+**Done, 0.21.1:** all quests on super scary trips, half of which are one; no short trips; the last battle is on hold; a new heart; a sunk boat pays everyone
+(it used to pay nothing); a quest never pays less than a super scary trip.
+
+**Asked for by Dan, 2026-12-26, not built:** tile sets that differ more (grass colors, kinds of trees); the raider camp's fort on many kinds of islands; a real prize for the last battle; pages in the
+background should not report a freeze.
+
 *Average young player alone (bot):* village 10 of 16, lawn 6 of 10, tag 7 of 8, brambles 6 of 10, dark wood 7 of 8, farm 6 of 10, old keep 6 of 12, kraken 12 of 16. Groups won all of theirs. To watch when real children play: the old keep alone.
 
 ## How we work (Dan, 2026-12-24: "it's gotten very fragmented", "I have no way of controlling it")
