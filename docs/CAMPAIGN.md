@@ -268,8 +268,8 @@ while brambles stand).
 
 - **Tag:** the fox runs about in some rounds. Two squads close to her at once catch her: 5 supplies each, and one squad turns into animals until the round ends. Nobody hurts her.
 - **The prize:** her den at home. The Animals button there (or on the den) turns a squad into an animal: tap a squad, tap a picture. **It changes on your island at once, and sails and fights like that** (`wild`; Dan, 2026-12-26).
-  In battle the picture above a card turns it back, or into its animal, **until you turn them back** (Dan). Once you have one animal, every squad can turn into something.
-  Each animal is a class of its own: cows charge, dogs or cats fight as a pack, bears block, owls fly over anything, bunnies dig a burrow from where they stand to where you send them
+  In battle the button above a card opens a row of pictures: every animal you have unlocked, or back to themselves, **until you turn them back** (Dan). Once you have one animal, every squad can turn into something.
+  Each animal is a class of its own: cows charge, dogs or cats fight as a pack, bears block, owls fly over anything, bunnies stab with knives (boing, boing) and dig a burrow from where they stand to where you send them
   that every squad can hop through (`core/animals.gd`). An animal has `pack` in `data/units.json`: how many of them a squad of five becomes.
 - **One animal for each win** (Dan). She keeps turning up (`again` in the quest) until you have them all. More can be added to `animals` in `data/campaign.json`.
 - On the way: lucky paw (squads 12% faster), fox lantern (boats take 25% longer). Keepsake: the fox's bell.

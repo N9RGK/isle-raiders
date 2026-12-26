@@ -66,7 +66,7 @@ func _ready() -> void:
 	hud.auto_foom.connect(func(id: int, on: bool) -> void:
 		sfx.play("tap", -8.0)
 		session.command({"c": "auto", "squad": id, "on": on}))
-	hud.shift.connect(func(id: int) -> void: session.command({"c": "shift", "squad": id}))
+	hud.shift.connect(func(id: int, into: String) -> void: session.command({"c": "shift", "squad": id, "into": into}))
 	hud.stomp.connect(func(id: int) -> void: session.command({"c": "stomp", "squad": id}))
 	hud.pause.connect(func() -> void: session.command({"c": "pause"}))
 	hud.card.connect(func(id: String) -> void: session.command({"c": "card", "card": id}))

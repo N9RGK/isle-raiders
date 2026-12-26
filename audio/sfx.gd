@@ -23,6 +23,7 @@ func _ready() -> void:
 	_make("great_roar", 2.2, func(t: float) -> float: return (sin(t * (300.0 - t * 70.0) + sin(t * 118.0) * 5.0) * 0.7 + sin(t * (151.0 - t * 30.0)) * 0.5 + _noise() * 0.5 * exp(-t * 1.4)) * minf(1.0, t * 7.0) * minf(1.0, (2.2 - t) * 1.6) * 0.85)
 	_make("thud", 0.5, func(t: float) -> float: return (sin(t * (360.0 - t * 300.0)) * 1.1 * exp(-t * 9.0) + _noise() * 0.5 * exp(-t * 16.0)) * 0.9)
 	_make("creak", 0.45, func(t: float) -> float: return (sin(t * 620.0 + sin(t * 74.0) * 6.0) * 0.3 * exp(-t * 5.0) + (_noise() * 0.5 * exp(-(t - 0.3) * 16.0) if t > 0.3 else 0.0)) * minf(1.0, t * 40.0) * 0.8)
+	_make("boing", 0.32, func(t: float) -> float: return sin(t * (1500.0 + t * 2600.0) + sin(t * 170.0) * 2.2) * exp(-t * 9.0) * 0.45 * minf(1.0, t * 80.0))
 	_make("tap", 0.07, func(t: float) -> float: return sin(t * 3300.0) * exp(-t * 70.0) * 0.4)
 	_make("horn", 1.3, func(t: float) -> float:
 		var f := 740.0 if t < 0.35 else 987.0
@@ -77,7 +78,10 @@ func play(sound_name: String, volume := 0.0, gap := 0.06) -> void:
 func on_events(list: Array) -> void:
 	for e: Dictionary in list:
 		match str(e.e):
-			"swing": play("clang", -15.0, 0.09)
+			"swing":
+				play("clang", -15.0, 0.09)
+				if e.get("boing", false):
+					play("boing", -13.0, 0.22)
 			"shot":
 				match str(e.k):
 					"fire": play("whoosh", -12.0, 0.1)

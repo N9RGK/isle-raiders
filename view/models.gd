@@ -2755,12 +2755,12 @@ static func _owl(k: MeshKit) -> void:
 	k.cone(0.085, 0.09, 0.028, Vector3(0.008, 0.212, 0), MeshKit.TINT, 12)  # a scarf in its owner's color
 	for side: float in [1.0, -1.0]:
 		k.part(9 if side > 0 else 10, 0.2)
-		_owl_wing(k, side, back, light)
+		_bird_wing(k, side, back, light)
 	k.part(0)
 
 
 ## Broad and round, darker toward the edge, with loose feathers at the tip.
-static func _owl_wing(k: MeshKit, side: float, back: Color, light: Color) -> void:
+static func _bird_wing(k: MeshKit, side: float, back: Color, light: Color) -> void:
 	var spots := 8
 	var edge := func(s: float, across: float) -> Vector3:  # s: from shoulder to tip. across: from the front edge to the back
 		var front := 0.07 + 0.025 * sin(PI * s) - 0.06 * s * s * s
@@ -2806,6 +2806,12 @@ static func _bunny(k: MeshKit) -> void:
 	_eyes(k, Vector3(0.102, 0.172, 0), 0.024, 0.009)
 	k.ball(0.028, Vector3(-0.09, 0.09, 0), Color.WHITE, Vector3.ONE, 6)
 	k.cone(0.045, 0.04, 0.02, Vector3(0.04, 0.12, 0), MeshKit.TINT, 8, Vector3(0, 0, -0.5))
+	k.part(3, 0.11).ball(0.02, Vector3(0.07, 0.11, 0.058), fur, Vector3(1.5, 0.9, 0.9), 6)  # a paw, and a knife as long as it is
+	k.cone(0.011, 0.011, 0.05, Vector3(0.1, 0.122, 0.062), Palette.WOOD_DARK, 6, Vector3(0, 0, -0.95))
+	k.box(Vector3(0.012, 0.012, 0.045), Vector3(0.121, 0.137, 0.062), Palette.GOLD, Vector3(0, 0, 0.6))
+	k.box(Vector3(0.1, 0.028, 0.009), Vector3(0.163, 0.167, 0.062), Palette.STEEL.lightened(0.3), Vector3(0, 0, 0.62))
+	k.cone(0.02, 0.0, 0.04, Vector3(0.219, 0.207, 0.062), Palette.STEEL.lightened(0.3), 4, Vector3(0, 0, -0.95))
+	k.part(0)
 
 
 ## Bright as a lantern, with your flag in her teeth.
@@ -3095,15 +3101,19 @@ static func _crop(k: MeshKit, level: int, n: int) -> void:
 
 static func _crow(k: MeshKit) -> void:
 	var coat := Color("5a5478")
-	k.part(0).ball(0.08, Vector3.ZERO, coat, Vector3(1.5, 0.9, 0.9), 8)
-	k.ball(0.055, Vector3(0.12, 0.06, 0), coat, Vector3.ONE, 7)
-	k.cone(0.024, 0.0, 0.1, Vector3(0.2, 0.05, 0), Palette.GOLD, 5, Vector3(0, 0, -PI / 2))
-	for z: float in [0.03, -0.03]:
-		k.ball(0.014, Vector3(0.155, 0.08, z), Palette.PAPER, Vector3.ONE, 5)
-	k.box(Vector3(0.12, 0.014, 0.09), Vector3(-0.15, 0.01, 0), coat.darkened(0.2))
-	for z: float in [1.0, -1.0]:
-		k.part(5 if z > 0 else 6, 0.02).box(Vector3(0.12, 0.014, 0.24), Vector3(0, 0.02, 0.18 * z), coat.lightened(0.1))
-		k.box(Vector3(0.08, 0.012, 0.1), Vector3(-0.02, 0.02, 0.33 * z), coat)
+	k.part(0).ball(0.07, Vector3(-0.01, 0, 0), coat, Vector3(1.9, 0.85, 0.9), 10)
+	k.ball(0.052, Vector3(0.13, 0.035, 0), coat, Vector3(1.1, 1, 1), 9)
+	k.cone(0.022, 0.0, 0.1, Vector3(0.22, 0.025, 0), Palette.GOLD, 5, Vector3(0, 0, -PI / 2 - 0.12))
+	for z: float in [0.034, -0.034]:
+		k.ball(0.014, Vector3(0.16, 0.055, z), Palette.PAPER, Vector3.ONE, 6)
+		k.ball(0.007, Vector3(0.171, 0.057, z * 1.12), Palette.INK, Vector3.ONE, 5)
+	for i in 5:  # a wedge of tail feathers
+		var a := (i - 2) * 0.2
+		k.box(Vector3(0.15 - absf(i - 2.0) * 0.018, 0.008, 0.03), Vector3(-0.17, 0.005 + 0.002 * (i % 2), sin(a) * 0.09), coat.darkened(0.2 if i % 2 else 0.35), Vector3(0, a, 0))
+	for side: float in [1.0, -1.0]:
+		k.part(14 if side > 0 else 15, 0.02).from(Vector3(0.02, -0.18, -0.03 * side))
+		_bird_wing(k, side, coat.lightened(0.06), coat.darkened(0.25))
+	k.part(0).from(Vector3.ZERO)
 
 
 static func _raccoon(k: MeshKit, boss: bool) -> void:

@@ -819,7 +819,7 @@ func perks() -> Dictionary:
 	for s: Dictionary in aboard + [{"kind": "guard"}, {"kind": "archer"}]:
 		if not s.kind in kinds and kinds.size() < 2 and not data.units[s.kind].get("special", false):
 			kinds.append(s.kind)
-	var out := {"squads": aboard, "picks": kinds, "supplies": 0, "soldiers": 0, "sky": int(home.quest.dragon) >= 1, "cloaks": int(home.quest.dragon) >= 2, "boots": int(home.quest.giant) >= 1, "paw": int(home.quest.fox) >= 1, "lantern": int(home.quest.fox) >= 2, "siege": knows_siege(), "ship": home.ship.merged({"size": ship_size()}) if has_ship() else {}, "fold": level_of("fold"), "knows": home.knows.duplicate()}
+	var out := {"squads": aboard, "picks": kinds, "supplies": 0, "soldiers": 0, "sky": int(home.quest.dragon) >= 1, "cloaks": int(home.quest.dragon) >= 2, "boots": int(home.quest.giant) >= 1, "paw": int(home.quest.fox) >= 1, "animals": animal_choices() if quest_done("fox") else [], "lantern": int(home.quest.fox) >= 2, "siege": knows_siege(), "ship": home.ship.merged({"size": ship_size()}) if has_ship() else {}, "fold": level_of("fold"), "knows": home.knows.duplicate()}
 	if not home.kraken.is_empty():
 		out.kraken = home.kraken.duplicate()
 	if level_of("mine") > 0:

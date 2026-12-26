@@ -36,13 +36,26 @@ static func shift(sim: CoreSim, s: CoreSquad, into: String) -> void:
 	sim.meta_version += 1
 
 
-static func order(sim: CoreSim, s: CoreSquad) -> String:
+## into: which animal, or their own kind to change back. "" swaps between the two last used.
+static func order(sim: CoreSim, s: CoreSquad, into := "") -> String:
 	if s.members.is_empty():
 		return "that squad has fallen"
 	if s.kind in ["dragon", "my_giant"]:
 		return "they're special already"
 	if s.netted > 0.0:
 		return "they're stuck"
+	if into == s.kind:
+		return "they are that already"
+	if into != "" and into != s.base:
+		if not into in choices(sim, s):
+			return "you haven't unlocked that one"
+		s.animal = into
+		s.treat = false
+		if s.base == "":
+			s.base = s.kind
+		drop_burrow(sim, s)
+		shift(sim, s, into)
+		return ""
 	if s.base != "":
 		var back := s.base
 		s.base = ""
@@ -55,6 +68,12 @@ static func order(sim: CoreSim, s: CoreSquad) -> String:
 	s.base = s.kind
 	shift(sim, s, s.animal)
 	return ""
+
+
+## Every animal its owner has unlocked.
+static func choices(sim: CoreSim, s: CoreSquad) -> Array:
+	var all: Array = sim.players[s.owner].perks.get("animals", []) if sim.players.has(s.owner) else []
+	return all if s.animal in all or s.animal == "" else all + [s.animal]
 
 
 ## The end of a round: whoever was an animal only because of the fox changes back.

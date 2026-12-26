@@ -393,6 +393,8 @@ func _fair_perks(perks: Dictionary) -> Dictionary:
 		out.kraken = {"name": str(perks.kraken.get("name", "")).left(14), "grown": clampi(_whole(perks.kraken.get("grown")), 0, 4)}
 	out.boots = perks.get("boots") == true
 	out.paw = perks.get("paw") == true
+	if perks.get("animals") is Array:
+		out.animals = unit_specs.keys().filter(func(k: String) -> bool: return unit_specs[k].has("pack") and k in perks.animals)
 	out.lantern = perks.get("lantern") == true
 	out.cloaks = perks.get("cloaks") == true
 	return out
@@ -669,7 +671,7 @@ func apply(player: int, cmd: Dictionary) -> String:
 				return "game over"
 			if s == null or s.owner != player:
 				return "not your squad"
-			return CoreAnimals.order(self, s)
+			return CoreAnimals.order(self, s, str(cmd.get("into", "")))
 		"rebuild":
 			return CoreOldKeep.order(self, player, _whole(cmd.get("tile")))
 		"stomp":
@@ -2086,7 +2088,7 @@ func _swing(u: CoreUnit) -> void:
 			for f: CoreUnit in _buckets[island.tile_at(u.target.x, u.target.y)]:
 				if not f.home and f != u.target and _distance(f, u.target) <= float(cards.swing.reach):
 					_hurt(f, damage * float(cards.swing.share), u.squad)
-		_events.append({"e": "swing", "id": u.id, "at": u.target.id})
+		_events.append({"e": "swing", "id": u.id, "at": u.target.id}.merged({"boing": true} if u.kind == "bunny" else {}))
 
 
 func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:

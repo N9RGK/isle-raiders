@@ -19,7 +19,7 @@ signal sail_home
 signal card(id: String)
 signal auto_foom(squad: int, on: bool)
 signal stomp(squad: int)
-signal shift(squad: int)
+signal shift(squad: int, into: String)
 signal color(index: int)
 signal pause
 signal kick(id: int)
@@ -55,6 +55,9 @@ var _party := PanelContainer.new()
 var _had := -1  # supplies shown last time
 var _room := UiKit.label("", 20)
 var _squads := HBoxContainer.new()
+var _squads_now: Array = []
+var _my_animals: Array = []  # what my squads can turn into
+var _shape_row: PanelContainer  # the pictures above a squad, while it chooses
 var _tools := {}
 var _supplies := UiKit.label("0", 30)
 var _hint := UiKit.label("", 21)
@@ -433,6 +436,9 @@ func show_meta(meta: Dictionary, selected: int) -> void:
 				tool.button.disabled = (int(p.supplies) < tool.cost or (kind == "foghorn" and int(p.get("horns", 1)) < 1)) and not tool.button.button_pressed
 				if kind == "foghorn":
 					tool.button.text = "Foghorn  %d" % tool.cost if int(p.get("horns", 1)) > 0 else "Next round"
+	for p: Dictionary in meta.players:
+		if int(p.id) == _my_id:
+			_my_animals = p.get("perks", {}).get("animals", [])
 	_show_squads(meta.squads, selected, color)
 	var leading: int = meta.squads.filter(func(s: Dictionary) -> bool: return int(s.owner) == _my_id).size()
 	_show_votes(meta)
@@ -606,6 +612,9 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 	hints.offset_top = -262.0 if buttons else -200.0
 	hints.offset_bottom = -200.0 if buttons else -138.0
 	var wanted := {}
+	_squads_now = squads
+	if _shape_row != null and is_instance_valid(_shape_row) and not squads.any(func(s: Dictionary) -> bool: return int(s.id) == int(_shape_row.get_meta("squad")) and int(s.count) > 0):
+		close_shapes()
 	for s: Dictionary in squads:
 		var owner_id := int(s.owner)
 		if owner_id != _my_id and owner_id != -1:
@@ -632,7 +641,7 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 			_squads.add_child(made)
 			_cards[id] = made
 			if str(s.get("animal", "")) != "" and not s.kind in ["dragon", "my_giant"]:
-				var paw := UiKit.button("", func() -> void: shift.emit(id), true)
+				var paw := UiKit.button("", func() -> void: _ask_shape(id), true)
 				paw.name = "Paw"
 				paw.position = Vector2(0, -68)
 				paw.size = Vector2(98, 62)
@@ -672,7 +681,8 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 		else:
 			card.text = "%s  %d%s" % [str(s.leader) if str(s.leader) != "" else str(GameData.all().units[s.kind].name), int(s.count), "\nLevel %d" % int(s.level) if int(s.level) > 1 else ""] if int(s.count) > 0 else "Fallen"
 		if card.has_node("Paw"):
-			card.get_node("Paw").icon = _portrait(str(s.base) if s.get("shifted", false) else str(s.animal), tint)  # a picture of what they turn into
+			var shapes := _shapes(s)
+			card.get_node("Paw").icon = _portrait("fairy_fox" if shapes.size() > 1 else str(shapes[0]), tint)  # a picture of what they turn into, or the fox when there is a choice
 			card.get_node("Paw").disabled = int(s.count) == 0
 		if s.kind == "my_giant":
 			card.text = "%s\n%s" % [s.leader if str(s.leader) != "" else "Giant", "Fallen" if int(s.count) == 0 else ("Level %d" % int(s.level) if int(s.level) > 1 else "Giant")]
@@ -688,6 +698,58 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 		if not wanted.has(id):
 			_cards[id].queue_free()
 			_cards.erase(id)
+
+
+## Everything a squad could be, other than what it is now.
+func _shapes(s: Dictionary) -> Array:
+	var own := str(s.base) if s.get("shifted", false) else str(s.kind)
+	var out: Array = [own] + _my_animals
+	if not str(s.animal) in out:
+		out.append(str(s.animal))
+	out.erase(str(s.kind))
+	return out
+
+
+## One tap on the button above a squad opens a row of pictures, the next picks one. With a single choice it happens at once.
+func _ask_shape(id: int) -> void:
+	var was := _shape_row != null and is_instance_valid(_shape_row) and int(_shape_row.get_meta("squad")) == id
+	close_shapes()
+	var s: Dictionary = {}
+	for one: Dictionary in _squads_now:
+		if int(one.id) == id:
+			s = one
+	if was or s.is_empty():
+		return
+	var shapes := _shapes(s)
+	if shapes.size() == 1:
+		shift.emit(id, str(shapes[0]))
+		return
+	_shape_row = PanelContainer.new()
+	_shape_row.set_meta("squad", id)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	for kind: String in shapes:
+		var b := UiKit.button("", func() -> void:
+			close_shapes()
+			shift.emit(id, kind))
+		b.icon = _portrait(kind, int(_cards[id].get_meta("tint")))
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_constant_override("icon_max_width", 80)
+		b.custom_minimum_size = Vector2(96, 96)
+		b.tooltip_text = str(GameData.all().units[kind].name)
+		row.add_child(b)
+	_shape_row.add_child(row)
+	_root.add_child(_shape_row)
+	var at: Vector2 = _cards[id].global_position
+	var room := _root.get_viewport_rect().size.x - _shape_row.get_combined_minimum_size().x - 10.0
+	_shape_row.position = Vector2(clampf(at.x, 10.0, maxf(10.0, room)), at.y - 72.0 - _shape_row.get_combined_minimum_size().y)
+
+
+func close_shapes() -> void:
+	if _shape_row != null and is_instance_valid(_shape_row):
+		_shape_row.queue_free()
+	_shape_row = null
 
 
 func _portrait(kind: String, tint: int) -> Texture2D:

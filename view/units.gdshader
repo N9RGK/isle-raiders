@@ -1,7 +1,8 @@
 shader_type spatial;
 // Little people, rats and sheep. One draw call per kind and color; limbs swing here, not in script.
 // UV2.x is the part: 0 body, 1 and 2 legs, 3 weapon arm, 4 off arm or tail, 5 and 6 wings, 7 a catapult's arm, 8 a ram's log,
-// 9 and 10 an owl's wings, 11 its body, 12 its head. UV2.y is the pivot height.
+// 9 and 10 an owl's wings, 11 its body, 12 its head,
+// 14 and 15 a crow's wings. UV2.y is the pivot height.
 // INSTANCE_CUSTOM: x walk phase, y walk amount, z action (0 to 1), w hurt flash.
 render_mode specular_disabled;
 uniform vec3 tint : source_color = vec3(1.0);
@@ -41,7 +42,19 @@ void vertex() {
 		VERTEX.z = w.x * cos(beat) - w.y * sin(beat) * side;
 		VERTEX.y = w.x * sin(beat) * side + w.y * cos(beat) + UV2.y;
 	}
-	if (part >= 9) {  // an owl: sits upright with folded wings, and leans forward to fly
+	if (part >= 14) {  // a crow: strong beats that bend the wing, and a short glide now and then
+		float side = part == 14 ? 1.0 : -1.0;
+		float me = float(INSTANCE_ID) * 1.9;
+		float out_to = VERTEX.z * side;
+		float glide = smoothstep(0.55, 0.9, sin(TIME * 1.3 + me));
+		float turn = mix(sin(TIME * 10.0 + me - out_to * 5.0) * 0.75 + 0.1, 0.22, glide);
+		float over = VERTEX.y - UV2.y;
+		VERTEX.z = side * (out_to * cos(turn) - over * sin(turn));
+		VERTEX.y = UV2.y + out_to * sin(turn) + over * cos(turn);
+		vec2 n = vec2(NORMAL.z * side, NORMAL.y);
+		NORMAL.z = side * (n.x * cos(turn) - n.y * sin(turn));
+		NORMAL.y = n.x * sin(turn) + n.y * cos(turn);
+	} else if (part >= 9) {  // an owl: sits upright with folded wings, and leans forward to fly
 		float fly = smoothstep(0.0, 1.0, walk);
 		float beat_at = TIME * 8.5 + float(INSTANCE_ID) * 1.9;
 		float lean = -1.1 * fly;

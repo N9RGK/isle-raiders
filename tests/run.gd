@@ -1622,6 +1622,19 @@ func _test_animals() -> void:
 	var sim := _flat_battle({"squads": [{"sid": 1, "name": "Tilda", "kind": "guard", "animal": "raider"}, {"sid": 2, "name": "Bo", "kind": "guard"}]})
 	ok(sim.squads_of(0)[0].animal == "" and sim.apply(0, {"c": "shift", "squad": sim.squads_of(0)[1].id}) != "", "no cheating, and no animal without picking one")
 	sim.dispose()
+	# Bunnies go for whoever comes near: boing, boing, stab
+	sim = _flat_battle({"squads": [{"sid": 1, "name": "Tilda", "kind": "guard", "animal": "bunny", "wild": true}]})
+	sim._start_wave()
+	sim._pending_boats.clear()
+	var hoppers := sim.squads_of(0)[0]
+	var spot := [sim.island.center_x(hoppers.tile), sim.island.center_y(hoppers.tile)]
+	var foe := sim._add_unit("raider", spot[0] + 1.4, spot[1])
+	var stabs := 0
+	for i in 120:
+		sim.step()
+		stabs += sim.take_events().filter(func(e: Dictionary) -> bool: return e.e == "swing" and hoppers.members.any(func(m: CoreUnit) -> bool: return m.id == e.id)).size()
+	ok(stabs > 3 and foe.dead and hoppers.members.size() >= 5, "bunnies attack: %d stabs, %d left" % [stabs, hoppers.members.size()])
+	sim.dispose()
 	# Burrows
 	sim = _flat_battle({"squads": [{"sid": 1, "name": "Tilda", "kind": "guard", "animal": "bunny"}, {"sid": 2, "name": "Bo", "kind": "guard"}]})
 	var bunnies := sim.squads_of(0)[0]
@@ -1685,6 +1698,13 @@ func _test_fox_quest() -> void:
 	field.dispose()
 	ok(c.set_animal(sid, "") == "" and not c.is_wild(c.squad(sid)) and c.perks().squads.any(func(s: Dictionary) -> bool: return s.animal == "owl" and not s.wild), "soldiers again at home, and the trick stays")
 	c.set_animal(sid, "owl")
+	# In battle a squad may become any animal you have, not just the one it came with (Dan, 2026-12-26)
+	field = _flat_battle(c.perks())
+	birds = field.squads_of(0).filter(func(s: CoreSquad) -> bool: return s.sid == sid)[0]
+	for kind: String in ["bear", "bunny", "cat", "cow", str(c.squad(sid).kind), "dog", "owl"]:
+		ok(field.apply(0, {"c": "shift", "squad": birds.id, "into": kind}) == "" and birds.kind == kind and birds.members.size() == field.squad_size(birds), "into %s" % kind)
+	ok(field.apply(0, {"c": "shift", "squad": birds.id, "into": "raider"}) != "" and birds.kind == "owl" and birds.base == str(c.squad(sid).kind), "nothing else, and they know who they are")
+	field.dispose()
 	_home_build(c, "fox_den")
 	var again := CoreCampaign.new(GameData.all())
 	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.home.animals.size() == 5 and again.has_den() and again.squad(sid).animal == "owl" and again.is_wild(again.squad(sid)), "all of it is saved")

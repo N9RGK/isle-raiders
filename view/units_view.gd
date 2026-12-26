@@ -50,6 +50,7 @@ var _sizes: Array = GameData.all().units.values().map(func(s: Dictionary) -> flo
 var _afloat: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("afloat", false))
 var _swims: Array = GameData.all().units.values().map(func(s: Dictionary) -> bool: return s.get("swims", false))
 var _toad: int = GameData.all().units.keys().find("toad_baron")
+var _bunny: int = GameData.all().units.keys().find("bunny")
 var _owl: int = GameData.all().units.keys().find("owl")
 var _my_giant: int = GameData.all().units.keys().find("my_giant")
 var _mother: int = GameData.all().units.keys().find("mother")
@@ -213,7 +214,15 @@ func _process(delta: float) -> void:
 		look.sunk = lerpf(look.sunk, 1.0 if look.under else 0.0, minf(1.0, delta * 9.0))
 		look.jump = lerpf(look.jump, 2.2 if look.down and look.kind == _toad else 0.0, minf(1.0, delta * 7.0))
 		look.lean = lerpf(look.lean, 1.0 if look.dazed else 0.0, minf(1.0, delta * 9.0))
-		_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), look.lean * 1.1), -0.46 * look.sunk + 0.05 * look.lean + look.jump)
+		if look.kind == _bunny and not look.dazed:  # boing, boing, stab: it hops along, and leaps at whoever it stabs
+			var leap := sin(look.act * PI)
+			var hop := absf(sin(look.phase * 0.5)) * look.walk
+			var stood := look.at
+			look.at += Vector3(cos(look.facing), 0, sin(look.facing)) * 0.16 * leap
+			_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), 0.35 * cos(look.phase * 0.5) * signf(sin(look.phase * 0.5)) * look.walk - 0.3 * leap), 0.26 * hop + 0.3 * leap)
+			look.at = stood
+		else:
+			_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), look.lean * 1.1), -0.46 * look.sunk + 0.05 * look.lean + look.jump)
 		if look.carries:
 			_wear("woolly" if _rustles[look.kind] else "egg:0", Transform3D(Basis(Vector3.UP, -look.facing), look.at + Vector3(0, 0.42 * _sizes[look.kind], 0)))
 		if look.netted:
