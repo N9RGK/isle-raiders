@@ -84,7 +84,7 @@ spread out, a visible addition on the same model in between, no new art past the
 visible gear at squad levels 3, 6 and 9. Check it with `tests/balance.gd`. Same text in Dan's build plan.
 
 **Planned, waiting for Dan's go: the Grail quest** (Dan, 2026-12-26). For King Arthur: the Grail is in a castle, you lay siege to it, and the prize is battering rams of your own. Suggested as three islands: the king's
-camp (guard the ram being built), the castle gate (walk the ram to it), the Grail (take the towers and the keep, then hold the castle). Full text in the Grail quest tab of Dan's doc. Our rams need a use when defending: a charge.
+camp (guard the ram being built), the castle gate (walk the ram to it), the Grail (take the towers and the keep, then hold the castle). Full text in the Grail quest tab of Dan's doc. Our rams need a use when defending: a charge. Decided: you win the Grail, hand it to Arthur, and he keeps it.
 
 **Asked for by Dan, 2026-12-26, not built:** tile sets that differ more (grass colors, kinds of trees); the raider camp's fort on many kinds of islands; a real prize for the last battle; pages in the
 background should not report a freeze.
