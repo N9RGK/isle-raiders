@@ -43,6 +43,7 @@ var _kicking := -1
 var _party_open := false
 var _party_button: Button
 var _blow: Button
+var _animals: Button  # once the fox has given you one
 var _party: Party
 var _invite: Button
 var _found := VBoxContainer.new()  # islands nearby that are not linked with ours
@@ -99,6 +100,13 @@ func _ready() -> void:
 	fight.tooltip_text = "Raiders attack your own island, whenever you like."
 	mine.add_child(fight)
 	left.add_child(mine)
+	_animals = UiKit.button("Animals", func() -> void: ask_animals(_campaign), true)
+	_animals.expand_icon = true
+	_animals.add_theme_constant_override("icon_max_width", 56)
+	_animals.custom_minimum_size = Vector2(170, 66)
+	_animals.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_animals.visible = false
+	left.add_child(_animals)
 	left.add_child(_colors)
 	var allies := PanelContainer.new()
 	allies.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -236,6 +244,9 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 			gap.custom_minimum_size.x = 20
 			_purse.add_child(gap)
 	var color := maxi(0, Menu.saved_color())
+	_animals.visible = not c.animal_choices().is_empty()
+	if _animals.visible:
+		_animals.icon = _portrait(str(home.animals[-1]), color)
 	_empty(_me)
 	_me.add_child(UiKit.portrait_button(_portrait("guard", color), Palette.player(color), func() -> void:
 		if _colors.get_child_count() > 0:
@@ -303,7 +314,7 @@ func show_campaign(c: CoreCampaign, tool: String) -> void:
 
 ## A squad may be somebody else on this trip: a dragon, or a catapult crew.
 static func _looks_like(c: CoreCampaign, s: Dictionary) -> String:
-	return "dragon" if c.rider() == int(s.sid) else ("catapult" if c.is_crew(s) else str(s.kind))
+	return "dragon" if c.rider() == int(s.sid) else (str(s.animal) if c.is_wild(s) else ("catapult" if c.is_crew(s) else str(s.kind)))
 
 
 func _squad_card(c: CoreCampaign, one: Dictionary, color: int) -> Button:
@@ -449,7 +460,7 @@ func show_panel(c: CoreCampaign, tile: int) -> void:
 		if int(c.home.picks) > 0:
 			stack.add_child(UiKit.button("Unlock an animal!", func() -> void: ask_unlock(c), true))
 		if not c.home.animals.is_empty():
-			stack.add_child(UiKit.button("Pick your squads' animals", func() -> void: ask_animals(c), true))
+			stack.add_child(UiKit.button("Turn into animals", func() -> void: ask_animals(c), true))
 	if kind == "siege_workshop":
 		stack.add_child(UiKit.button("Pick catapult crews", func() -> void: ask_crews(c), true))
 	var row := HBoxContainer.new()
@@ -770,25 +781,39 @@ func ask_unlock(c: CoreCampaign) -> void:
 		row.add_child(UiKit.picture_card(_portrait(kind, maxi(0, Menu.saved_color())), "Dogs or cats" if kind == "dog" else str(spec.name), str(spec.blurb), func() -> void:
 			close_card()
 			animal_unlocked.emit(kind), 196))
-		if row.get_child_count() == 4:
-			row = _row(stack)
 
 
-## What each squad turns into. Tap a squad to go to the next animal.
+
+## First tap a squad, then tap what it should be. It changes right there on your island, and sails and fights like that too.
 func ask_animals(c: CoreCampaign) -> void:
-	var stack := _open_card("Your squads' animals", "Tap a squad to change its animal. In battle, tap the button above its card to turn into it, and again to change back.")
+	var stack := _open_card("Turn into animals!", "Tap a squad.")
 	var row := _row(stack)
-	var all: Array = c.animal_choices() + [""]
-	for s: Dictionary in c.home.squads:
-		if s.kind == "my_giant":
+	for s: Dictionary in c.boat_squads() + c.home.squads.filter(func(s: Dictionary) -> bool: return not s.aboard):
+		if s.kind == "my_giant" or c.rider() == int(s.sid):
 			continue
+		if row.get_child_count() == 5:
+			row = _row(stack)
+		var kind := _looks_like(c, s)
+		row.add_child(UiKit.picture_card(_portrait(kind, maxi(0, Menu.saved_color())), str(s.name), "On the boat" if s.aboard else "Staying home", func() -> void: _ask_animal(c, int(s.sid)), 196))
+	_choice(stack, "Done", close_card, true)
+
+
+func _ask_animal(c: CoreCampaign, sid: int) -> void:
+	var s := c.squad(sid)
+	var stack := _open_card("What should %s's squad be?" % s.name, "")
+	var row := _row(stack)
+	var plain := "catapult" if c.is_crew(s) else str(s.kind)
+	var now := str(s.animal) if c.is_wild(s) else ""
+	for kind: String in [""] + c.animal_choices():
 		if row.get_child_count() == 4:
 			row = _row(stack)
-		var now := str(s.get("animal", ""))
-		row.add_child(UiKit.picture_card(_portrait(now if now != "" else str(s.kind), maxi(0, Menu.saved_color())), str(s.name), "%s: %s" % [c.data.units[s.kind].name, str(c.data.units[now].name).to_lower() if now != "" else "no animal"], func() -> void:
-			animal_picked.emit(int(s.sid), all[(all.find(now) + 1) % all.size()])
-			ask_animals(c), 196))
-	_choice(stack, "Done", close_card, true)
+		var shown := kind if kind != "" else plain
+		var b := UiKit.picture_card(_portrait(shown, maxi(0, Menu.saved_color())), str(c.data.units[shown].name), "", func() -> void:
+			close_card()
+			animal_picked.emit(sid, kind), 210)
+		if kind == now:
+			UiKit.gold_edge(b)
+		row.add_child(b)
 
 
 ## A giant has come to live here. What is he called?

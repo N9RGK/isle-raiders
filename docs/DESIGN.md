@@ -73,7 +73,7 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 - **Calling raiders** (0.14) pays 20 gold, 15 for helpers, no Star Heart. Nothing is lost: no resting squads. What is built stays, as in any defense of a home island.
 - **Made islands** can have towers. Trips and quick games skip one whose towers cost more than `fair_cost` (`data/maps.json`); friends can always play it together.
 - **New islands learn to build step by step, old ones keep everything** (Dan, 0.20). What one friend knows, the team can build. Never take a building away from an island that has it.
-- **An army never drops dead all at once** (Dan, 0.15.2). `crowd_blow` in `data/rules.json`: a blow that catches many (club, barrel, boulder, fire) takes at most half of a soldier's health, and at most three fall to such blows in half a second. Tougher bosses may hit more often, never wipe out several squads in one swing.
+- **An army never drops dead all at once** (Dan, 0.15.2, 0.21.2). `falls` in `data/rules.json`: at most three of ours fall in any second, whatever hits them; the others are left just standing. `crowd_blow`: one blow that catches many takes at most half of a soldier's health.
 - **No button may hold others up for as long as someone keeps tapping** (Dan, 0.15.1, "big trolling issue"). Anything that makes friends wait has a limit per player, and the others have a way on.
 - **Your own ship** (0.15): one squad more, a tower, and choosing where to start. Nobody can lose it (whole again at home).
 - **Siege** (0.13, 2026-12-24): one island instead of a chain, since the plan asked for one. Catapults are a squad you turn into a crew at home, like the dragon, not something bought in

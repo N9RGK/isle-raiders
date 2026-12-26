@@ -82,7 +82,7 @@ var _coming := 0  # how many are on their way here together. Until the first wav
 var _luck_used := 0
 var _events: Array[Dictionary] = []
 var _next_id := 1
-var _fell: Array = []  # when our last few fell to a blow that hit a crowd, see _hurt_crowd
+var _fell: Array = []  # when our last few fell to a blow that hit a crowd, see _may_fall
 var _pending_boats: Array[Dictionary] = []
 var _hits: Array[Dictionary] = []
 var _buckets: Array = []
@@ -381,6 +381,7 @@ func _fair_perks(perks: Dictionary) -> Dictionary:
 					out.squads[-1].crew = true
 				if s.get("animal") is String and unit_specs.get(s.animal, {}).has("pack"):
 					out.squads[-1].animal = s.animal
+					out.squads[-1].wild = s.get("wild") == true  # comes along as an animal
 	out.siege = perks.get("siege") == true
 	out.fold = clampi(_whole(perks.get("fold")), 0, rules.fold_seconds.size())
 	if perks.get("knows") is Array:
@@ -1217,9 +1218,16 @@ func _add_squad(owner: int, kind: String, near := -1, who := {}) -> void:
 	s.level = int(who.get("level", 1))
 	s.deeds = int(who.get("deeds", 0))
 	s.animal = str(who.get("animal", ""))
+	if who.is_empty() and players.has(owner):  # someone who joins in the middle of a battle knows the trick too
+		for one: Dictionary in players[owner].perks.get("squads", []):
+			if s.animal == "" and one.get("animal", "") != "":
+				s.animal = one.animal
 	s.id = _new_id()
 	s.owner = owner
 	s.kind = "dragon" if who.has("dragon") else ("catapult" if who.get("crew") == true else kind)
+	if s.animal != "" and who.get("wild") == true and not s.kind in ["dragon", "my_giant"]:
+		s.base = s.kind
+		s.kind = s.animal
 	var house: int = near if near >= 0 else (buildings.keys()[0] if not buildings.is_empty() else island.landings[0][0])
 	s.tile = -1 if s.kind == "dragon" else _free_tile_near(house)
 	squads.append(s)
@@ -2103,28 +2111,31 @@ func _hurt(u: CoreUnit, damage: float, by: CoreSquad = null) -> void:
 	if u.hp <= 0.0 and u == _mother:
 		_calm_mother()
 		return
+	if u.hp <= 0.0 and u.squad != null and u.kind != "dragon" and not _may_fall():
+		u.hp = u.max_hp * float(rules.falls.left)
+		return
 	if u.hp <= 0.0:
 		u.dead = true
 		if by != null and not u.home:
 			_did_well(by, int(u.spec.get("deeds", 1)))
 
 
-## Clubs, barrels, boulders and fire that catch many at once. No single blow takes a healthy soldier down, and only a few may fall to such
-## blows within a moment; the others are left just standing. So a crowd never drops dead all together: there is time to see it and walk away.
+## Our soldiers fall one after another, whatever hits them and however hard: a few in any second, the others are left just standing. So an army
+## never drops dead all together (Dan, 2026-12-24 and again 2026-12-26): there is always time to see it and walk away.
+func _may_fall() -> bool:
+	_fell = _fell.filter(func(t: int) -> bool: return tick - t < roundi(float(rules.falls.seconds) / dt))
+	if _fell.size() >= int(rules.falls.most):
+		return false
+	_fell.append(tick)
+	return true
+
+
+## Clubs, barrels, boulders and fire that catch many at once: no single blow takes a healthy soldier down.
 func _hurt_crowd(u: CoreUnit, damage: float) -> void:
 	if u.squad == null or u.dead or u.spec.get("flying", false):
 		_hurt(u, damage)
 		return
-	var most: Dictionary = rules.crowd_blow
-	_hurt(u, minf(damage, u.max_hp * float(most.share)))
-	if not u.dead:
-		return
-	_fell = _fell.filter(func(t: int) -> bool: return tick - t < roundi(float(most.seconds) / dt))
-	if _fell.size() >= int(most.fall):
-		u.dead = false
-		u.hp = 1.0
-	else:
-		_fell.append(tick)
+	_hurt(u, minf(damage, u.max_hp * float(rules.crowd_blow)))
 
 
 ## Some bosses call for more of a kind while they live: {kind, every (seconds), count, most (of that kind on the island)}.
@@ -3304,7 +3315,7 @@ func meta() -> Dictionary:
 			return out),
 		"squads": squads.map(func(s: CoreSquad) -> Dictionary: return {
 			"id": s.id, "owner": s.owner, "kind": s.kind, "tile": s.tile, "count": s.members.size(), "each": reinforce_cost(s), "wait": ceili(maxf(0.0, s.wait)),
-			"max": squad_size(s), "level": s.level, "villagers": s.villagers, "leader": s.leader, "netted": s.netted > 0.0, "dragon": str(s.who.get("dragon", {}).get("name", "")), "auto": s.auto, "size": float(rules.dragon_grows[s.grown].size) if s.kind == "dragon" else 1.0, "animal": s.animal, "shifted": s.base != "", "hp": snappedf(s.members[0].hp / s.members[0].max_hp, 0.1) if s.kind == "my_giant" and not s.members.is_empty() else 1.0, "sid": s.sid, "deeds": s.deeds, "beaten": s.beaten}),
+			"max": squad_size(s), "level": s.level, "villagers": s.villagers, "leader": s.leader, "netted": s.netted > 0.0, "dragon": str(s.who.get("dragon", {}).get("name", "")), "auto": s.auto, "size": float(rules.dragon_grows[s.grown].size) if s.kind == "dragon" else 1.0, "animal": s.animal, "shifted": s.base != "", "base": s.base, "hp": snappedf(s.members[0].hp / s.members[0].max_hp, 0.1) if s.kind == "my_giant" and not s.members.is_empty() else 1.0, "sid": s.sid, "deeds": s.deeds, "beaten": s.beaten}),
 		"buildings": buildings.values().map(func(b: CoreBuilding) -> Dictionary: return {
 			"id": b.id, "kind": b.kind, "tile": b.tile, "hp": snappedf(maxf(0.0, b.hp / b.max_hp), 0.01), "repair": repair_cost(b), "owner": b.owner, "sell": sell_value(b), "fire": b.fire > 0.0, "hushed": b.hushed,
 			"bonus": b.bonus.duplicate()}),

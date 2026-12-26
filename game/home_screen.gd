@@ -119,7 +119,11 @@ func _ready() -> void:
 		hud.ask_animals(campaign))
 	hud.animal_picked.connect(func(sid: int, kind: String) -> void:
 		campaign.set_animal(sid, kind)
-		_done("tap"))
+		_done("win")
+		for s in _sim.squads:  # poof! right where they stand
+			if s.sid == sid and not s.members.is_empty():
+				world.show_events([{"e": "shift", "x": s.members[0].x, "y": s.members[0].y, "kind": s.kind}])
+				hud.banner("%s!" % GameData.all().units[s.kind].name))
 	hud.kraken_named.connect(func(called: String) -> void:
 		campaign.name_kraken(called)
 		_done("horn")

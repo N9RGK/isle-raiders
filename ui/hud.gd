@@ -634,11 +634,12 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 			if str(s.get("animal", "")) != "" and not s.kind in ["dragon", "my_giant"]:
 				var paw := UiKit.button("", func() -> void: shift.emit(id), true)
 				paw.name = "Paw"
-				paw.add_theme_font_size_override("font_size", 16)
-				paw.position = Vector2(0, -60)
-				paw.size = Vector2(98, 54)
-				paw.custom_minimum_size = Vector2(98, 54)
-				paw.add_theme_constant_override("line_spacing", -6)
+				paw.position = Vector2(0, -68)
+				paw.size = Vector2(98, 62)
+				paw.custom_minimum_size = Vector2(98, 62)
+				paw.expand_icon = true
+				paw.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				paw.add_theme_constant_override("icon_max_width", 58)
 				paw.tooltip_text = "Turn into animals, and back again."
 				made.add_child(paw)
 			if s.kind == "my_giant":
@@ -671,7 +672,7 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 		else:
 			card.text = "%s  %d%s" % [str(s.leader) if str(s.leader) != "" else str(GameData.all().units[s.kind].name), int(s.count), "\nLevel %d" % int(s.level) if int(s.level) > 1 else ""] if int(s.count) > 0 else "Fallen"
 		if card.has_node("Paw"):
-			card.get_node("Paw").text = "Change\nback" if s.get("shifted", false) else "Become\n%s" % str(GameData.all().units[s.animal].name).to_lower()
+			card.get_node("Paw").icon = _portrait(str(s.base) if s.get("shifted", false) else str(s.animal), tint)  # a picture of what they turn into
 			card.get_node("Paw").disabled = int(s.count) == 0
 		if s.kind == "my_giant":
 			card.text = "%s\n%s" % [s.leader if str(s.leader) != "" else "Giant", "Fallen" if int(s.count) == 0 else ("Level %d" % int(s.level) if int(s.level) > 1 else "Giant")]

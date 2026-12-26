@@ -175,8 +175,10 @@ func _wire() -> void:
 			_end({"no-room": "No game has that code.", "full": "That game is full."}.get(code, "The server said: " + code)))
 
 
-func _exit_tree() -> void:
-	if sim != null:
+## Only at the very end. Leaving the tree is not the end: a battle moves house when its host sails home and the friends fight on, and clearing
+## it then wiped out everybody's army (found 2026-12-26, after the family had reported it for days).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and sim != null:
 		sim.dispose()
 
 

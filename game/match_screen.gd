@@ -27,6 +27,7 @@ var _told_sunk := false
 var _touch := false  # a finger, not a mouse: the outline can't follow it, so the first tap shows and the second lands
 var _landing_her := false  # my squads are ashore and I am choosing another beach for the ship
 var _berth := -1  # the beach where the outline of my ship lies
+var _counts: Array = []  # how many soldiers we had, just now: [when, how many]
 var _quiet := 0.0  # seconds since the host last sent anything
 
 
@@ -103,8 +104,23 @@ func _on_island(d: Dictionary, my_id: int) -> void:
 	hud.show_garden(not island.lawn.is_empty(), not island.pools.is_empty())
 
 
+## If a crowd of ours is ever gone within two seconds, say so in the browser's log, so the next problem report tells what was going on.
+func _count_ours(meta: Dictionary) -> void:
+	var now := Time.get_ticks_msec()
+	var all := 0
+	for s: Dictionary in meta.squads:
+		all += int(s.count)
+	_counts = _counts.filter(func(c: Array) -> bool: return now - int(c[0]) < 2000)
+	if not _counts.is_empty() and int(_counts[0][1]) - all >= 8:
+		print("OURS FELL FAST: %d to %d, %s, wave %d, %s, %d players, squads %s" % [int(_counts[0][1]), all, meta.phase, int(meta.wave), str(meta.trip.get("title", "")), meta.players.size(),
+			", ".join(meta.squads.map(func(s: Dictionary) -> String: return "%d:%s %d" % [int(s.owner), s.kind, int(s.count)]))])
+		_counts.clear()
+	_counts.append([now, all])
+
+
 func _on_meta(meta: Dictionary) -> void:
 	_meta = meta
+	_count_ours(meta)
 	world.show_meta(meta)
 	hud.show_meta(meta, _selected)
 	if hud.panel.visible:

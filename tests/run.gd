@@ -1672,9 +1672,22 @@ func _test_fox_quest() -> void:
 	ok(int(c.home.picks) == 0, "and there is nothing more to pick")
 	var sid := int(c.boat_squads()[0].sid)
 	ok(c.set_animal(sid, "owl") == "" and c.perks().squads.any(func(s: Dictionary) -> bool: return s.get("animal", "") == "owl"), "picked at home, brought to battle")
+	# What you see at home is what you bring (Dan, 2026-12-26)
+	var home := c.home_sim()
+	home.add_player(0, "Dan", -1, c.perks())
+	c.muster(home)
+	ok(home.squads.any(func(s: CoreSquad) -> bool: return s.sid == sid and s.kind == "owl" and s.members.size() == home.squad_size(s)), "owls on the island at home")
+	home.dispose()
+	var field := _flat_battle(c.perks())
+	var birds: CoreSquad = field.squads_of(0).filter(func(s: CoreSquad) -> bool: return s.sid == sid)[0]
+	ok(birds.kind == "owl" and field.squads_of(0).all(func(s: CoreSquad) -> bool: return s.animal != ""), "owls on the boat, and every squad can turn into something")
+	ok(field.apply(0, {"c": "shift", "squad": birds.id}) == "" and birds.kind == str(c.squad(sid).kind) and field.apply(0, {"c": "shift", "squad": birds.id}) == "" and birds.kind == "owl", "and back, and back again")
+	field.dispose()
+	ok(c.set_animal(sid, "") == "" and not c.is_wild(c.squad(sid)) and c.perks().squads.any(func(s: Dictionary) -> bool: return s.animal == "owl" and not s.wild), "soldiers again at home, and the trick stays")
+	c.set_animal(sid, "owl")
 	_home_build(c, "fox_den")
 	var again := CoreCampaign.new(GameData.all())
-	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.home.animals.size() == 5 and again.has_den() and again.squad(sid).animal == "owl", "all of it is saved")
+	ok(again.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))) and again.home.animals.size() == 5 and again.has_den() and again.squad(sid).animal == "owl" and again.is_wild(again.squad(sid)), "all of it is saved")
 	# Tag
 	var setup := c.trip_setup("fox:1")
 	var sim := CoreSim.new(GameData.all(), int(setup.seed), setup)
@@ -2329,7 +2342,20 @@ func _test_horn_clock() -> void:
 
 ## However many stand together, they never drop dead in one go (Dan, 0.15.1: "all the troops of two or three players").
 func _test_crowd_blows() -> void:
-	var most: Dictionary = GameData.all().rules.crowd_blow
+	var most: Dictionary = GameData.all().rules.falls
+	# However hard they are hit, and by whatever: never more than a few in any second
+	var crowd := CoreSim.new(GameData.all(), 3)
+	for n in 4:
+		crowd.add_player(n, "P%d" % n)
+	crowd.phase = CoreSim.FIGHT
+	var army: Array = crowd.units.filter(func(u: CoreUnit) -> bool: return u.squad != null)
+	for t in 60:
+		crowd.tick += 1
+		for u: CoreUnit in army:
+			crowd._hurt(u, 9999.0)
+	var down: int = army.filter(func(u: CoreUnit) -> bool: return u.dead).size()
+	ok(down == int(most.most) * 3, "three seconds of the worst there is: %d of %d fell" % [down, army.size()])
+	crowd.dispose()
 	for blow: String in ["hunter_king", "sapper"]:
 		var sim := CoreSim.new(GameData.all(), 3)
 		for n in 3:
@@ -2360,7 +2386,7 @@ func _test_crowd_blows() -> void:
 				sim._swing(f)
 		sim._sweep_dead()
 		var left: int = ours.filter(func(u: CoreUnit) -> bool: return not u.dead).size()
-		ok(left >= ours.size() - int(most.fall) - 1 and left < ours.size(), "%s: four blows at once, %d of %d still stand" % [blow, left, ours.size()])
+		ok(left >= ours.size() - int(most.most) - 1 and left < ours.size(), "%s: four blows at once, %d of %d still stand" % [blow, left, ours.size()])
 		sim.dispose()
 
 

@@ -282,13 +282,18 @@ func _expedition() -> void:
 	await _until("Ben sails home and is still an ally", func() -> bool: return ben._screen is HomeScreen and ben._party != null and ann._screen.session.sim.players.size() == 1 and ann._party.members.size() == 2)
 	ben._party.jump_in()
 	await _until("back again", func() -> bool: return ben._screen is MatchScreen and not ben._screen._meta.is_empty() and ann._screen.session.sim.players.size() == 2)
+	var army := func(sim: CoreSim) -> int: return sim.units.filter(func(u: CoreUnit) -> bool: return u.squad != null).size()
+	var strong: int = army.call(ann._screen.session.sim)
 	ann._screen.hud.leave.emit()
 	await _until("the host goes home, and the battle goes on for Ben", func() -> bool: return ann._screen is HomeScreen and ann._battle != null and ann._battle.sim.players.size() == 1 and ann._battle.sim.players.has(ben._party.my_id))
+	ok_or_quit(strong > 0 and army.call(ann._battle.sim) == strong, "and not one soldier is lost over it (%d)" % strong)
 	var ticks: int = ann._battle.sim.tick
 	ben._screen.session.command({"c": "next_wave"})
 	await _until("he can still give orders", func() -> bool: return ann._battle.sim.phase == CoreSim.FIGHT and ann._battle.sim.tick > ticks + 20)
+	strong = army.call(ann._battle.sim)
 	ann._party.jump_in()
 	await _until("the host comes back too", func() -> bool: return ann._screen is MatchScreen and ann._battle == null and ann._screen.session.sim.players.size() == 2 and not ann._screen._meta.is_empty())
+	ok_or_quit(strong > 0 and army.call(ann._screen.session.sim) >= strong - 6, "with everyone still standing (%d)" % strong)
 	ann._screen.hud.leave.emit()
 	await _until("and leaves again", func() -> bool: return ann._screen is HomeScreen and ann._battle != null)
 	var bens_gold := int(ben._campaign.home.gold)  # it may have turned into a quest, which is not one of the ten trips

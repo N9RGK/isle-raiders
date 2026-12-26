@@ -38,6 +38,8 @@ const PATIENCE := 0.5  # how long we wait to hear what became of someone
 var terrain: Terrain
 var looks := {}
 var dying: Array[Look] = []
+var _next_fall := 0.0  # when the next one may fall over, on this clock
+var _clock := 0.0
 var unseen := {}  # gone from the latest news, but not (yet) said to be dead
 var squad_colors: Array[int] = []  # palette index by squad number
 var squad_sizes: Array[float] = []  # a young dragon is smaller
@@ -107,7 +109,9 @@ func fall(id: int) -> void:
 		return
 	unseen.erase(id)
 	looks.erase(id)
-	gone.dying = 0.001
+	_next_fall = maxf(_next_fall, _clock)  # after a hiccup in the network the news of many falls comes at once: still one after another
+	gone.dying = 0.001 - minf(2.0, _next_fall - _clock) * 1.5
+	_next_fall += 0.18
 	if _flies[gone.kind]:
 		gone.at.y = terrain.ground(gone.at.x, gone.at.z)
 	gone.tilt = 1.0 if id % 2 else -1.0
@@ -172,6 +176,7 @@ func _group(kind: int, color: int) -> MultiMeshInstance3D:
 func _process(delta: float) -> void:
 	if terrain == null:
 		return
+	_clock += minf(delta, 0.1)
 	var smooth := 1.0 - exp(-delta * 13.0)
 	for what: String in _extras:
 		_extras[what].multimesh.visible_instance_count = 0
@@ -219,11 +224,11 @@ func _process(delta: float) -> void:
 			look.dying = 0.6
 			dying.append(look)
 	for look: Look in dying.duplicate():
-		look.dying += delta * (0.4 if _afloat[look.kind] else 1.5)
+		look.dying += minf(delta, 0.1) * (0.4 if _afloat[look.kind] else 1.5)
 		if look.dying >= 1.0:
 			dying.erase(look)
 			continue
-		var fall := 0.0 if look.quiet else minf(1.0, look.dying * 3.0)
+		var fall := 0.0 if look.quiet else clampf(look.dying * 3.0, 0.0, 1.0)
 		if _afloat[look.kind]:  # down by the stern, slowly
 			_put(look, used, Basis(Vector3.UP, -look.facing) * Basis(Vector3(0, 0, 1), look.dying * 0.9), -look.dying * look.dying * 3.2)
 			continue

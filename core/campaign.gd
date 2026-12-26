@@ -163,8 +163,23 @@ func set_animal(sid: int, kind: String) -> String:
 		return "no such squad"
 	if kind != "" and not kind in animal_choices():
 		return "you haven't unlocked that one"
-	s.animal = kind
+	s.wild = kind != ""
+	if kind != "":
+		s.animal = kind
 	return ""
+
+
+## An animal at home already, and when the battle starts. A dragon or a giant stays what it is.
+func is_wild(s: Dictionary) -> bool:
+	return s.get("wild", false) and str(s.get("animal", "")) in animal_choices() and s.kind != "my_giant" and rider() != int(s.sid)
+
+
+## What a squad can turn into in battle. Once you have an animal, every squad has one.
+func _animal_of(s: Dictionary) -> Dictionary:
+	var all := animal_choices()
+	if all.is_empty() or not quest_done("fox") or s.kind == "my_giant":
+		return {}
+	return {"animal": s.animal if str(s.get("animal", "")) in all else all[0], "wild": is_wild(s)}
 
 
 func _kraken_joins() -> void:
@@ -250,7 +265,7 @@ func muster(sim: CoreSim, posts := {}) -> Array:
 		var near: int = int(berth[0]) if s.aboard and not berth.is_empty() else hall
 		if posts.has(int(s.sid)) and sim.can_stand(posts[int(s.sid)]):
 			near = posts[int(s.sid)]
-		sim._add_squad(0, s.kind, near, s.merged({"dragon": home.dragon}) if rider() == int(s.sid) else s.merged({"crew": is_crew(s)}, true))
+		sim._add_squad(0, s.kind, near, s.merged({"dragon": home.dragon}) if rider() == int(s.sid) else s.merged({"crew": is_crew(s)}, true).merged({"wild": is_wild(s)}, true))
 	return berth
 
 
@@ -526,6 +541,7 @@ func _good_squads(h: Dictionary) -> void:
 			"deeds": clampi(_number(s.get("deeds"), 0), 0, 99999), "rest": clampi(_number(s.get("rest"), 0), 0, 5), "aboard": false, "crew": s.get("crew") == true}
 		if s.get("animal") is String and s.animal in animal_choices():
 			one.animal = s.animal
+			one.wild = s.get("wild") == true
 		one.aboard = s.get("aboard") == true and one.rest == 0 and boat_squads().size() < boat_size()
 		home.squads.append(one)
 		home.next_sid = maxi(int(home.next_sid), one.sid + 1)
@@ -798,7 +814,7 @@ func move(sim: CoreSim, from: int, to: int) -> String:
 
 ## What you bring to any campaign battle, yours or a friend's.
 func perks() -> Dictionary:
-	var aboard := boat_squads().map(func(s: Dictionary) -> Dictionary: return {"sid": s.sid, "name": s.name, "kind": s.kind, "level": s.level, "deeds": s.deeds}.merged({"dragon": {"name": home.dragon.name, "grown": home.dragon.grown, "auto": home.dragon.get("auto", true)}} if rider() == int(s.sid) else ({"crew": true} if is_crew(s) else {})).merged({"animal": s.animal} if str(s.get("animal", "")) in animal_choices() and quest_done("fox") else {}))
+	var aboard := boat_squads().map(func(s: Dictionary) -> Dictionary: return {"sid": s.sid, "name": s.name, "kind": s.kind, "level": s.level, "deeds": s.deeds}.merged({"dragon": {"name": home.dragon.name, "grown": home.dragon.grown, "auto": home.dragon.get("auto", true)}} if rider() == int(s.sid) else ({"crew": true} if is_crew(s) else {})).merged(_animal_of(s)))
 	var kinds: Array = []
 	for s: Dictionary in aboard + [{"kind": "guard"}, {"kind": "archer"}]:
 		if not s.kind in kinds and kinds.size() < 2 and not data.units[s.kind].get("special", false):

@@ -2731,7 +2731,7 @@ static func _bear(k: MeshKit) -> void:
 
 
 static func _owl(k: MeshKit) -> void:
-	var down := Color("dcc09c")
+	var down := Color("f4e6cf")
 	k.part(0).from(Vector3(0, 0.75, 0))
 	k.ball(0.09, Vector3.ZERO, down, Vector3(1.15, 1.05, 0.95), 9)
 	k.ball(0.065, Vector3(0.05, -0.015, 0), Palette.PAPER, Vector3(0.8, 1.05, 0.8), 8)
