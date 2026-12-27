@@ -5,12 +5,14 @@ extends RefCounted
 static var _cache := {}
 
 ## Buildings with a little wall of their own, and how far out it stands. Walls next to them join on.
-const WALLED := {"crossbow_tower": 0.35, "crossbow_castle": 0.42, "crystal_tower": 0.35, "star_tower": 0.42, "hall": 0.42, "stronghold": 0.44}
+const WALLED := {"crossbow_tower": 0.35, "crossbow_castle": 0.42, "crystal_tower": 0.35, "star_tower": 0.42, "crossbow_tower+": 0.35, "crystal_tower+": 0.35, "hall": 0.42, "stronghold": 0.44}
 
 ## Floating stones: [place, size]. Beams start from these.
 const GEMS := {
 	"mage_tower": [[Vector3(0.03, 1.5, 0), 0.6]],
+	"mage_tower+": [[Vector3(0.03, 1.55, 0), 0.75]],
 	"crystal_tower": [[Vector3(0, 1.6, 0), 1.1]],
+	"crystal_tower+": [[Vector3(0, 1.72, 0), 1.25], [Vector3(0.26, 1.4, 0.16), 0.65]],
 	"keep3": [[Vector3(0, 2.72, -0.1), 1.0]],
 	"keep4": [[Vector3(0, 3.02, -0.1), 1.3]],
 	"great_crystal2": [[Vector3(0, 1.5, 0), 0.7]],
@@ -21,7 +23,7 @@ const GEMS := {
 
 
 ## Trebuchets have an arm that swings about this point: [height, how long the throwing end is].
-const ARMS := {"trebuchet": [0.86, 0.77], "great_trebuchet": [1.199, 0.91], "comet_trebuchet": [1.375, 0.96]}
+const ARMS := {"trebuchet+": [0.86, 0.77], "great_trebuchet+": [1.199, 0.91], "trebuchet": [0.86, 0.77], "great_trebuchet": [1.199, 0.91], "comet_trebuchet": [1.375, 0.96]}
 const ARM_REST := 3.62
 const ARM_THROWN := 1.0
 
@@ -47,7 +49,9 @@ static func get_mesh(key: String) -> ArrayMesh:
 		var arms := int(parts[1]) if parts.size() > 1 else (0 if parts[0] in WALLED else 5)
 		if parts[0] in WALLED and arms > 0:  # reach out to the walls next door
 			_stone_arms(k, arms, WALLED[parts[0]])
-		match parts[0]:
+		var plus := parts[0].ends_with("+")
+		match parts[0].trim_suffix("+"):
+			"rampart": PlusModels.rampart(k, arms)
 			"wall": _plain_wall(k, arms)
 			"stone_wall": _archer_wall(k, arms)
 			"gatehouse": _gatehouse(k, arms, false)
@@ -294,6 +298,10 @@ static func get_mesh(key: String) -> ArrayMesh:
 			_:
 				assert(parts[0] in GrailModels.KINDS, "no model called " + key)
 				GrailModels.make(k, parts[0])
+		if plus and not (ARMS.has(parts[0]) and parts.size() > 1):  # the same building with something added
+			PlusModels.add(k, parts[0].trim_suffix("+"), arms)
+		if parts.size() > 1 and parts[1].begins_with("gear"):  # a squad that has been through a lot
+			PlusModels.gear(k, parts[0], arms)
 		_cache[key] = k.build()
 	return _cache[key]
 
@@ -2237,6 +2245,10 @@ static func crew(kind: String, arms: int) -> Array:
 				all.append(["small_crossbow", Vector3(cos(a) * 0.3, 0.88, sin(a) * 0.3)])
 			return all
 		"tower": return [["thrower", Vector3(-0.02, 0.59, 0.02)]]
+		"tower+": return [["thrower", Vector3(-0.08, 0.59, 0.1)], ["thrower", Vector3(0.02, 0.59, -0.1)]]
+		"crossbow_tower+": return [["crossbow", Vector3(0.02, 1.32, 0.14)], ["crossbow", Vector3(0.02, 1.32, -0.14)]]
+		"stone_wall+": return [["sentry", Vector3(0, 0.49, 0)]]
+		"rampart": return [["sentry", Vector3(-0.1, 0.8, 0.09)], ["sentry", Vector3(0.1, 0.8, -0.09)]]
 		"stone_wall": return [["sentry", Vector3(0, 0.49, 0)]]
 		"great_gatehouse":
 			var way := gate_way(arms) * 0.36

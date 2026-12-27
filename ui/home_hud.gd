@@ -331,7 +331,7 @@ static func _looks_like(c: CoreCampaign, s: Dictionary) -> String:
 func _squad_card(c: CoreCampaign, one: Dictionary, color: int) -> Button:
 	var spec: Dictionary = c.data.units[one.kind]
 	var b := UiKit.button("%s\nLevel %d" % [one.name, int(one.level)], show_roster)
-	b.icon = _portrait(_looks_like(c, one), color)
+	b.icon = _portrait(PlusModels.dressed(_looks_like(c, one), int(one.level)), color)
 	b.expand_icon = true
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -379,7 +379,7 @@ func show_roster() -> void:
 		var state := "On the boat" if one.aboard else ("Hurt: rests %d trip%s" % [one.rest, "" if int(one.rest) == 1 else "s"] if int(one.rest) > 0 else "At home")
 		var b := UiKit.button("%s   Level %d\n%s" % [one.name, int(one.level), state], func() -> void: squad_swapped.emit(sid))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.icon = _portrait(_looks_like(c, one), color)
+		b.icon = _portrait(PlusModels.dressed(_looks_like(c, one), int(one.level)), color)
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width", 46)
 		b.add_theme_constant_override("line_spacing", -4)
@@ -805,7 +805,7 @@ func ask_animals(c: CoreCampaign) -> void:
 		if row.get_child_count() == 5:
 			row = _row(stack)
 		var kind := _looks_like(c, s)
-		row.add_child(UiKit.picture_card(_portrait(kind, maxi(0, Menu.saved_color())), str(s.name), "On the boat" if s.aboard else "Staying home", func() -> void: _ask_animal(c, int(s.sid)), 196))
+		row.add_child(UiKit.picture_card(_portrait(PlusModels.dressed(kind, int(s.level)), maxi(0, Menu.saved_color())), str(s.name), "On the boat" if s.aboard else "Staying home", func() -> void: _ask_animal(c, int(s.sid)), 196))
 	_choice(stack, "Done", close_card, true)
 
 
@@ -865,7 +865,7 @@ func ask_rams(c: CoreCampaign) -> void:
 		if row.get_child_count() == 5:
 			row = _row(stack)
 		var on := c.is_ram(s)
-		var card := UiKit.picture_card(_portrait(_looks_like(c, s), maxi(0, Menu.saved_color())), str(s.name), "On the boat" if s.aboard else "Staying home", func() -> void:
+		var card := UiKit.picture_card(_portrait(PlusModels.dressed(_looks_like(c, s), int(s.level)), maxi(0, Menu.saved_color())), str(s.name), "On the boat" if s.aboard else "Staying home", func() -> void:
 			ram_picked.emit(int(s.sid), not on)
 			ask_rams(c), 196)
 		if on:
@@ -901,7 +901,7 @@ func ask_crews(c: CoreCampaign) -> void:
 		if row.get_child_count() == 4:
 			row = _row(stack)
 		var on := c.is_crew(s)
-		row.add_child(UiKit.picture_card(_portrait(_looks_like(c, s), maxi(0, Menu.saved_color())), str(s.name), "Catapults!" if on else "%s, level %d" % [c.data.units[s.kind].name, int(s.level)], func() -> void:
+		row.add_child(UiKit.picture_card(_portrait(PlusModels.dressed(_looks_like(c, s), int(s.level)), maxi(0, Menu.saved_color())), str(s.name), "Catapults!" if on else "%s, level %d" % [c.data.units[s.kind].name, int(s.level)], func() -> void:
 			crew_picked.emit(int(s.sid), not on)
 			ask_crews(c), 196))
 	_choice(stack, "Done", close_card, true)

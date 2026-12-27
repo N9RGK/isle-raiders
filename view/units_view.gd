@@ -42,6 +42,7 @@ var _next_fall := 0.0  # when the next one may fall over, on this clock
 var _clock := 0.0
 var unseen := {}  # gone from the latest news, but not (yet) said to be dead
 var squad_colors: Array[int] = []  # palette index by squad number
+var squad_gear: Array[int] = []  # how fine their gear is, 0 to 3: it comes with levels
 var squad_sizes: Array[float] = []  # a young dragon is smaller
 var _extras := {}  # what units wear on top: nets and stolen eggs
 var _groups := {}
@@ -151,17 +152,18 @@ func clear() -> void:
 	dying.clear()
 
 
-func _group(kind: int, color: int) -> MultiMeshInstance3D:
-	var key := kind * 100 + color + 1
+func _group(kind: int, color: int, gear: int) -> MultiMeshInstance3D:
+	var key := (kind * 100 + color + 1) * 4 + gear
 	if not _groups.has(key):
 		var kind_name: String = GameData.all().units.keys()[kind]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		mm.use_colors = true  # must be on and white, or the colors baked into the mesh are lost
-		mm.mesh = Models.get_mesh(kind_name)
-		mm.instance_count = ROOM
-		for i in ROOM:
+		mm.mesh = Models.get_mesh(kind_name if gear == 0 else "%s:gear%d" % [kind_name, gear])
+		var room := ROOM if gear == 0 else ROOM / 4
+		mm.instance_count = room
+		for i in room:
 			mm.set_instance_color(i, Color.WHITE)
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://view/units.gdshader")
@@ -279,10 +281,11 @@ func _wear(what: String, at: Transform3D) -> void:
 
 func _put(look: Look, used: Dictionary, turn: Basis, lift: float) -> void:
 	var color := squad_colors[look.squad] if look.squad < squad_colors.size() else -1
-	var node := _group(look.kind, color)
-	var key := look.kind * 100 + color + 1
+	var gear := squad_gear[look.squad] if look.squad < squad_gear.size() else 0
+	var node := _group(look.kind, color, gear)
+	var key := (look.kind * 100 + color + 1) * 4 + gear
 	var i: int = used.get(key, 0)
-	if i >= ROOM:
+	if i >= node.multimesh.instance_count:
 		return
 	used[key] = i + 1
 	node.multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * _sizes[look.kind] * (squad_sizes[look.squad] if look.squad < squad_sizes.size() and _flies[look.kind] else (1.28 if look.leads and look.kind != _my_giant else 1.0))), look.at + Vector3(0, lift, 0)))

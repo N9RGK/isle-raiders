@@ -160,7 +160,7 @@ func _make_top() -> void:
 	_relic.add_theme_stylebox_override("normal", UiKit._box(Palette.GOLD, 8, 10, 2))
 	_relic.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_relic.mouse_filter = Control.MOUSE_FILTER_STOP
-	_relic.tooltip_text = "Pays for one legendary upgrade.\nTap a level 3 tower to use it."
+	_relic.tooltip_text = "Pays for one legendary upgrade.\nTap a level 6 tower to use it."
 	_relic.visible = false
 	left.add_child(_relic)
 	left.add_child(_rescues)
@@ -622,12 +622,12 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 		var id := int(s.id)
 		wanted[id] = true
 		var tint := color if owner_id == _my_id else -1
-		if _cards.has(id) and (_cards[id].get_meta("tint") != tint or _cards[id].get_meta("kind") != s.kind):
+		if _cards.has(id) and (_cards[id].get_meta("tint") != tint or _cards[id].get_meta("kind") != PlusModels.dressed(s.kind, int(s.level))):
 			_cards[id].queue_free()
 			_cards.erase(id)
 		if not _cards.has(id):
 			var made := UiKit.button("", func() -> void: squad_picked.emit(id))
-			made.icon = _portrait(s.kind, tint)
+			made.icon = _portrait(PlusModels.dressed(s.kind, int(s.level)), tint)
 			made.expand_icon = true
 			made.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 			made.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -637,7 +637,7 @@ func _show_squads(squads: Array, selected: int, color: int) -> void:
 			made.add_theme_constant_override("icon_max_width", 72)
 			made.add_theme_font_size_override("font_size", 20)
 			made.set_meta("tint", tint)
-			made.set_meta("kind", s.kind)
+			made.set_meta("kind", PlusModels.dressed(s.kind, int(s.level)))
 			_squads.add_child(made)
 			_cards[id] = made
 			if str(s.get("animal", "")) != "" and not s.kind in ["dragon", "my_giant"]:

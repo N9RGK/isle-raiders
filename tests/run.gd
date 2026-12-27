@@ -18,6 +18,7 @@ func _init() -> void:
 	_test_leaving()
 	_test_squad_caps()
 	_test_upgrades()
+	_test_steps()
 	_test_rats()
 	_test_gear()
 	_test_witch()
@@ -250,6 +251,49 @@ func _build_tower(sim: CoreSim) -> int:
 	return -1
 
 
+## Upgrades a building to this kind, taking the step in between if there is one.
+func _rise(sim: CoreSim, t: int, kind: String) -> String:
+	while not kind in sim.buildings[t].spec.upgrades:
+		var between: String = sim.buildings[t].kind + "+"
+		if not between in sim.buildings[t].spec.upgrades or sim.apply(0, {"c": "upgrade", "tile": t, "kind": between}) != "":
+			return "no way from here"
+	return sim.apply(0, {"c": "upgrade", "tile": t, "kind": kind})
+
+
+func _test_steps() -> void:
+	var data := GameData.all()
+	# Every way up: each step is better than the last, and it ends at the top.
+	for start: String in ["tower", "wall", "gatehouse"]:
+		var ways: Array = [[start]]
+		var tops := 0
+		while not ways.is_empty():
+			var way: Array = ways.pop_back()
+			var spec: Dictionary = data.buildings[way[-1]]
+			if spec.upgrades.is_empty():
+				tops += 1
+				ok(int(spec.tier) == int(spec.tiers) and int(spec.tiers) == (7 if start == "tower" else 5), "%s is the top" % way[-1])
+			for next: String in spec.upgrades:
+				ways.append(way + [next])
+		ok(tops >= (3 if start == "tower" else 1), "%s has a way to the top" % start)
+	for kind: String in data.buildings:
+		if kind.ends_with("+"):
+			var plain: Dictionary = data.buildings[kind.trim_suffix("+")]
+			var more: Dictionary = data.buildings[kind]
+			ok(more.get("attack", "") == plain.get("attack", "") and more.family == plain.family and more.get("range", 0.0) >= plain.get("range", 0.0) and more.tier == plain.tier + 1, "%s is the same thing, only better" % kind)
+			ok(Models.get_mesh(kind).get_aabb().size.length() >= Models.get_mesh(kind.trim_suffix("+")).get_aabb().size.length() and Models.get_mesh(kind).surface_get_array_len(0) > Models.get_mesh(kind.trim_suffix("+")).surface_get_array_len(0) + 200, "%s looks like more" % kind)
+	for item: String in data.gear:
+		if data.gear[item] is Dictionary and data.gear[item].has("costs"):
+			ok(data.gear[item].costs.size() == 2, "two steps of %s" % item)
+	ok([1, 2, 3, 5, 6, 8, 9, 30].map(func(n: int) -> int: return PlusModels.gear_at("guard", n)) == [0, 0, 1, 1, 2, 2, 3, 3], "new gear at levels 3, 6 and 9")
+	ok(PlusModels.gear_at("dragon", 9) == 0 and PlusModels.gear_at("raider", 9) == 0 and PlusModels.dressed("archer", 6) == "archer:gear2" and PlusModels.dressed("archer", 1) == "archer", "dragons and raiders wear none")
+	for kind: String in PlusModels.PEOPLE + PlusModels.BEASTS.keys() + ["catapult", "my_ram"]:
+		var last := Models.get_mesh(kind).surface_get_array_len(0)
+		for n in 3:
+			var now := Models.get_mesh("%s:gear%d" % [kind, n + 1]).surface_get_array_len(0)
+			ok(now > last, "%s wears more at gear %d" % [kind, n + 1])
+			last = now
+
+
 func _test_upgrades() -> void:
 	var sim := _sim(5)
 	sim.players[0].supplies = 500
@@ -257,11 +301,11 @@ func _test_upgrades() -> void:
 	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "crossbow_tower"}) != "", "no skipping tiers")
 	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "house"}) != "", "no odd upgrades")
 	sim.buildings[t].hp -= 30.0
-	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "arrow_tower"}) == "", "rock to arrow")
+	ok(_rise(sim, t, "arrow_tower") == "", "rock to arrow")
 	ok(sim.buildings[t].hp == float(sim.building_specs.arrow_tower.hp) - 30.0, "an upgrade keeps old damage")
 	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "mage_tower"}) != "", "the branch is a choice")
-	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "crossbow_tower"}) == "", "arrow to crossbow")
-	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "crossbow_castle"}) == "that needs a Star Heart", "legendary needs the find")
+	ok(_rise(sim, t, "crossbow_tower") == "", "arrow to crossbow")
+	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "crossbow_tower+"}) == "" and sim.apply(0, {"c": "upgrade", "tile": t, "kind": "crossbow_castle"}) == "that needs a Star Heart", "legendary needs the find")
 	sim.add_player(1, "Ben")
 	sim._wash_up_relic()
 	ok(sim.relic == "shore", "the Star Heart washes up")
@@ -375,10 +419,10 @@ func _test_walled_in_house() -> void:
 
 
 func _test_secret_upgrades() -> void:
-	for kind: String in ["crossbow_tower", "crystal_tower"]:
+	for kind: String in ["crossbow_tower+", "crystal_tower+"]:
 		ok(BuildingPanel.open_upgrades(kind, 0).is_empty(), "%s keeps its secret" % kind)
 		ok(BuildingPanel.open_upgrades(kind, 1).size() == 1, "%s shows its secret once found" % kind)
-	ok(BuildingPanel.open_upgrades("tower", 0).size() == 2, "ordinary upgrades always show")
+	ok(BuildingPanel.open_upgrades("tower+", 0).size() == 2, "ordinary upgrades always show")
 
 
 ## Rings the first house with walls and one gate.
@@ -422,7 +466,7 @@ func _test_walls() -> void:
 	for dir in 4:
 		foe_in = foe_in or sim.nav.may_enter(sim.island.step_tile(gate, dir), gate, false)
 	ok(not foe_in and field.size() > 0, "raiders may not")
-	ok(sim.apply(0, {"c": "upgrade", "tile": gate, "kind": "great_gatehouse"}) == "" and sim.nav.gates.has(gate), "a better gate still opens")
+	ok(_rise(sim, gate, "great_gatehouse") == "" and sim.nav.gates.has(gate), "a better gate still opens")
 	# Every beach walled off is refused.
 	var refused := false
 	for l: Array in sim.island.landings:
@@ -618,7 +662,7 @@ func _test_dragon() -> void:
 	sim._add_member(mine, 6.0, 6.0)
 	ok(foot == 10 and sim.units.size() == 6, "a squad rides as one dragon")
 	var t := _build_tower(sim)
-	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "mage_tower"})
+	_rise(sim, t, "mage_tower")
 	ok(sim.apply(0, {"c": "upgrade", "tile": t, "kind": "dragon_nest"}) != "" and sim.apply(0, {"c": "build", "kind": "dragon_nest", "tile": t + 1}) != "" and sim.apply(0, {"c": "train", "squad": mine.id}) != "", "no dragons to be had in battle")
 	sim.phase = CoreSim.FIGHT
 	sim.wave = 1
@@ -970,7 +1014,7 @@ func _test_tower_gear() -> void:
 	sim.players[0].supplies = 900
 	sim.add_player(1, "Ben")
 	var t := _build_tower(sim)
-	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "arrow_tower"})
+	_rise(sim, t, "arrow_tower")
 	for f in sim.island.level.size():
 		if sim.apply(0, {"c": "build", "kind": "forge", "tile": f}) == "":
 			break
@@ -986,9 +1030,9 @@ func _test_sell() -> void:
 	sim.add_player(1, "Ben")
 	sim.players[0].supplies = 9
 	var t := _build_tower(sim)
-	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "arrow_tower"})
+	sim.apply(0, {"c": "upgrade", "tile": t, "kind": "tower+"})
 	var bens: int = sim.players[1].supplies
-	ok(sim.apply(1, {"c": "sell", "tile": t}) == "" and sim.players[0].supplies == 4 and not sim.buildings.has(t), "a friend may sell it, and its builder gets half the money back")
+	ok(sim.apply(1, {"c": "sell", "tile": t}) == "" and sim.players[0].supplies == 6 and not sim.buildings.has(t), "a friend may sell it, and its builder gets half the money back")
 	ok(sim.players[1].supplies == bens, "the friend earns nothing")
 	ok(sim.apply(0, {"c": "sell", "tile": sim.buildings.keys()[0]}) == "houses are not for sale", "houses stay")
 	sim.dispose()
@@ -1200,7 +1244,7 @@ func _test_data() -> void:
 		ok(Models.get_mesh(kind) != null, "%s has a model" % kind)
 		for next: String in spec.upgrades:
 			var up: Dictionary = data.buildings.get(next, {})
-			ok(up.get("tier", 0) == spec.tier + 1 and up.family == spec.family and up.hp > spec.hp and up.rat_damage < spec.rat_damage, "%s to %s is a step up" % [kind, next])
+			ok(up.get("tier", 0) > spec.tier and up.tiers == spec.tiers and up.family == spec.family and up.hp > spec.hp and up.rat_damage < spec.rat_damage, "%s to %s is a step up" % [kind, next])
 	for kind: String in Models.FLAGS:
 		for layer: String in ["", ":cloth", ":light"]:
 			ok(Models.get_mesh(kind + layer).get_surface_count() == 1, "%s%s is drawn" % [kind, layer])
@@ -1982,6 +2026,7 @@ func _test_learning() -> void:
 	ok(not c.shop().has("gatehouse") and c.shop().has("wall") and c.shop().has("tower") and c.shop().has("forge"), "wooden walls, towers and a forge to begin with")
 	_home_build(c, "tower")
 	var tile := int(c.home.buildings[-1].tile)
+	ok(c.improve(tile, "tower+") == "", "a sturdier rock tower comes first")
 	var ups := c.upgrades_at(tile).map(func(u: Dictionary) -> String: return u.kind)
 	ok("arrow_tower" in ups and not "mage_tower" in ups and c.locked_at(tile) == ["mage_tower"] and c.improve(tile, "mage_tower") != "", "mage towers wait for the college, and it says so")
 	var learned: Array = []
@@ -2011,7 +2056,7 @@ func _test_learning() -> void:
 		if spot < 0 and sim.why_not_build(t, "tower") == "":
 			spot = t
 	ok(sim.apply(0, {"c": "build", "kind": "gatehouse", "tile": spot}) != "" and "gatehouse" in sim.meta().locked, "nobody here has learned gatehouses")
-	ok(sim.apply(0, {"c": "build", "kind": "tower", "tile": spot}) == "" and sim.apply(0, {"c": "upgrade", "tile": spot, "kind": "mage_tower"}) != "", "nor mage towers")
+	ok(sim.apply(0, {"c": "build", "kind": "tower", "tile": spot}) == "" and _rise(sim, spot, "mage_tower") != "", "nor mage towers")
 	sim.add_player(1, "Ben", -1, again.perks())
 	ok(sim.meta().locked.is_empty() and sim.apply(0, {"c": "upgrade", "tile": spot, "kind": "mage_tower"}) == "", "a friend who knows it is enough for everyone")
 	sim.dispose()
@@ -3113,6 +3158,9 @@ func _test_siege() -> void:
 	ok(tower >= 0 and c.upgrades_at(tower).all(func(u: Dictionary) -> bool: return u.kind != "trebuchet"), "and trebuchets stay a secret")
 	c.finish(c.trip_setup("siege:1").trip, {"won": true})
 	ok(c.knows_siege() and c.perks().siege and c.home.trips == 2 and int(c.shop().get("siege_workshop", 9)) == 0, "she comes home with you")
+	c.home.gold += 20
+	c.improve(tower, "tower+")
+	c.home.gold = 90
 	ok(c.upgrades_at(tower).any(func(u: Dictionary) -> bool: return u.kind == "trebuchet"), "now towers at home can grow into trebuchets")
 	var shop := _home_build(c, "siege_workshop")
 	ok(shop >= 0 and c.has_workshop() and not c.shop().has("siege_workshop"), "one workshop is enough")
@@ -3140,7 +3188,7 @@ func _test_siege() -> void:
 	plain.add_player(0, "Ben")
 	var spot := _free_spot(plain)
 	plain.players[0].supplies = 99
-	ok(plain.apply(0, {"c": "build", "kind": "tower", "tile": spot}) == "" and plain.apply(0, {"c": "upgrade", "tile": spot, "kind": "trebuchet"}) != "" and not plain.meta().siege, "no trebuchets without her")
+	ok(plain.apply(0, {"c": "build", "kind": "tower", "tile": spot}) == "" and _rise(plain, spot, "trebuchet") != "" and not plain.meta().siege, "no trebuchets without her")
 	plain.add_player(1, "Ann")
 	plain.players[1].perks.siege = true
 	ok(plain.apply(0, {"c": "upgrade", "tile": spot, "kind": "trebuchet"}) == "", "one friend who knows her is enough for everyone")
@@ -3455,10 +3503,12 @@ func _test_home_keeps() -> void:
 	var c := _campaign()
 	c.home.gold = 500
 	var spot := _home_build(c, "tower")
-	ok(c.upgrades_at(spot).map(func(u: Dictionary) -> String: return u.kind) == ["arrow_tower", "mage_tower"] and c.improve(spot, "arrow_tower") == "" and c.at(spot).kind == "arrow_tower" and c.home.gold == 482, "towers get better at home")
+	var paid: int = c.home.gold
+	ok(c.improve(spot, "tower+") == "" and c.upgrades_at(spot).map(func(u: Dictionary) -> String: return u.kind) == ["arrow_tower", "mage_tower"] and c.improve(spot, "arrow_tower") == "" and c.at(spot).kind == "arrow_tower" and c.home.gold < paid, "towers get better at home")
 	ok(c.improve(spot, "star_tower") != "" and c.improve(9999, "wall") != "", "only what comes next")
 	c.home.hearts = 1
-	c.improve(spot, "crossbow_tower")
+	for step: String in ["arrow_tower+", "crossbow_tower", "crossbow_tower+"]:
+		ok(c.improve(spot, step) == "", "%s at home" % step)
 	ok(c.improve(spot, "crossbow_castle") == "" and c.home.hearts == 0 and c.worth_at(spot).hearts == 1, "a Star Heart makes one legendary, and comes back")
 	var hall := int(c.home.buildings[0].tile)
 	var free := _home_spot(c, "tower")

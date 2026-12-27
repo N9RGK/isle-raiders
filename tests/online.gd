@@ -59,6 +59,8 @@ func _run() -> void:
 	guest.session.command({"c": "build", "kind": "tower", "tile": spot})
 	await _until("tower built", func() -> bool: return not guest._building_at(spot).is_empty())
 	guest._on_tile(spot)
+	guest.hud.upgrade.emit(spot, "tower+")
+	await _until("a sturdier tower", func() -> bool: return guest._building_at(spot).kind == "tower+")
 	guest.hud.upgrade.emit(spot, "mage_tower")
 	await _until("mage tower", func() -> bool: return guest._building_at(spot).kind == "mage_tower")
 	sim.buildings[spot].hp = 100.0

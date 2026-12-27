@@ -103,6 +103,14 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 - A new kind of soldier brings a squad of them along. More squads cost gold, eight at most.
 - Still to come: faces, renaming, bigger boats.
 
+### Seven steps for towers, five for walls (built in 0.23)
+
+- A kind that ends in "+" is the step in between: the same building with something added (`view/models_plus.gd`: shields, banners, gold bands, torches, crystals). `tower` > `tower+` > arrow, mage or trebuchet > `+` > the
+  next > `+` > the legendary one, which still needs a Star Heart. `wall` > `wall+` > archer wall > `stone_wall+` > `rampart` (the castle wall), or a gatehouse on the way.
+- To add a step: a new kind in `data/buildings.json` between two others, its name in `data/maps.json`, and what it adds in `PlusModels.add`. A check walks every way up and wants each step to be better than the last.
+- `learn` still names only the big steps; the ones in between come free with the one before.
+- **Squad gear:** levels 3, 6 and 9 put new gear on every member: steel, then cape and plume, then gold and wings. Animals and siege machines have their own. Dragons and giants grow in their own way instead.
+
 ### Unlock by unlock (agreed 2026-12-24, next)
 
 - **What you can build at home and on an expedition is the same.** Today an expedition offers more, and nothing says why.
@@ -111,7 +119,7 @@ wins. The family reads and edits a Claude doc called "Isle Raiders: campaign des
 - What is not upgraded yet must not be too soft in the first few missions, and the people who can build better things should come early.
 - Always show clearly what is locked and what would open it.
 
-### Three ways to get stronger (agreed 2026-12-24, not built)
+### Three ways to get stronger (agreed 2026-12-24; the first was built in 0.23, stronger than planned here)
 
 Today squad levels, upgrade cards and the forge do nearly the same thing, and the family finds that clunky. Each gets its own job:
 

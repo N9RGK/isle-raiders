@@ -206,7 +206,7 @@ func _on_events(list: Array) -> void:
 				hud.toast("Send a squad to the golden light")
 			"found":
 				hud.banner("A Star Heart for everyone!")
-				hud.toast("Tap a level 3 tower to make it legendary")
+				hud.toast("Tap a level 6 tower to make it legendary")
 			"early": hud.toast("Brave! +%d supplies for calling them early" % int(e.pay))
 			"downed":
 				hud.banner("Your dragon was shot down!" if int(e.owner) == session.my_id else "A dragon was shot down!")

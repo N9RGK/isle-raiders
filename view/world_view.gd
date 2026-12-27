@@ -191,9 +191,11 @@ func show_meta(p_meta: Dictionary) -> void:
 	_show_holes()
 	units.squad_colors.clear()
 	units.squad_sizes.clear()
+	units.squad_gear.clear()
 	for s: Dictionary in meta.squads:
 		units.squad_colors.append(colors.get(int(s.owner), -1))
 		units.squad_sizes.append(float(s.get("size", 1.0)))
+		units.squad_gear.append(PlusModels.gear_at(str(s.kind), int(s.get("level", 1))))
 	_hall_color = colors.get(int(meta.get("trip", {}).get("owner", 0)), -1)
 	_ship_colors.clear()
 	for b: Dictionary in meta.buildings:
@@ -587,7 +589,9 @@ func show_events(list: Array) -> void:
 			"level":
 				var up := Vector3(e.x, terrain.ground(e.x, e.y), e.y)
 				effects.puff(up + Vector3(0, 0.3, 0), Palette.GOLD, 10, 0.12)
-				effects.words(up, "Level %d!" % int(e.n))
+				effects.words(up, "New gear!" if float(e.n) in GameData.all().rules.gear_levels.map(func(n: Variant) -> float: return float(n)) else "Level %d!" % int(e.n))
+				if float(e.n) in GameData.all().rules.gear_levels.map(func(n: Variant) -> float: return float(n)):
+					effects.puff(up + Vector3(0, 0.35, 0), Palette.STEEL, 16, 0.14)
 			"loot":
 				effects.gain(Vector3(e.x, terrain.ground(e.x, e.y), e.y), int(e.pay))
 			"built":
@@ -1064,7 +1068,7 @@ func _crew_shoots(t: int, target: Vector3) -> float:
 	var way := target - who.global_position
 	who.global_rotation.y = atan2(-way.z, way.x)
 	b.act = 0.0
-	return 0.26 if b.kind == "tower" else 0.0
+	return 0.26 if b.kind in ["tower", "tower+"] else 0.0
 
 
 func _beam_start(t: int, n: int) -> Vector3:
@@ -1344,7 +1348,7 @@ static func make_building(kind: String, arms := -1, color := -1) -> Node3D:
 		gem.mesh = Models.crystal()
 		var mat := MeshKit.matte()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		if kind == "mage_tower":
+		if kind in ["mage_tower", "mage_tower+"]:
 			mat.albedo_color = Palette.EMBER
 			mat.vertex_color_use_as_albedo = false
 		gem.material_override = mat
@@ -1438,8 +1442,8 @@ func _process(delta: float) -> void:
 			gem.position.y = gem.get_meta("rest") + sin(now * 1.7 + b.node.position.x + gem.position.x * 9.0) * 0.05
 			gem.rotation.y = now * 1.1
 		if b.act < 1.0:
-			b.act = minf(1.0, b.act + delta * (1.75 if b.kind == "tower" else 1.6))
-			var pose: float = b.act if b.kind == "tower" else sin(b.act * PI)
+			b.act = minf(1.0, b.act + delta * (1.75 if b.kind in ["tower", "tower+"] else 1.6))
+			var pose: float = b.act if b.kind in ["tower", "tower+"] else sin(b.act * PI)
 			for n: int in b.busy:
 				var who: Node3D = b.crew[n]
 				if who.get_meta("weapon"):  # kicks back hard, then slides forward again

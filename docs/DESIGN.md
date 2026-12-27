@@ -7,6 +7,9 @@ types, reasons to play again. From Islanders: *where* you put a thing matters.
 
 ## Decided (2026-12-23)
 
+- **More, smaller steps for towers and walls, and squads that really grow** (Dan, 2026-12-26: the younger kids upgrade towers and walls but never open the forge, so they fell behind). Towers have seven steps, walls
+  five; every step shows something new; the top step is about half again as strong as before, and nothing was drawn past it. The forge is a bonus with two steps of each thing. A squad level gives a quarter of its first
+  strength and health (`level_power`), and new gear you can see at levels 3, 6 and 9 (`gear_levels`).
 - **Quests live on super scary trips, fifty-fifty** (Dan, 2026-12-26). Normal is just normal. No short trips. The last battle is on hold until it gives something worth having.
 - **The kraken is herded, not beaten** (Dan, 2026-12-25): no bar, no waiting for the end of a round. In the cage means caught.
 - **A ship lands only where her captain says** (Dan, 2026-12-25). She sails on through the fight until then. A landed ship never blocks troops.

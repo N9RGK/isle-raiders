@@ -25,7 +25,7 @@ I don't read code. Kids are helping, so keep it short and fun. Don't show me num
 - You see the island from above, at an angle. It is made of blocks: beaches, grass, hills and high hills joined by slopes. Raiders arrive by boat in rounds and go for the houses. If every house falls, the battle is lost.
 - Each player leads a few squads. You tap a squad, then tap a spot. Squads fight on their own from there.
 - Beating raiders earns supplies, which buy towers, walls and upgrades during the battle. Between rounds the team picks upgrade cards.
-- Every player also has a **home island** that they build up between trips, with a main hall, mine, farm, towers and walls. Squads have named leaders, gain levels and are kept from trip to trip.
+- Every player also has a **home island** that they build up between trips, with a main hall, mine, farm, towers and walls. Squads have named leaders, gain levels (each a real jump in strength, with new gear you can see at levels 3, 6 and 9) and are kept from trip to trip.
 - To go on a trip, someone blows a horn, everyone answers, and the whole group sails together. A quest chain is one of the choices at the horn.
 - A battle is about 10 rounds and 6 to 10 minutes.
 
@@ -68,7 +68,7 @@ You can use these for free. Anything new costs building time.
 
 **Squads:** guards, archers, spearmen, mages (fire that burns a crowd), a squad riding a dragon, catapult crews, a giant, and squads that turn into animals (cows, dogs, cats, bears, owls, bunnies). All but the first three only for players who earned them.
 
-**Towers and buildings in battle:** rock tower, arrow tower, crossbow tower, crossbow castle, mage tower, crystal tower, star tower, three sizes of trebuchet (earned), walls, archer walls, gatehouses, forge, houses that grow from a cottage to a stronghold. Exploding sheep can be sent out.
+**Towers and buildings in battle:** rock tower, arrow tower, crossbow tower, crossbow castle, mage tower, crystal tower, star tower, three sizes of trebuchet (earned), walls, archer walls, castle walls, gatehouses (towers have seven steps, walls five; the in-between steps are the same building with more on it), forge, houses that grow from a cottage to a stronghold. Exploding sheep can be sent out.
 
 **Home buildings:** main hall, gold mine, farm, cottages, healer's hut, towers, walls, dragon nest, siege workshop, fox den and a sheep farm that sends exploding sheep into battle by itself (only once earned). Players can also earn battering rams and the crown of the Britons, a sailing ship and a tame kraken that sinks raider boats.
 

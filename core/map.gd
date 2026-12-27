@@ -163,7 +163,7 @@ func is_fair(costs: Dictionary) -> bool:
 	var sum := 0
 	for t: int in buildings:
 		var step := str(buildings[t])
-		for i in 5:  # a grand tower costs what all the steps up to it cost
+		for i in 9:  # a grand tower costs what all the steps up to it cost
 			sum += int(costs[step].get("cost", 0)) + (12 if costs[step].get("legendary", false) else 0)
 			var from: Array = costs.keys().filter(func(k: String) -> bool: return step in costs[k].upgrades)
 			if from.is_empty():
